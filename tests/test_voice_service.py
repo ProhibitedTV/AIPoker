@@ -87,3 +87,38 @@ def test_voice_service_runs_operator_rvc_command_template(tmp_path):
         assert path.read_bytes().endswith(b"RVC")
     finally:
         service.close()
+
+
+def test_voice_service_sapi_backend_uses_safe_environment_contract(tmp_path):
+    calls = []
+
+    def fake_sapi_runner(command, **kwargs):
+        calls.append((command, kwargs))
+        write_tiny_wave(kwargs["env"]["AIPOKER_TTS_OUTPUT"])
+
+    service = VoiceService(
+        enabled=True,
+        cache_dir=tmp_path,
+        tts_backend="sapi",
+        sapi_runner=fake_sapi_runner,
+    )
+    try:
+        result = wait_ready(
+            service,
+            {"id": "mira-1", "line": "Mira keeps the room moving."},
+            speaker_id="mira_7",
+            speaker_name="Mira-7",
+            voice="mira_7",
+            kind="bartender",
+        )
+
+        assert result["audio_status"] == "ready"
+        assert result["voice_backend"] == "sapi"
+        assert result["audio_url"].startswith("/voice/")
+        assert calls
+        command, kwargs = calls[0]
+        assert command[:2] == ["powershell.exe", "-NoProfile"]
+        assert kwargs["env"]["AIPOKER_TTS_TEXT"] == "Mira keeps the room moving."
+        assert kwargs["env"]["AIPOKER_TTS_VOICE"] == "mira_7"
+    finally:
+        service.close()
