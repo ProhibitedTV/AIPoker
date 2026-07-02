@@ -143,7 +143,7 @@
   "voice_clips_enabled": true,
   "voice_clip_cache_path": "data/voice_cache",
   "voice_clip_max_cache": 160,
-  "voice_tts_backend": "pyttsx3",
+  "voice_tts_backend": "auto",
   "rvc_enabled": false,
   "rvc_command": [],
   "rvc_models_path": "voices/rvc",

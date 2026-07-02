@@ -24,7 +24,7 @@ Expected local URLs:
 
 Use a Browser Source at 1920×1080 pointed at `http://127.0.0.1:8765/overlay`. The plain URL is the production view: lower-third on, simplified HUD, and side desk hidden. Use `?desk=1`, `?hud=full`, or `?lowerthird=0` only for troubleshooting captures. Enable **Control audio via OBS** to capture browser-source table cues and the `music/` casino bed. Use `?audio=0` or `?music=0` only if you are separately capturing the desktop app audio and need to prevent doubling.
 
-Generated host/player voices also flow through the OBS Browser Source as `/voice/*.wav` clips. Keep desktop audio off unless intentionally testing local playback. RVC voice conversion is optional and operator-supplied: place consented/original models under `voices/rvc/` and configure `rvc_enabled`, `rvc_command`, and `rvc_models_path`; if RVC or the base TTS backend is unavailable, the overlay falls back to captions/browser speech without stopping the table.
+Generated host/player voices also flow through the OBS Browser Source as `/voice/*.wav` clips. Keep desktop audio off unless intentionally testing local playback. The default voice backend is `auto`, which uses Windows SAPI on Windows and `pyttsx3` elsewhere; pin it with `--voice-tts-backend sapi`, `pyttsx3`, or `none` when needed. RVC voice conversion is optional and operator-supplied: place consented/original models under `voices/rvc/` and configure `rvc_enabled`, `rvc_command`, and `rvc_models_path`; if RVC or the base TTS backend is unavailable, the overlay falls back to captions/browser speech without stopping the table.
 
 ## 24/7 variety rotation
 

@@ -147,7 +147,7 @@ def parse_args(argv=None):
     parser.add_argument("--reduced-motion", action="store_true")
     parser.add_argument("--tts", action="store_true")
     parser.add_argument("--no-voice-clips", action="store_true", help="Disable generated OBS voice clips and use captions/browser fallback only")
-    parser.add_argument("--voice-tts-backend", choices=("pyttsx3", "none"), help="Local base TTS backend used before optional RVC conversion")
+    parser.add_argument("--voice-tts-backend", choices=("auto", "sapi", "pyttsx3", "none"), help="Local base TTS backend used before optional RVC conversion")
     parser.add_argument("--voice-cache-path", help="Directory for generated OBS voice clips")
     parser.add_argument("--rvc-enabled", action="store_true", help="Enable optional RVC conversion command for generated voice clips")
     parser.add_argument("--rvc-command", nargs="+", help="RVC command template with placeholders like {input}, {output}, {voice}, {model}, {index}, {pitch}")

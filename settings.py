@@ -244,7 +244,7 @@ class AppSettings:
     voice_clips_enabled: bool = True
     voice_clip_cache_path: str = "data/voice_cache"
     voice_clip_max_cache: int = 160
-    voice_tts_backend: str = "pyttsx3"
+    voice_tts_backend: str = "auto"
     rvc_enabled: bool = False
     rvc_command: list = field(default_factory=list)
     rvc_models_path: str = "voices/rvc"
@@ -285,7 +285,9 @@ class AppSettings:
         self.overlay_follow_message = str(self.overlay_follow_message or "Follow for 24/7 autonomous AI poker.")[:96]
         self.overlay_chat_prompt = str(self.overlay_chat_prompt or "Call out the next winner in chat.")[:96]
         self.voice_clip_max_cache = max(8, int(self.voice_clip_max_cache))
-        self.voice_tts_backend = str(self.voice_tts_backend or "pyttsx3").strip().lower()
+        self.voice_tts_backend = str(self.voice_tts_backend or "auto").strip().lower()
+        if self.voice_tts_backend not in {"auto", "sapi", "pyttsx3", "none", "off", "disabled"}:
+            self.voice_tts_backend = "auto"
         if not isinstance(self.rvc_command, list):
             self.rvc_command = []
         self.rvc_timeout_seconds = max(5, int(self.rvc_timeout_seconds or 45))

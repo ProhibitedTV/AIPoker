@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from queue import Empty, Full, Queue
 import re
@@ -47,11 +48,14 @@ class VoiceService:
         rvc_timeout_seconds=45,
         rvc_pitch=0,
         synthesizer=None,
+        sapi_runner=None,
     ):
         self.enabled = bool(enabled)
         self.cache_dir = Path(cache_dir)
         self.max_cache = max(8, int(max_cache or 160))
-        self.tts_backend = str(tts_backend or "pyttsx3").strip().lower()
+        self.tts_backend = str(tts_backend or "auto").strip().lower()
+        if self.tts_backend == "auto":
+            self.tts_backend = "sapi" if os.name == "nt" else "pyttsx3"
         self.tts_voice = str(tts_voice or "")
         self.tts_rate = int(tts_rate or 175)
         self.tts_volume = max(0.0, min(1.0, float(tts_volume or 0.8)))
@@ -61,6 +65,7 @@ class VoiceService:
         self.rvc_timeout_seconds = max(5, int(rvc_timeout_seconds or 45))
         self.rvc_pitch = int(rvc_pitch or 0)
         self._synthesizer = synthesizer
+        self._sapi_runner = sapi_runner
         self._queue = Queue(maxsize=24)
         self._jobs = {}
         self._lock = Lock()
@@ -168,6 +173,7 @@ class VoiceService:
                 with self._lock:
                     self._jobs[key] = {"status": "error", "path": str(job["path"]), "backend": self._backend_label(job["voice_id"])}
             else:
+                self._last_error = ""
                 with self._lock:
                     self._jobs[key] = {"status": "ready", "path": str(job["path"]), "backend": self._backend_label(job["voice_id"])}
                 self._prune_cache()
@@ -199,13 +205,21 @@ class VoiceService:
             raise RuntimeError("voice TTS backend is disabled")
         elif self.tts_backend == "pyttsx3":
             self._synthesize_pyttsx3(text, output, voice_id)
+        elif self.tts_backend == "sapi":
+            self._synthesize_sapi(text, output, voice_id)
         else:
             raise RuntimeError(f"unsupported voice TTS backend: {self.tts_backend}")
         if not output.exists() or output.stat().st_size <= 0:
             raise RuntimeError("TTS backend did not create a voice clip")
 
     def _synthesize_pyttsx3(self, text, output, voice_id):
-        import pyttsx3
+        try:
+            import pyttsx3
+        except ModuleNotFoundError:
+            if os.name == "nt":
+                self._synthesize_sapi(text, output, voice_id)
+                return
+            raise
 
         engine = pyttsx3.init()
         engine.setProperty("volume", self.tts_volume)
@@ -219,6 +233,69 @@ class VoiceService:
                     break
         engine.save_to_file(text, str(output))
         engine.runAndWait()
+
+    def _synthesize_sapi(self, text, output, voice_id):
+        if os.name != "nt" and not self._sapi_runner:
+            raise RuntimeError("Windows SAPI TTS is only available on Windows")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        sapi_rate = max(-10, min(10, round((self.tts_rate - 175) / 15)))
+        sapi_volume = max(0, min(100, round(self.tts_volume * 100)))
+        env = os.environ.copy()
+        env.update(
+            {
+                "AIPOKER_TTS_TEXT": text,
+                "AIPOKER_TTS_OUTPUT": str(output),
+                "AIPOKER_TTS_VOICE": self.tts_voice or voice_id,
+                "AIPOKER_TTS_RATE": str(sapi_rate),
+                "AIPOKER_TTS_VOLUME": str(sapi_volume),
+            }
+        )
+        script = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$text = [Environment]::GetEnvironmentVariable('AIPOKER_TTS_TEXT')
+$output = [Environment]::GetEnvironmentVariable('AIPOKER_TTS_OUTPUT')
+$voice = [Environment]::GetEnvironmentVariable('AIPOKER_TTS_VOICE')
+$rate = [int]([Environment]::GetEnvironmentVariable('AIPOKER_TTS_RATE'))
+$volume = [int]([Environment]::GetEnvironmentVariable('AIPOKER_TTS_VOLUME'))
+$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+try {
+    $synth.Rate = $rate
+    $synth.Volume = $volume
+    if ($voice) {
+        foreach ($candidate in $synth.GetInstalledVoices()) {
+            $info = $candidate.VoiceInfo
+            if ($candidate.Enabled -and $info.Name.IndexOf($voice, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $synth.SelectVoice($info.Name)
+                break
+            }
+        }
+    }
+    $synth.SetOutputToWaveFile($output)
+    $synth.Speak($text)
+}
+finally {
+    $synth.Dispose()
+}
+"""
+        command = [
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            script,
+        ]
+        runner = self._sapi_runner or subprocess.run
+        runner(
+            command,
+            check=True,
+            timeout=max(5, self.rvc_timeout_seconds),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+        )
 
     def _run_rvc(self, source, target, voice_id):
         model = self._rvc_model_for_voice(voice_id)
