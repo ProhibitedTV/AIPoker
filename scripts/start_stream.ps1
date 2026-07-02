@@ -117,9 +117,9 @@ function Stop-PortOwners {
     if (-not $ReplaceExisting) {
         throw "Port $Port is already owned by PID(s): $($pids -join ', '). Rerun with -ReplaceExisting when you are ready to restart the OBS source."
     }
-    foreach ($pid in $pids) {
-        Write-Step "Stopping existing overlay owner PID $pid"
-        Stop-Process -Id $pid -Force
+    foreach ($ownerPid in $pids) {
+        Write-Step "Stopping existing overlay owner PID $ownerPid"
+        Stop-Process -Id $ownerPid -Force
     }
     Start-Sleep -Seconds 2
 }
