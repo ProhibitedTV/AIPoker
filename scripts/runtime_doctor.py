@@ -110,11 +110,19 @@ def check_lock(path="data/aipoker.pid"):
     except Exception:
         return [result("lock.file", "warn", f"Lock file exists but does not contain a readable PID: {lock}.")]
     if sys.platform.startswith("win"):
-        proc = run_command(["tasklist", "/fi", f"PID eq {pid}"], timeout=4)
-        live = str(pid) in (proc.stdout or "")
+        proc = run_command(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                f"if (Get-Process -Id {pid} -ErrorAction SilentlyContinue) {{ exit 0 }} else {{ exit 1 }}",
+            ],
+            timeout=4,
+        )
+        live = proc.returncode == 0
     else:
         live = Path(f"/proc/{pid}").exists()
-    return [result("lock.file", "warn" if live else "pass", f"Lock PID {pid} appears {'live' if live else 'stale'} at {lock}.")]
+    return [result("lock.file", "pass" if live else "warn", f"Lock PID {pid} appears {'live' if live else 'stale'} at {lock}.")]
 
 
 def check_port(port=8765):

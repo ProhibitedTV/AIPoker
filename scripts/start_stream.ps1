@@ -34,7 +34,7 @@ function Invoke-ProcessChecked($FilePath, [string[]]$Arguments, $AllowedExitCode
 
 function Test-PythonExe($FilePath, [string[]]$PrefixArgs = @()) {
     try {
-        & $FilePath @PrefixArgs -c "import encodings, sys; print(sys.executable)" | Out-Null
+        & $FilePath @PrefixArgs -c "import encodings, sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 42)" *> $null
         return $LASTEXITCODE -eq 0
     } catch {
         return $false
@@ -43,10 +43,12 @@ function Test-PythonExe($FilePath, [string[]]$PrefixArgs = @()) {
 
 function Find-SystemPython {
     $candidates = @(
+        @{ File = "C:\UE_5.8\Engine\Binaries\ThirdParty\Python3\Win64\python.exe"; Args = @() },
+        @{ File = "C:\Program Files\LibreOffice\program\python.exe"; Args = @() },
+        @{ File = "python"; Args = @() },
         @{ File = "py"; Args = @("-3.12") },
         @{ File = "py"; Args = @("-3.11") },
-        @{ File = "py"; Args = @("-3.10") },
-        @{ File = "python"; Args = @() }
+        @{ File = "py"; Args = @("-3.10") }
     )
     foreach ($candidate in $candidates) {
         if (-not (Get-Command $candidate.File -ErrorAction SilentlyContinue)) {
