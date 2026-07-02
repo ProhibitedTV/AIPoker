@@ -124,6 +124,20 @@ class StreamingFeatureTests(unittest.TestCase):
             self.assertIn("modules", state["presentation"]["lower_third"])
             self.assertIn("ticker_events", state["presentation"]["lower_third"])
             self.assertIn("ticker_items", state["presentation"]["lower_third"])
+            self.assertIn("retention", state["presentation"])
+            self.assertEqual(state["presentation"]["retention"]["schema_version"], 1)
+            self.assertIn(state["presentation"]["retention"]["beat_type"], {
+                "new_viewer_primer",
+                "decision_spotlight",
+                "big_pot_watch",
+                "all_in_race",
+                "winner_recap",
+                "standings_shift",
+                "rivalry_heat",
+                "room_transition",
+                "follow_prompt",
+            })
+            self.assertIn("viewer_hook", state["presentation"]["retention"])
             self.assertIn("bumper", state["presentation"])
             self.assertIn("enabled", state["presentation"]["bumper"])
             self.assertIn("responsible_label", state["presentation"]["bumper"])
@@ -141,6 +155,10 @@ class StreamingFeatureTests(unittest.TestCase):
             self.assertIn("header_label", state["presentation"]["venue"])
             self.assertIn("safe_label", state["presentation"]["venue"])
             self.assertIn("model_activity", state)
+            self.assertIn("audio", state)
+            self.assertIn("mix_status", state["audio"])
+            self.assertEqual(state["audio"]["mix_status"]["schema_version"], 1)
+            self.assertIn("OBS Browser Source", state["audio"]["mix_status"]["obs_audio_hint"])
             self.assertEqual(state["model_activity"]["schema_version"], 1)
             self.assertIn("model_health", state["players"][0])
             self.assertIn("lounge", state["players"][0])
@@ -405,6 +423,9 @@ class StreamingFeatureTests(unittest.TestCase):
                 self.assertEqual(bartender_cue["audio_status"], "ready")
                 self.assertTrue(bartender_cue["audio_url"].startswith("/voice/"))
                 self.assertEqual(state["audio"]["voice_clips"]["schema_version"], 1)
+                self.assertEqual(state["audio"]["mix_status"]["schema_version"], 1)
+                self.assertEqual(state["audio"]["mix_status"]["voice_backend"], "pyttsx3")
+                self.assertIn("OBS Browser Source", state["audio"]["mix_status"]["obs_audio_hint"])
                 with urlopen(f"http://127.0.0.1:{server.port}{cue['audio_url']}", timeout=2) as response:
                     self.assertTrue(response.read(12).startswith(b"RIFF"))
                 with urlopen(f"http://127.0.0.1:{server.port}{bartender_cue['audio_url']}", timeout=2) as response:

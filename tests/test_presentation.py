@@ -67,6 +67,12 @@ def test_presentation_table_mode_when_no_one_is_acting():
     assert result["lower_third"]["mode"] == "table"
     assert result["lower_third"]["kicker"] == "LIVE TABLE"
     assert result["lower_third"]["active_module"] == "pot"
+    assert result["retention"]["schema_version"] == 1
+    assert result["retention"]["beat_type"] == "standings_shift"
+    assert result["retention"]["viewer_hook"]
+    assert result["retention"]["next_beat_hint"]
+    assert any(module["id"] == "viewer" for module in result["lower_third"]["modules"])
+    assert any(module["id"] == "next" for module in result["lower_third"]["modules"])
     assert any(module["id"] == "standings" for module in result["lower_third"]["modules"])
     assert result["lower_third"]["ticker_events"]
     assert result["lower_third"]["ticker_events"][0]["severity"] in {"normal", "flavor"}
@@ -204,6 +210,8 @@ def test_presentation_decision_mode_explains_call_price():
     assert result["lower_third"]["mode"] == "decision"
     assert result["lower_third"]["active_module"] == "decision"
     assert result["lower_third"]["modules"][0]["value"] == "120"
+    assert result["retention"]["beat_type"] == "decision_spotlight"
+    assert result["retention"]["headline"] == "Vega faces the choice"
     assert "Decision point" in result["voice_cue"]["line"]
     assert "Vega" in result["engagement"]["prompt"]
     assert "call, raise, or fold" in result["engagement"]["prompt"]
@@ -225,6 +233,8 @@ def test_presentation_all_in_mode_beats_big_pot():
     assert result["spotlight_seat_ids"] == ["atlas"]
     assert result["lower_third"]["mode"] == "all_in"
     assert result["lower_third"]["active_module"] == "equity"
+    assert result["retention"]["beat_type"] == "all_in_race"
+    assert "remaining card" in result["retention"]["viewer_hook"]
 
 
 def test_presentation_showdown_mode_before_award():
@@ -382,3 +392,17 @@ def test_lower_third_casino_room_mode_uses_programming_state():
     assert result["lower_third"]["kicker"] == "NEXT ROOM"
     assert result["lower_third"]["active_module"] == "casino"
     assert "Blackjack" in result["lower_third"]["headline"]
+    assert result["retention"]["beat_type"] == "room_transition"
+    assert "Poker table resumes" in result["retention"]["next_beat_hint"]
+
+
+def test_retention_primer_and_follow_beats_feed_lower_third():
+    primer = snapshot(hand_number=12)
+    assert primer["retention"]["beat_type"] == "new_viewer_primer"
+    assert primer["lower_third"]["active_module"] == "viewer"
+    assert "lower third" in primer["retention"]["viewer_hook"]
+
+    follow = snapshot(hand_number=9)
+    assert follow["retention"]["beat_type"] == "follow_prompt"
+    assert follow["lower_third"]["active_module"] == "viewer"
+    assert any(module["id"] == "chat" for module in follow["lower_third"]["modules"])

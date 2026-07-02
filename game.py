@@ -1620,6 +1620,17 @@ class PokerGame:
                 lounge=self.lounge_state,
                 casino=casino_state,
             )
+            audio = dict(self.audio_state)
+            audio["mix_status"] = {
+                "schema_version": 1,
+                "current_track": "OBS browser playlist" if audio.get("music_enabled") else "music muted",
+                "voice_backend": "pending-overlay-service",
+                "voice_queue_depth": 0,
+                "last_voice_status": "pending-overlay-service",
+                "obs_audio_hint": "OBS Browser Source owns music, effects, and voice; mute desktop/browser monitoring to avoid doubled headphones.",
+                "music_enabled": bool(audio.get("enabled", True) and audio.get("music_enabled", True)),
+                "effects_enabled": bool(audio.get("enabled", True)),
+            }
             return {
                 "schema_version": 2,
                 "event_sequence": self._event_sequence,
@@ -1651,7 +1662,7 @@ class PokerGame:
                 "services": dict(self.service_health),
                 "health": self.health_snapshot(),
                 "model_activity": dict(self.model_activity),
-                "audio": dict(self.audio_state),
+                "audio": audio,
             }
 
     def close(self):
