@@ -159,6 +159,14 @@ class StreamingFeatureTests(unittest.TestCase):
             self.assertIn("mix_status", state["audio"])
             self.assertEqual(state["audio"]["mix_status"]["schema_version"], 1)
             self.assertIn("OBS Browser Source", state["audio"]["mix_status"]["obs_audio_hint"])
+            self.assertIn("build", state)
+            self.assertEqual(state["build"]["schema_version"], 1)
+            self.assertEqual(state["build"]["live_schema_flags"]["presentation_retention"], True)
+            self.assertEqual(state["build"]["live_schema_flags"]["audio_mix_status"], True)
+            self.assertIn("python", state["build"])
+            self.assertIn("voice_queue", state["presentation"])
+            self.assertIsInstance(state["presentation"]["voice_queue"], list)
+            self.assertIn("voice_caption", state["presentation"]["lower_third"])
             self.assertEqual(state["model_activity"]["schema_version"], 1)
             self.assertIn("model_health", state["players"][0])
             self.assertIn("lounge", state["players"][0])
@@ -275,7 +283,7 @@ class StreamingFeatureTests(unittest.TestCase):
             self.assertIn("body.lower-third-on .ticker.lower-third", html)
             self.assertIn("OBS readability pass", html)
             self.assertIn("50% preview scale", html)
-            self.assertIn("body.lower-third-on.hud-minimal .center .cards .card{width:108px", html)
+            self.assertIn("body.lower-third-on.hud-minimal .center .cards .card{width:116px", html)
             self.assertIn(".card.holo-card{background:linear-gradient(145deg,#08101c", html)
             self.assertIn("lt-module", html)
             self.assertIn("renderBroadcastRotator", html)
@@ -285,6 +293,10 @@ class StreamingFeatureTests(unittest.TestCase):
             self.assertIn("NARRATION OFF", html)
             self.assertIn("speechSynthesis", html)
             self.assertIn("playVoiceClip", html)
+            self.assertIn("speakPriorityVoice", html)
+            self.assertIn("voice_queue", html)
+            self.assertIn('id="lowerVoiceCaption"', html)
+            self.assertIn("lt-voice-caption", html)
             self.assertIn("speakTableTalkCue", html)
             self.assertIn("speakBartenderCue", html)
             self.assertIn("lastBartenderVoiceKey", html)
@@ -302,6 +314,9 @@ class StreamingFeatureTests(unittest.TestCase):
             self.assertIn("fictional chips", stream_info["description"])
             self.assertIn("casino_program", stream_info)
             self.assertEqual(stream_info["casino_program"]["active_game"], "poker")
+            self.assertIn("show_clock", stream_info)
+            self.assertIn("short_room_copy", stream_info["show_clock"])
+            self.assertIn("next_block_title", stream_info["casino_program"])
             self.assertEqual(len(stream_info["players"]), 2)
             self.assertNotIn("hole_cards", json.dumps(stream_info))
         finally:
@@ -426,6 +441,11 @@ class StreamingFeatureTests(unittest.TestCase):
                 self.assertEqual(state["audio"]["mix_status"]["schema_version"], 1)
                 self.assertEqual(state["audio"]["mix_status"]["voice_backend"], "pyttsx3")
                 self.assertIn("OBS Browser Source", state["audio"]["mix_status"]["obs_audio_hint"])
+                queue = state["presentation"]["voice_queue"]
+                self.assertGreaterEqual(len(queue), 1)
+                priorities = [item["priority"] for item in queue]
+                self.assertEqual(priorities, sorted(priorities, reverse=True))
+                self.assertIn("voice_caption", state["presentation"]["lower_third"])
                 with urlopen(f"http://127.0.0.1:{server.port}{cue['audio_url']}", timeout=2) as response:
                     self.assertTrue(response.read(12).startswith(b"RIFF"))
                 with urlopen(f"http://127.0.0.1:{server.port}{bartender_cue['audio_url']}", timeout=2) as response:
@@ -433,6 +453,8 @@ class StreamingFeatureTests(unittest.TestCase):
                 with urlopen(server.url, timeout=2) as response:
                     html = response.read().decode("utf-8")
                 self.assertIn("playVoiceClip", html)
+                self.assertIn("speakPriorityVoice", html)
+                self.assertIn("voice_queue", html)
                 self.assertIn("speakTableTalkCue", html)
                 self.assertIn("speakBartenderCue", html)
             finally:

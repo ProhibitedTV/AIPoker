@@ -58,6 +58,10 @@ REQUIRED_OVERLAY_MARKERS = (
     "MODEL FALLBACK",
     "mix_status",
     "voice_queue_depth",
+    'id="lowerVoiceCaption"',
+    "lt-voice-caption",
+    "speakPriorityVoice",
+    "voice_queue",
 )
 
 
@@ -154,7 +158,7 @@ def check_ollama(strict=False):
     return [_result("ollama.models", "fail" if strict else "warn", detail)]
 
 
-def check_live_server(base_url, strict_ollama=False):
+def check_live_server(base_url, strict_ollama=False, strict_live_schema=False):
     base = base_url.rstrip("/")
     checks = []
     try:
@@ -171,6 +175,16 @@ def check_live_server(base_url, strict_ollama=False):
     checks.append(_result("live.casino_state", "pass" if (state.get("casino") or {}).get("schema_version") == 1 else "fail", "Casino programming state is available on /state."))
     checks.append(_result("live.retention_state", "pass" if ((state.get("presentation") or {}).get("retention") or {}).get("schema_version") == 1 else "fail", "Viewer-retention director state is available on /state."))
     checks.append(_result("live.audio_mix_status", "pass" if ((state.get("audio") or {}).get("mix_status") or {}).get("schema_version") == 1 else "fail", "OBS audio mix status is available on /state."))
+    build = state.get("build") or {}
+    flags = build.get("live_schema_flags") or {}
+    build_ok = build.get("schema_version") == 1
+    flags_ok = bool(flags.get("presentation_retention") and flags.get("audio_mix_status"))
+    voice_queue_ok = isinstance(((state.get("presentation") or {}).get("voice_queue")), list)
+    show_clock = stream_info.get("show_clock") or {}
+    checks.append(_result("live.build_state", "pass" if build_ok else ("fail" if strict_live_schema else "warn"), f"/state.build commit is {build.get('git_commit', 'missing')}."))
+    checks.append(_result("live.schema_flags", "pass" if flags_ok else ("fail" if strict_live_schema else "warn"), "Build flags confirm retention + audio mix schema are live." if flags_ok else "Build flags do not yet confirm retention + audio mix schema."))
+    checks.append(_result("live.voice_queue", "pass" if voice_queue_ok else ("fail" if strict_live_schema else "warn"), "Voice priority queue is available for OBS captions/narration." if voice_queue_ok else "Voice priority queue is missing from /state.presentation."))
+    checks.append(_result("live.stream_show_clock", "pass" if show_clock.get("short_room_copy") else ("fail" if strict_live_schema else "warn"), "Stream-info show clock exposes current and next room copy." if show_clock.get("short_room_copy") else "Stream-info show clock is missing current/next room copy."))
     checks.append(_result("live.stream_info", "pass" if "No Real Money" in stream_info.get("title", "") else "fail", "Stream metadata carries no-real-money framing."))
 
     lowered_overlay = overlay.lower()
@@ -189,14 +203,14 @@ def check_live_server(base_url, strict_ollama=False):
     return checks
 
 
-def run_preflight(settings, url=None, strict_ollama=False):
+def run_preflight(settings, url=None, strict_ollama=False, strict_live_schema=False):
     checks = []
     checks.extend(check_settings(settings))
     checks.extend(check_paths(settings))
     checks.extend(check_static_overlay_source())
     checks.extend(check_ollama(strict=strict_ollama))
     if url:
-        checks.extend(check_live_server(url, strict_ollama=strict_ollama))
+        checks.extend(check_live_server(url, strict_ollama=strict_ollama, strict_live_schema=strict_live_schema))
     return checks
 
 
@@ -215,6 +229,7 @@ def parse_args(argv=None):
     parser.add_argument("--config", default="config.json", help="Settings file to inspect")
     parser.add_argument("--url", help="Optional running overlay server URL, such as http://127.0.0.1:8765")
     parser.add_argument("--strict-ollama", action="store_true", help="Fail if Ollama models or live Ollama decisions are unavailable")
+    parser.add_argument("--strict-live-schema", action="store_true", help="Fail if the running OBS server is missing build, retention, audio mix, voice queue, or show-clock state")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     return parser.parse_args(argv)
 
@@ -222,7 +237,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     settings = AppSettings.load(args.config)
-    checks = run_preflight(settings, url=args.url, strict_ollama=args.strict_ollama)
+    checks = run_preflight(settings, url=args.url, strict_ollama=args.strict_ollama, strict_live_schema=args.strict_live_schema)
     if args.json:
         print(json.dumps([asdict(check) for check in checks], indent=2))
     else:

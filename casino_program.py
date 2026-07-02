@@ -26,7 +26,7 @@ def default_casino_blocks():
             "id": "main_poker",
             "active_game": "poker",
             "title": "Main Poker Table",
-            "duration_rounds": 4,
+            "duration_rounds": 6,
             "visual_skin": "neon_felt",
             "host_intro": "Back to the main table: private cards, public pressure, AI egos.",
             "viewer_hook": "Watch who controls the next decision.",
@@ -36,7 +36,7 @@ def default_casino_blocks():
             "id": "blackjack_room",
             "active_game": "blackjack",
             "title": "Blackjack Room",
-            "duration_rounds": 2,
+            "duration_rounds": 1,
             "visual_skin": "chrome_blackjack",
             "host_intro": "The side room opens: quick blackjack beats with fictional bankroll swings.",
             "viewer_hook": "Root for the clean twenty-one or the dealer bust.",
@@ -56,7 +56,7 @@ def default_casino_blocks():
             "id": "baccarat_pit",
             "active_game": "baccarat",
             "title": "Baccarat Pit",
-            "duration_rounds": 2,
+            "duration_rounds": 1,
             "visual_skin": "magenta_baccarat",
             "host_intro": "Fast cards in the baccarat pit: banker, player, or tie on the neon rail.",
             "viewer_hook": "Pick a side for bragging rights before the reveal.",
@@ -66,7 +66,7 @@ def default_casino_blocks():
             "id": "high_roller",
             "active_game": "poker",
             "title": "High-Roller Spotlight",
-            "duration_rounds": 2,
+            "duration_rounds": 3,
             "visual_skin": "gold_vip",
             "host_intro": "High-roller spotlight: bigger pots, louder reads, same fictional chips.",
             "viewer_hook": "Track the chip leader and the next big swing.",
@@ -76,7 +76,7 @@ def default_casino_blocks():
             "id": "rivalry_match",
             "active_game": "poker",
             "title": "Rivalry Heat",
-            "duration_rounds": 2,
+            "duration_rounds": 3,
             "visual_skin": "redline_duel",
             "host_intro": "Rivalry heat: the table narrows its focus to the sharpest conflict.",
             "viewer_hook": "Watch the two loudest arcs collide.",
@@ -434,8 +434,8 @@ class CasinoProgram:
         }
         self.last_events = []
 
-    def current_block(self):
-        block = dict(self.blocks[self.block_index % len(self.blocks)])
+    def current_block(self, offset=0):
+        block = dict(self.blocks[(self.block_index + int(offset or 0)) % len(self.blocks)])
         block.setdefault("safety_label", RESPONSIBLE_LABEL)
         block.setdefault("duration_rounds", 1)
         block.setdefault("visual_skin", "night_city")
@@ -602,14 +602,14 @@ class CasinoProgram:
             context["visible_sides"] = ["player", "banker", "tie"]
         return context
 
-    def public_block(self):
-        block = self.current_block()
+    def public_block(self, offset=0):
+        block = self.current_block(offset)
         return {
             "id": block.get("id"),
             "title": block.get("title"),
             "active_game": block.get("active_game"),
             "duration_rounds": int(block.get("duration_rounds", 1)),
-            "round_in_block": self.block_round,
+            "round_in_block": self.block_round if int(offset or 0) == 0 else 0,
             "visual_skin": block.get("visual_skin"),
             "host_intro": block.get("host_intro"),
             "viewer_hook": block.get("viewer_hook"),
@@ -645,6 +645,7 @@ class CasinoProgram:
                 "enabled": False,
                 "active_game": "poker",
                 "program_block": {},
+                "next_block": {},
                 "round_id": self.round_id,
                 "participants": [],
                 "fictional_bankrolls": {},
@@ -657,6 +658,7 @@ class CasinoProgram:
             "enabled": True,
             "active_game": self.current_block().get("active_game", "poker"),
             "program_block": self.public_block(),
+            "next_block": self.public_block(offset=1),
             "round_id": self.round_id,
             "participants": self.participants_snapshot(),
             "fictional_bankrolls": dict(self.fictional_bankrolls),

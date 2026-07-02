@@ -95,6 +95,8 @@ def test_casino_program_emits_replayable_events_and_state_shape():
     assert snapshot["schema_version"] == 1
     assert snapshot["active_game"] == "blackjack"
     assert snapshot["program_block"]["title"] == "Blackjack Room"
+    assert snapshot["next_block"]["title"] == "Blackjack Room"
+    assert snapshot["next_block"]["round_in_block"] == 0
     assert snapshot["round_id"] == 1
     assert snapshot["responsible_label"] == RESPONSIBLE_LABEL
     assert {"casino_block_start", "casino_round_start", "casino_card", "casino_decision", "casino_outcome", "casino_bankroll_update", "casino_host_line"} <= {event["type"] for event in events}

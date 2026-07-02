@@ -1475,6 +1475,7 @@ def _lower_third_modules(
     )
     if casino.get("enabled"):
         block = casino.get("program_block") if isinstance(casino.get("program_block"), dict) else {}
+        next_block = casino.get("next_block") if isinstance(casino.get("next_block"), dict) else {}
         modules.append(
             {
                 "id": "casino",
@@ -1483,6 +1484,16 @@ def _lower_third_modules(
                 "value": str(casino.get("active_game") or "poker").replace("_", " ").upper(),
                 "detail": block.get("viewer_hook") or block.get("title") or "AI-only programming block.",
                 "tone": "pink",
+            }
+        )
+        modules.append(
+            {
+                "id": "show_clock",
+                "label": "CLOCK",
+                "title": "Show clock",
+                "value": str(casino.get("active_game") or "poker").replace("_", " ").upper(),
+                "detail": f"Next: {next_block.get('title') or 'AI casino room'}",
+                "tone": "blue",
             }
         )
     if lounge.get("enabled"):

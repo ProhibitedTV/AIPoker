@@ -4,8 +4,11 @@ from collections import deque
 from datetime import datetime, timezone
 import json
 import os
+import platform
 from pathlib import Path
 import random
+import subprocess
+import sys
 import time
 from threading import Condition, RLock
 
@@ -36,6 +39,35 @@ DEFAULT_TOURNAMENT_LEVELS = (
     (600, 1200, 1200),
     (1000, 2000, 2000),
 )
+
+
+def _safe_git_value(args, fallback="unknown"):
+    try:
+        return subprocess.check_output(
+            ["git", *args],
+            cwd=Path(__file__).resolve().parent,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=1.5,
+        ).strip() or fallback
+    except Exception:
+        return fallback
+
+
+def _runtime_build_info(runtime_mode="engine"):
+    return {
+        "schema_version": 1,
+        "git_commit": _safe_git_value(["rev-parse", "--short=12", "HEAD"]),
+        "git_branch": _safe_git_value(["rev-parse", "--abbrev-ref", "HEAD"]),
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "python": {
+            "executable": sys.executable,
+            "version": platform.python_version(),
+            "implementation": platform.python_implementation(),
+        },
+        "runtime_mode": runtime_mode,
+        "live_schema_flags": {},
+    }
 
 
 class PokerGame:
@@ -254,6 +286,7 @@ class PokerGame:
             "music": 0.18,
             "music_tracks": 0,
         }
+        self.build_info = _runtime_build_info()
 
         if metrics_store:
             for player in self.players:
@@ -1631,6 +1664,14 @@ class PokerGame:
                 "music_enabled": bool(audio.get("enabled", True) and audio.get("music_enabled", True)),
                 "effects_enabled": bool(audio.get("enabled", True)),
             }
+            build = dict(self.build_info)
+            build["live_schema_flags"] = {
+                "presentation_retention": (presentation.get("retention") or {}).get("schema_version") == 1,
+                "lower_third": (presentation.get("lower_third") or {}).get("schema_version") == 1,
+                "audio_mix_status": (audio.get("mix_status") or {}).get("schema_version") == 1,
+                "casino_program": (casino_state or {}).get("schema_version") == 1,
+                "obs_browser_audio": bool(audio.get("browser_enabled", audio.get("enabled", False))),
+            }
             return {
                 "schema_version": 2,
                 "event_sequence": self._event_sequence,
@@ -1663,6 +1704,7 @@ class PokerGame:
                 "health": self.health_snapshot(),
                 "model_activity": dict(self.model_activity),
                 "audio": audio,
+                "build": build,
             }
 
     def close(self):
