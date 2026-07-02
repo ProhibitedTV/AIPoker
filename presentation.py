@@ -235,6 +235,30 @@ def build_presentation_snapshot(
         lounge=lounge,
         hand_number=hand_number,
     )
+    retention = _retention_payload(
+        enabled=showrunner_enabled,
+        voice_enabled=voice_cues_enabled,
+        mode=mode,
+        headline=headline,
+        explainer=explainer,
+        players=players,
+        actor=actor,
+        winners=winners,
+        all_ins=all_ins,
+        chip_leader=chip_leader,
+        stage=stage,
+        pot=pot,
+        big_blind=big_blind,
+        tournament=tournament,
+        recap=recap,
+        bumper=bumper,
+        engagement=engagement,
+        variety=variety,
+        lounge=lounge,
+        casino=casino,
+        hand_number=hand_number,
+        fallback_voice_cue=showrunner["voice_cue"],
+    )
     lower_third = _lower_third_payload(
         mode=mode,
         headline=headline,
@@ -258,6 +282,7 @@ def build_presentation_snapshot(
         casino=casino,
         hand_number=hand_number,
         bartender=bartender,
+        retention=retention,
     )
     venue = _venue_payload(lounge=lounge, casino=casino, variety=variety, hand_number=hand_number)
     return {
@@ -278,9 +303,10 @@ def build_presentation_snapshot(
         "showrunner_schema_version": 1,
         "beat_type": showrunner["beat_type"],
         "viewer_focus": showrunner["viewer_focus"],
-        "voice_cue": showrunner["voice_cue"],
+        "voice_cue": retention.get("voice_cue") or showrunner["voice_cue"],
         "non_reader_labels": showrunner["non_reader_labels"],
         "audience_hook": showrunner["audience_hook"],
+        "retention": retention,
         "lower_third": lower_third,
         "venue": venue,
     }
@@ -975,6 +1001,219 @@ def _showrunner_payload(
     }
 
 
+def _retention_payload(
+    *,
+    enabled,
+    voice_enabled,
+    mode,
+    headline,
+    explainer,
+    players,
+    actor,
+    winners,
+    all_ins,
+    chip_leader,
+    stage,
+    pot,
+    big_blind,
+    tournament,
+    recap,
+    bumper,
+    engagement,
+    variety,
+    lounge,
+    casino,
+    hand_number,
+    fallback_voice_cue,
+):
+    """Classify the current moment for casual-viewer retention.
+
+    This layer is purely presentational.  It is derived from public table,
+    program, lounge, and casino-room state, and feeds the OBS lower third plus
+    host narration cue.  The gameplay engine and model prompts never consume
+    this object.
+    """
+
+    if not enabled:
+        return {
+            "schema_version": 1,
+            "enabled": False,
+            "beat_type": "disabled",
+            "headline": "",
+            "viewer_hook": "",
+            "priority": 0,
+            "duration_ms": 0,
+            "voice_cue": {"enabled": False},
+            "next_beat_hint": "",
+        }
+
+    stage_key = str(stage or "").lower()
+    bb = max(1, int(big_blind or 1))
+    hand_number = int(hand_number or 0)
+    casino = casino or {}
+    casino_game = str(casino.get("active_game") or "poker")
+    casino_block = casino.get("program_block") if isinstance(casino.get("program_block"), dict) else {}
+    casino_cue = casino.get("spectacle_cue") if isinstance(casino.get("spectacle_cue"), dict) else {}
+    lounge = lounge or {}
+    variety = variety or {}
+    engagement = engagement or {}
+    amount = int(recap.get("amount", 0) or 0)
+    pot_bb = int((pot or 0) / bb)
+    beat_type = "standings_shift"
+    retention_headline = headline or "Live table"
+    viewer_hook = explainer or "Watch the next visible decision, pot swing, or room change."
+    priority = 38
+
+    if casino.get("enabled") and casino_game != "poker":
+        beat_type = "room_transition"
+        room = casino_block.get("title") or casino_game.replace("_", " ").title()
+        retention_headline = casino_cue.get("headline") or f"{room} opens"
+        viewer_hook = casino_cue.get("caption") or casino_block.get("viewer_hook") or "Side-room simulation beat, no viewer inputs."
+        priority = 86
+    elif bumper.get("enabled"):
+        beat_type = "room_transition"
+        retention_headline = bumper.get("title") or "Casino-floor bumper"
+        viewer_hook = bumper.get("relevance") or "A short recap bumper keeps the room moving between hands."
+        priority = 78
+    elif tournament.get("complete"):
+        beat_type = "winner_recap"
+        champion = next((player for player in players if player.get("id") == tournament.get("winner")), None)
+        name = (champion or {}).get("name") or "The champion"
+        retention_headline = f"{name} takes the trophy"
+        viewer_hook = "The sit-and-go is complete; standings reset after the ceremony."
+        priority = 94
+    elif winners:
+        beat_type = "winner_recap"
+        names = " + ".join(player.get("name", "Winner") for player in winners)
+        hand = recap.get("hand") or "the winning hand"
+        retention_headline = f"{names} cashes the pot" if len(winners) == 1 else f"{names} split the pot"
+        viewer_hook = f"{hand}; {amount:,} fictional chips awarded." if amount else f"{hand}; the table is resetting."
+        priority = 90
+    elif all_ins:
+        beat_type = "all_in_race"
+        names = " + ".join(player.get("name", "All-in") for player in all_ins)
+        retention_headline = "All-in race"
+        viewer_hook = f"{names} cannot act again; every remaining card can swing the pot."
+        priority = 88
+    elif stage_key == "showdown":
+        beat_type = "winner_recap"
+        retention_headline = "Cards up"
+        viewer_hook = "Best five-card hand wins each eligible pot; watch the highlighted hands."
+        priority = 80
+    elif mode == "big_pot":
+        beat_type = "big_pot_watch"
+        retention_headline = "Big pot watch"
+        viewer_hook = f"The middle is already worth {pot_bb} big blinds; one mistake can flip the session."
+        priority = 72
+    elif actor:
+        beat_type = "decision_spotlight"
+        retention_headline = f"{actor.get('name', 'AI')} faces the choice"
+        viewer_hook = _viewer_decision_focus(actor)
+        priority = 66
+    elif variety.get("enabled") and int(variety.get("hands_remaining", 99) or 99) <= 1:
+        beat_type = "room_transition"
+        retention_headline = "Next format is loading"
+        viewer_hook = f"One hand until {variety.get('title', 'the next broadcast block')} changes the pace."
+        priority = 60
+    elif lounge.get("enabled") and int(lounge.get("pressure_index", 0) or 0) >= 70:
+        beat_type = "rivalry_heat"
+        retention_headline = "Rivalry heat"
+        viewer_hook = lounge.get("atmosphere_line") or lounge.get("broadcast_cue") or "The AI lounge pressure is rising."
+        priority = 52
+    elif hand_number > 0 and hand_number % 12 == 0:
+        beat_type = "new_viewer_primer"
+        leader = (chip_leader or {}).get("name") or "the chip leader"
+        retention_headline = "New here? Start with the stacks"
+        viewer_hook = f"{leader} leads right now. The lower third will call out the next decision or all-in."
+        priority = 48
+    elif engagement.get("enabled") and hand_number > 0 and hand_number % 9 == 0:
+        beat_type = "follow_prompt"
+        retention_headline = "Rail check"
+        viewer_hook = engagement.get("prompt") or "Call the next winner in chat for bragging rights."
+        priority = 44
+    elif chip_leader:
+        beat_type = "standings_shift"
+        retention_headline = "Who is winning?"
+        viewer_hook = f"{chip_leader.get('name', 'The leader')} has the biggest stack; watch for pressure from shorter stacks."
+
+    next_hint = _retention_next_beat_hint(
+        actor=actor,
+        winners=winners,
+        all_ins=all_ins,
+        stage=stage,
+        variety=variety,
+        casino=casino,
+        tournament=tournament,
+    )
+    voice_line = _retention_voice_line(beat_type, viewer_hook, fallback_voice_cue)
+    cue_id_parts = [
+        "retention",
+        beat_type,
+        str(hand_number),
+        str(stage or ""),
+        str((actor or {}).get("id") or ""),
+        ",".join(player.get("id", "") for player in winners or all_ins),
+        str(amount or pot or 0),
+    ]
+    voice_cue = {
+        "enabled": bool(voice_enabled and voice_line),
+        "id": "|".join(cue_id_parts),
+        "priority": priority,
+        "speaker": "Night City host",
+        "line": voice_line if voice_enabled else "",
+        "caption": _safe_engagement_text(viewer_hook, "", 160),
+        "duration_ms": 4600 if priority < 80 else 6000,
+        "ducking": 0.36 if priority < 80 else 0.56,
+    }
+    return {
+        "schema_version": 1,
+        "enabled": True,
+        "beat_type": beat_type,
+        "headline": _safe_engagement_text(retention_headline, "Live table", 88),
+        "viewer_hook": _safe_engagement_text(viewer_hook, "Watch the next visible beat.", 160),
+        "priority": priority,
+        "duration_ms": 7600 if priority < 80 else 6400,
+        "voice_cue": voice_cue,
+        "next_beat_hint": next_hint,
+    }
+
+
+def _retention_voice_line(beat_type, hook, fallback_voice_cue):
+    prefix = {
+        "new_viewer_primer": "New to the den.",
+        "decision_spotlight": "Decision point.",
+        "big_pot_watch": "Big pot brewing.",
+        "all_in_race": "All-in pressure.",
+        "winner_recap": "Hand complete.",
+        "standings_shift": "Stack check.",
+        "rivalry_heat": "Rivalry heat.",
+        "room_transition": "Next room.",
+        "follow_prompt": "Rail check.",
+    }.get(beat_type, "")
+    line = " ".join(part for part in (prefix, hook) if part).strip()
+    if not line:
+        line = (fallback_voice_cue or {}).get("line") or ""
+    return _safe_engagement_text(line, "", 180)
+
+
+def _retention_next_beat_hint(*, actor, winners, all_ins, stage, variety, casino, tournament):
+    if casino.get("enabled") and str(casino.get("active_game") or "poker") != "poker":
+        return "Poker table resumes after the side-room beat."
+    if tournament.get("complete"):
+        return "Trophy reset, then a fresh sit-and-go."
+    if winners:
+        return "Stacks update, then the next hand starts."
+    if all_ins:
+        return "Board runout and winner reveal."
+    if actor:
+        return "Call, raise, fold, or check changes the lower third."
+    if str(stage or "").lower() in {"flop", "turn"}:
+        return "Next shared card can change the leader."
+    if variety.get("enabled") and int(variety.get("hands_remaining", 99) or 99) <= 1:
+        return f"Next format: {variety.get('title', 'fresh table block')}."
+    return "Next decision or card reveal."
+
+
 def _lower_third_payload(
     *,
     mode,
@@ -999,6 +1238,7 @@ def _lower_third_payload(
     casino,
     hand_number,
     bartender,
+    retention,
 ):
     casino = casino or {}
     casino_game = str(casino.get("active_game") or "poker")
@@ -1023,6 +1263,9 @@ def _lower_third_payload(
         names = " + ".join(item.get("name", "Winner") for item in recap.get("winners", []))
         headline = f"{names} wins the hand" if len(recap.get("winners", [])) == 1 else f"{names} split the pot"
         explainer = recap.get("detail") or explainer
+    elif display_mode == "table" and retention.get("beat_type") in {"new_viewer_primer", "follow_prompt", "rivalry_heat", "room_transition"}:
+        headline = retention.get("headline") or headline
+        explainer = retention.get("viewer_hook") or explainer
 
     modules = _lower_third_modules(
         players=players,
@@ -1038,6 +1281,7 @@ def _lower_third_payload(
         variety=variety,
         lounge=lounge,
         casino=casino,
+        retention=retention,
     )
     priority = {
         "winner": 95,
@@ -1048,7 +1292,7 @@ def _lower_third_payload(
         "decision": 64,
         "recap": 58,
     }.get(display_mode, 35)
-    active_module = "casino" if display_mode == "casino_room" else "winner" if display_mode == "winner" else "decision" if actor else "equity" if all_ins or display_mode == "showdown" else "pot"
+    active_module = "casino" if display_mode == "casino_room" else "winner" if display_mode == "winner" else "decision" if actor else "equity" if all_ins or display_mode == "showdown" else "viewer" if retention.get("beat_type") in {"new_viewer_primer", "follow_prompt", "rivalry_heat", "room_transition"} else "pot"
     if not any(module.get("id") == active_module for module in modules):
         active_module = modules[0]["id"] if modules else ""
     ticker_events = _spectator_ticker_events(
@@ -1100,6 +1344,7 @@ def _lower_third_modules(
     variety,
     lounge,
     casino,
+    retention,
 ):
     bb = max(1, int(big_blind or 1))
     modules = [
@@ -1124,6 +1369,29 @@ def _lower_third_modules(
                 "value": f"{int(call.get('amount', 0) or 0):,}" if call else "CHECK",
                 "detail": f"Options: {options or 'waiting'}",
                 "tone": "cyan",
+            },
+        )
+    if retention.get("enabled"):
+        modules.insert(
+            1 if modules else 0,
+            {
+                "id": "viewer",
+                "label": "WATCH",
+                "title": "Why this hand matters",
+                "value": str(retention.get("beat_type") or "live").replace("_", " ").upper(),
+                "detail": retention.get("viewer_hook") or "The broadcast strap explains the current beat.",
+                "tone": "cyan",
+            },
+        )
+        modules.insert(
+            2 if len(modules) > 1 else len(modules),
+            {
+                "id": "next",
+                "label": "NEXT",
+                "title": "What can happen next?",
+                "value": "WATCH",
+                "detail": retention.get("next_beat_hint") or "Next decision or card reveal.",
+                "tone": "blue",
             },
         )
     equity_rows = [
@@ -1184,7 +1452,7 @@ def _lower_third_modules(
             {
                 "id": "standings",
                 "label": "STACKS",
-                "title": "Chip leader",
+                "title": "Who's winning?",
                 "value": (chip_leader or {}).get("name", standings[0]["left"]),
                 "detail": f"{int((chip_leader or {}).get('chips', 0)):,} chips" if chip_leader else "",
                 "rows": standings,
@@ -1199,7 +1467,7 @@ def _lower_third_modules(
         {
             "id": "models",
             "label": "AI",
-            "title": "Model health",
+            "title": "AI model status",
             "value": "OLLAMA" if model_counts["ollama"] else "WARMING",
             "detail": f"{model_counts['ollama']} local · {model_counts['fallback']} fallback decisions",
             "tone": "cyan",
@@ -1211,9 +1479,9 @@ def _lower_third_modules(
             {
                 "id": "casino",
                 "label": "ROOM",
-                "title": block.get("title") or "Night City room",
+                "title": "Current room",
                 "value": str(casino.get("active_game") or "poker").replace("_", " ").upper(),
-                "detail": block.get("viewer_hook") or "AI-only programming block.",
+                "detail": block.get("viewer_hook") or block.get("title") or "AI-only programming block.",
                 "tone": "pink",
             }
         )
@@ -1255,13 +1523,13 @@ def _lower_third_modules(
             {
                 "id": "chat",
                 "label": "CHAT",
-                "title": "Audience prompt",
+                "title": "Chat prompt",
                 "value": "BRAGGING RIGHTS",
                 "detail": engagement.get("prompt") or "Call out the next winner in chat.",
                 "tone": "cyan",
             }
         )
-    return modules[:8]
+    return modules[:10]
 
 
 def _spectator_ticker_events(

@@ -56,6 +56,8 @@ REQUIRED_OVERLAY_MARKERS = (
     'id="healthPill"',
     "OLLAMA LIVE",
     "MODEL FALLBACK",
+    "mix_status",
+    "voice_queue_depth",
 )
 
 
@@ -167,6 +169,8 @@ def check_live_server(base_url, strict_ollama=False):
     checks.append(_result("live.state_schema", "pass" if state.get("schema_version") == 2 else "fail", f"/state schema_version is {state.get('schema_version')!r}."))
     checks.append(_result("live.overlay_html", "pass" if "AI Poker Overlay" in overlay and "casinoBumper" in overlay and "casinoRoom" in overlay else "fail", "Overlay HTML includes the OBS show surface."))
     checks.append(_result("live.casino_state", "pass" if (state.get("casino") or {}).get("schema_version") == 1 else "fail", "Casino programming state is available on /state."))
+    checks.append(_result("live.retention_state", "pass" if ((state.get("presentation") or {}).get("retention") or {}).get("schema_version") == 1 else "fail", "Viewer-retention director state is available on /state."))
+    checks.append(_result("live.audio_mix_status", "pass" if ((state.get("audio") or {}).get("mix_status") or {}).get("schema_version") == 1 else "fail", "OBS audio mix status is available on /state."))
     checks.append(_result("live.stream_info", "pass" if "No Real Money" in stream_info.get("title", "") else "fail", "Stream metadata carries no-real-money framing."))
 
     lowered_overlay = overlay.lower()

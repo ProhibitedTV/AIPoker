@@ -761,9 +761,12 @@ class OverlayServer:
         service = self.voice_service
         audio = state.setdefault("audio", {})
         if service:
-            audio["voice_clips"] = service.snapshot()
+            voice_snapshot = service.snapshot()
+            audio["voice_clips"] = voice_snapshot
         else:
-            audio["voice_clips"] = {"schema_version": 1, "enabled": False, "status": "disabled"}
+            voice_snapshot = {"schema_version": 1, "enabled": False, "status": "disabled"}
+            audio["voice_clips"] = voice_snapshot
+            self._attach_mix_status(audio, voice_snapshot)
             return
 
         presentation = state.get("presentation") or {}
@@ -822,6 +825,28 @@ class OverlayServer:
                 )
             )
             presentation["table_talk_voice"] = talk
+        self._attach_mix_status(audio, service.snapshot())
+
+    def _attach_mix_status(self, audio, voice_snapshot):
+        music_on = bool(audio.get("enabled", True) and audio.get("music_enabled", True) and self.music_enabled and self.music_tracks)
+        effects_on = bool(audio.get("enabled", True) and self.sound_effects)
+        backend = str((voice_snapshot or {}).get("tts_backend") or ("disabled" if not (voice_snapshot or {}).get("enabled") else "browser"))
+        pending = int((voice_snapshot or {}).get("pending", 0) or 0)
+        ready = int((voice_snapshot or {}).get("ready", 0) or 0)
+        status = str((voice_snapshot or {}).get("status") or "disabled")
+        audio["mix_status"] = {
+            "schema_version": 1,
+            "current_track": f"OBS browser playlist ({len(self.music_tracks)} track(s))" if music_on else "music muted or no tracks loaded",
+            "voice_backend": backend,
+            "voice_queue_depth": pending,
+            "last_voice_status": status,
+            "obs_audio_hint": "OBS Browser Source controls music, effects, and voice; keep desktop/browser monitoring muted if headphones double.",
+            "music_enabled": music_on,
+            "effects_enabled": effects_on,
+            "music_tracks_loaded": len(self.music_tracks),
+            "effects_loaded": len(self.sound_effects),
+            "voice_ready_clips": ready,
+        }
 
     def _latest_table_talk_voice(self, state):
         players = state.get("players") or []
