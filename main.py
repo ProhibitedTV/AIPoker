@@ -384,6 +384,9 @@ def main(argv=None):
         action_delay_ms=settings.action_delay_ms,
         deal_delay_ms=settings.deal_delay_ms,
     )
+    game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
+    game.build_info["overlay_port"] = int(settings.overlay_port)
+    game.build_info["overlay_host"] = str(settings.overlay_host)
     commentary = CommentaryService(
         enabled=settings.tts_enabled,
         volume=settings.tts_volume,

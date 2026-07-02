@@ -4,6 +4,16 @@ AI Poker is a local-first fictional poker broadcast. It uses simulated chips onl
 
 ## First launch
 
+For a live OBS production run on Windows, use the guarded launcher:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start_stream.ps1 -ReplaceExisting
+```
+
+It repairs/verifies `.venv`, installs runtime dependencies, prevents duplicate port/lock owners, starts one hidden headless stream process, and waits for `/state.build` to prove OBS is receiving the current git commit with retention and audio-mix schemas active. It keeps desktop audio off by default; OBS receives music, Foley, and voices through the Browser Source.
+
+For local development, manual launch is still supported:
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
@@ -44,10 +54,16 @@ Audience engagement prompts are safe to leave on for public streams when they st
 
 The app writes a local PID lock at `data/aipoker.pid` by default. This prevents accidental duplicate launches where one process owns the OBS port and another process owns audio. Use `--allow-multiple` only for deliberate preview/testing work.
 
+Use the runtime doctor for a read-only answer to “is the live OBS process actually current?”:
+
+```bash
+python scripts/runtime_doctor.py --url http://127.0.0.1:8765 --strict-live-schema
+```
+
 Run the production preflight after starting the app and before leaving the stream unattended:
 
 ```bash
-python scripts/production_preflight.py --url http://127.0.0.1:8765
+python scripts/production_preflight.py --url http://127.0.0.1:8765 --strict-live-schema
 ```
 
 Warnings are acceptable only when understood. For example, Ollama being closed is a warning because legal fallback keeps the broadcast moving, but it means AI entertainment is not fully live yet. Use `--strict-ollama` when launching a show that must not begin until local model decisions are visible.
@@ -65,6 +81,8 @@ python scripts/replay_hand.py --list
 Confirm:
 
 - `/health` returns `status: ok`.
+- `/state.build.git_commit` matches the current main release and `/state.build.live_schema_flags.presentation_retention` plus `audio_mix_status` are true.
+- `/stream-info.show_clock.short_room_copy` names the current room and the next room.
 - OBS canvas/output are 1920×1080.
 - The simulation disclaimer is visible.
 - The health badge says `OLLAMA LIVE`, `TABLE HEALTHY`, `SAFE FALLBACK`, `RECOVERED`, `AUDIO MUTED`, or `SAVE WARNING` as appropriate.
@@ -101,12 +119,13 @@ Confirm:
 
 1. Click **Refresh** on the Browser Source.
 2. If audio is silent, click **Interact** and click inside the source once to unlock browser autoplay.
-3. If the source still shows old content, verify `http://127.0.0.1:8765/overlay` in a browser.
+3. If the source still shows old content, run `python scripts/runtime_doctor.py --url http://127.0.0.1:8765 --strict-live-schema`.
+4. If the live commit/schema is stale, restart with `powershell -ExecutionPolicy Bypass -File scripts\start_stream.ps1 -ReplaceExisting`.
 
 ### Audio is playing but the table is missing
 
 1. Check that only one AI Poker process is running. New production builds prevent duplicate launches with `data/aipoker.pid`, but older/stale processes may still exist.
-2. Open `http://127.0.0.1:8765/health`. If it fails, restart the app and let the PID lock clear normally.
+2. Open `http://127.0.0.1:8765/health`. If it fails, restart with `scripts\start_stream.ps1 -ReplaceExisting` and let the PID lock clear normally.
 3. Refresh the OBS browser source after the overlay URL responds.
 
 ### Audio doubled or missing
@@ -128,9 +147,9 @@ Confirm:
 ### Host reboot
 
 1. Start Ollama.
-2. Start `python main.py`.
+2. Start `powershell -ExecutionPolicy Bypass -File scripts\start_stream.ps1`.
 3. Confirm `RECOVERED` if a checkpoint was restored.
-4. Refresh OBS and verify `/state`, `/events`, `/health`, and `/overlay`.
+4. Refresh OBS and verify `/state`, `/events`, `/health`, `/stream-info`, and `/overlay`.
 
 ## Do not do this live
 

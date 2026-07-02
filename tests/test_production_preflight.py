@@ -63,5 +63,14 @@ def test_live_preflight_checks_overlay_endpoints():
     assert by_name["live.health"] == "pass"
     assert by_name["live.state_schema"] == "pass"
     assert by_name["live.casino_state"] == "pass"
+    assert by_name["live.build_state"] == "pass"
+    assert by_name["live.schema_flags"] == "pass"
+    assert by_name["live.voice_queue"] == "pass"
+    assert by_name["live.stream_show_clock"] == "pass"
     assert by_name["live.overlay_html"] == "pass"
     assert by_name["live.no_wager_cta"] == "pass"
+
+
+def test_live_preflight_strict_schema_marks_stale_servers():
+    checks = preflight.check_live_server("http://127.0.0.1:1", strict_live_schema=True)
+    assert statuses(checks)["live.server"] == "fail"
