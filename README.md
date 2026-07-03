@@ -16,6 +16,10 @@ The engine is designed to be auditable and recoverable for 24/7 operation. It en
 - Atomic hand-boundary checkpoints, rotating replayable JSONL hand histories, bounded queues, and legal fallback play during Ollama outages
 - 1920×1080 OBS scene, compact overlay, SSE event feed, layered original audio, optional TTS, reduced motion, and offline preview tools
 
+## Human guides
+
+For a wiki-style overview written for operators, viewers, and new contributors, start with the [AI Poker Wiki Home](docs/wiki/Home.md). The [Using AI Poker](docs/wiki/Using-AI-Poker.md) guide covers install, launch, OBS, Twitch-safe streaming, audio, and verification basics. The [Current State and Roadmap](docs/wiki/Current-State-and-Roadmap.md) page explains what the project does today and how it is evolving toward an autonomous AI sports channel.
+
 ## Install and run
 
 Use Python 3.10+ and Ollama. The GUI requirements are pinned in `requirements.txt`; development tools are in `requirements-dev.txt`.
