@@ -19,6 +19,8 @@ from deck import Deck
 from hand_evaluator import evaluate_hand
 from lounge import adjusted_temperature, build_lounge_snapshot, player_lounge_for
 from player import AIPlayer, PlayerProfile
+from ollama_integration import request_rail_choice
+from room_choices import RoomChoiceWindow
 from presentation import build_presentation_snapshot
 from program_rotation import (
     normalize_variety_segments,
@@ -125,6 +127,7 @@ class PokerGame:
         voice_cues_enabled=True,
         sleep_provider=None,
         viewer_pace=False,
+        model_lounge_orders=False,
     ):
         if not 2 <= int(num_players) <= 6:
             raise ValueError("table size must be between 2 and 6")
@@ -211,6 +214,9 @@ class PokerGame:
         self._variety_segment_started_hand = 0
         self._variety_rotation_delayed = False
         self.ai_lounge_enabled = bool(ai_lounge_enabled)
+        self.model_lounge_orders = bool(model_lounge_orders and ai_lounge_enabled and self.num_players == 4)
+        self._rail_hand_attempted = -1
+        self._rail_decision = None
         self.ai_lounge_interval_hands = max(1, int(ai_lounge_interval_hands or 4))
         self.ai_lounge_max_charge = max(0, min(100, int(ai_lounge_max_charge or 100)))
         self.lounge_state = build_lounge_snapshot(
@@ -460,6 +466,33 @@ class PokerGame:
                 f"AI lounge shifts to {self.lounge_state['phase']}. {self.lounge_state['table_copy']}",
                 lounge=self.lounge_state,
             )
+
+    def run_rail_choice(self, provider=request_rail_choice):
+        """Offer one seat a choice after settlement, without locking the live feed during inference."""
+        with self._lock:
+            hand = self.hand_number
+            if (not self.model_lounge_orders or hand <= 0 or self.hand_in_progress
+                    or self.stage != "Showdown" or self.next_to_act is not None
+                    or self._rail_hand_attempted == hand):
+                return False
+            self._rail_hand_attempted = hand
+            # The house offers service to one seat per hand; only that model decides what to do.
+            player = self.players[(hand - 1) % len(self.players)]
+            effect = player_lounge_for(self.lounge_state, player.id)
+            if player.eliminated or not effect.get("enabled"):
+                return False
+            actions = ("order_drink", "pass")
+            window = RoomChoiceWindow(hand, {player.id: actions})
+            model = player.resolved_model if player.resolved_model != "auto" else player.profile.model
+        raw = provider(model, player.profile.persona, actions)
+        with self._lock:
+            if self.hand_number != hand or self.hand_in_progress or self.stage != "Showdown":
+                window.close()
+                return False
+            choice = window.accept(hand, player.id, raw) or window.fall_back(hand, player.id, action="pass")
+            self._rail_decision = vars(choice).copy()
+            self._emit("rail_choice", "", rail_choice=dict(self._rail_decision))
+            return choice.action == "order_drink"
 
     # ----- hand lifecycle -------------------------------------------------
 
@@ -1709,7 +1742,9 @@ class PokerGame:
                 "storylines": broadcast_context["storylines"],
                 "personality_arcs": broadcast_context["personality_arcs"],
                 "presentation": presentation,
-                "lounge": dict(self.lounge_state),
+                "lounge": dict(self.lounge_state, model_orders=self.model_lounge_orders,
+                               rail_choice=dict(self._rail_decision) if self._rail_decision
+                               and self._rail_decision["hand"] == self.hand_number else None),
                 "casino": casino_state,
                 "analysis": {"pending": analysis_pending, "method": "exact-postflop/bounded-monte-carlo-preflop"},
                 "tournament": tournament_info,

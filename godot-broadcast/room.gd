@@ -1168,6 +1168,22 @@ func _lounge_smoke() -> void:
 	assert(not lounge_panel.visible and mira.arm.rotation == Vector3.ZERO and not rail_service.seat_cups[1].visible)
 	_apply(game, 8150)
 	assert(not lounge_panel.visible and not lounge.pending)
+	game["lounge"]["model_orders"] = true
+	_apply(game, 8200)
+	assert(not lounge_panel.visible)
+	game["lounge"]["rail_choice"] = {"hand": 2, "seat": "safe-0", "action": "order_drink", "source": "model"}
+	_apply(game, 8300)
+	assert(lounge_panel.visible and lounge.seat == 0 and lounge_stats.text == "ORDERED BY LOCAL AI")
+	_apply(game, 8400)
+	assert(lounge.served_at == 8300)
+	_select(12800)
+	_apply(game, 12900)
+	assert(not lounge_panel.visible)
+	game["lounge"]["rail_choice"] = {"hand": 3, "seat": "safe-0", "action": "pass", "source": "offline_fallback"}
+	game["hand_number"] = 3
+	game["lounge"]["hand"] = 3
+	_apply(game, 13000)
+	assert(not lounge_panel.visible)
 	live = false
 	state = {}
 	lounge.reset()

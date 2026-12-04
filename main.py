@@ -107,6 +107,7 @@ def safe_print(message, file=None):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Run the AI Poker spectator table")
     parser.add_argument("--config", default="config.json", help="JSON settings file")
+    parser.add_argument("--model-lounge-orders", action="store_true", help="Let one local AI per settled four-seat headless hand order a fictional drink or pass")
     parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
     parser.add_argument("--stage-delay", type=float, help="Seconds between game stages")
     parser.add_argument("--action-delay", type=float, help="Minimum seconds each action remains readable")
@@ -172,6 +173,8 @@ def parse_args(argv=None):
 
 def build_settings(args):
     settings = AppSettings.load(args.config)
+    if args.model_lounge_orders:
+        settings.model_lounge_orders = True
     if args.viewer_pace:
         settings.viewer_pace = True
     if args.stage_delay is not None:
@@ -308,6 +311,7 @@ def run_headless(game, settings):
     """Drive the same engine as the GUI for OBS-only 24/7 operation."""
     safe_print("Headless OBS runner active. Press Ctrl+C to stop.")
     while True:
+        ordered = False
         try:
             game.play_pre_flop()
             if _remaining_players(game) > 1:
@@ -321,6 +325,8 @@ def run_headless(game, settings):
                 game.play_river()
             _sleep_ms(settings.stage_delay_ms)
             game.determine_winner()
+            if game.model_lounge_orders:
+                ordered = game.run_rail_choice()
         except KeyboardInterrupt:
             raise
         except Exception as exc:
@@ -328,7 +334,8 @@ def run_headless(game, settings):
 
         if not settings.continuous_play:
             return 0
-        _sleep_ms(settings.between_tournaments_delay_ms if game.tournament_complete else settings.between_hands_delay_ms)
+        delay = settings.between_tournaments_delay_ms if game.tournament_complete else settings.between_hands_delay_ms
+        _sleep_ms(max(delay, 3800) if ordered else delay)
 
 
 def main(argv=None):
@@ -387,6 +394,7 @@ def main(argv=None):
         action_delay_ms=settings.action_delay_ms,
         deal_delay_ms=settings.deal_delay_ms,
         viewer_pace=settings.viewer_pace,
+        model_lounge_orders=settings.model_lounge_orders and settings.headless,
     )
     game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
     game.build_info["overlay_port"] = int(settings.overlay_port)

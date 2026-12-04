@@ -160,6 +160,39 @@ def get_ai_decision(context, community_cards=None, max_retries=2):
     return fallback
 
 
+
+def request_rail_choice(model, persona, options):
+    """Ask the on-machine Ollama service for one bounded, card-free reply."""
+    if not model or model == "auto":
+        return None
+    import requests
+
+    payload = {
+        "model": model,
+        "stream": False,
+        "think": False,
+        "format": "json",
+        "messages": [
+            {"role": "system", "content": "You are a character in a fictional poker broadcast. "
+             "Between hands, decide whether to order a synthetic drink or pass. "
+             "Choose exactly one legal action. Return only a JSON object with key action."},
+            {"role": "user", "content": json.dumps({"persona": persona[:160], "legal_actions": options})},
+        ],
+        "options": {"num_predict": 40, "temperature": 0.4},
+    }
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            response = session.post("http://127.0.0.1:11434/api/chat", json=payload,
+                                    timeout=(2, 7), allow_redirects=False)
+            if response.status_code != 200:
+                return None
+            message = response.json().get("message")
+            return message.get("content") if isinstance(message, dict) else None
+    except (requests.RequestException, ValueError, AttributeError, TypeError):
+        return None
+
+
 def _open_circuit(seconds=30):
     global _CIRCUIT_OPEN_UNTIL
     with _CIRCUIT_LOCK:
