@@ -1218,6 +1218,8 @@ func _capture(spec: String) -> void:
 	elif target.begins_with("pocket"):
 		game["next_to_act"] = int(target.trim_prefix("pocket"))
 	_apply(game, 0)
+	if portrait >= 0 or target == "bar" or target.begins_with("service"):
+		action_line.hide()
 	if target == "bar" or target.begins_with("service"):
 		cameras["wide" if target == "servicewide" else target].make_current()
 		lounge.seat = int(target.right(1)) if target in ["service0","service1","service2","service3"] else 1
