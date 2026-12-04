@@ -147,6 +147,10 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		var blind := _display_count(blinds.get("big")) if blinds is Dictionary else ""
 		var pot := _display_count(state.get("pot"))
 		var count := ChipSplash.level(chip_cues.wager_verb,chip_cues.wager_amount,pot.to_int(),blind.to_int())
+		# Re-raises still get the basic hand gesture; they cannot steal the
+		# current chip shot or interrupt the wide recovery beat.
+		if count > 0 and (splash.amount > 0 or not director.can_start_wager(now, ceili(ChipSplash.END * 1000.0))):
+			count = 0
 		_start_chip_move(wager_seat,count)
 	if phase == "showdown":
 		splash.clear()
@@ -769,11 +773,31 @@ func _smoke() -> void:
 		puppet.cancel_transfer()
 		assert(not puppet.transfer_chip.visible)
 	_clear_chip_moves()
+	var pace := Director.new()
+	assert(pace.can_start_wager(1000, 2800))
+	assert(not pace.can_start_wager(3000, 2800))
+	pace.after_wager(3950)
+	assert(not pace.can_start_wager(5199, 2800))
+	assert(pace.can_start_wager(5200, 2800))
 	assert(ChipSplash.level("call", 600, 100, 20) == 0)
 	assert(ChipSplash.level("raise", 20, 120, 20) == 0)
 	assert(ChipSplash.level("bet", 45, 120, 20) == 3)
 	assert(ChipSplash.level("raise", 120, 240, 20) == 5)
 	assert(ChipSplash.level("all_in", 8, 120, 20) == 5)
+	var two_raises := _fixture()
+	two_raises.merge({"hand_number": 4, "event_sequence": 5, "blinds": {"big":20}, "pot":30,
+		"action_history":[{"seat":2,"action":"big_blind","amount":20}]},true)
+	live = false
+	_apply(two_raises,11000)
+	two_raises["action_history"].append({"seat":3,"action":"raise","amount":120,"target":120})
+	two_raises["event_sequence"] = 6
+	_apply(two_raises,11300)
+	assert(splash_actor == 3 and cameras["wager"].current)
+	two_raises["action_history"].append({"seat":0,"action":"raise","amount":280,"target":280})
+	two_raises["event_sequence"] = 7
+	_apply(two_raises,11600)
+	assert(splash_actor == 3 and seen_transfer == 0 and cameras["wager"].current)
+	_clear_chip_moves()
 	var test_talk := TableTalk.new()
 	test_talk.step(0, true, "1", "pre-flop", 0)
 	test_talk.step(519, true, "1", "pre-flop", 0)

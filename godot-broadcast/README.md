@@ -80,6 +80,7 @@ keep the arm above the rail and projection surface.
 
 Normal camera cuts use a 2.4-second dwell when the shot remains valid.
 A chip close-up runs for up to 2.8 seconds and returns to a 1.25-second
-wide hold, unless an outage or new hand cancels it. Pocket cards stay covered
+wide hold, unless an outage or new hand cancels it. Fast re-raises get a
+hand gesture, not another immediate close-up. Pocket cards stay covered
 through the chip close-up. No second rendered camera or pause to the game.
 Use `--splash-demo=0` through `3` for an unconnected close-up fixture.
