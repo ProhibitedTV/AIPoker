@@ -72,6 +72,7 @@ var lounge_stats: Label
 var lounge_audit := false
 var lounge_zone: Node3D
 var casino_floor: Node3D
+var side_labels := {}
 var state := {}
 var feed_ms := -10000
 var live := false
@@ -107,6 +108,7 @@ func _ready() -> void:
 	casino_floor = CasinoFloor.new()
 	casino_floor.name = "CasinoFloor"
 	add_child(casino_floor)
+	_build_side_tables()
 	rail_service = RailService.new()
 	add_child(rail_service)
 	_cam("bar", Vector3(-3.42,2.18,0.55), Vector3(-3.82,1.22,-2.40), 44)
@@ -233,6 +235,78 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 			_write_card(pockets[i][j], cards[j] if cards is Array and j < cards.size() else null)
 	_select(now)
 
+func _build_side_tables() -> void:
+	for game_name in ["blackjack", "baccarat"]:
+		var spot: Vector3 = CasinoFloor.BLACKJACK if game_name == "blackjack" else CasinoFloor.BACCARAT
+		_cam("side_" + game_name, spot + Vector3(-0.68,2.19,2.72), spot + Vector3(0,0.82,0), 47)
+		var rows: Array[Label3D] = []
+		for i in range(2):
+			var row := Label3D.new()
+			row.font_size = 80
+			row.pixel_size = 0.0029
+			row.outline_size = 9
+			row.modulate = Color("#fff4e7")
+			row.position = spot + Vector3(0,0.908,0.37 - i * 0.20)
+			row.rotation_degrees.x = -90.0
+			row.hide()
+			add_child(row)
+			rows.append(row)
+		side_labels["side_" + game_name] = rows
+
+func _side_shot(fresh: bool) -> String:
+	if not fresh or str(state.get("stage", "")).to_lower() != "showdown" or state.get("next_to_act") != null:
+		return ""
+	var frame: Variant = state.get("side_table")
+	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
+		return ""
+	var shot := "side_" + str(frame.get("game",""))
+	if not side_labels.has(shot):
+		return ""
+	var raw: Variant = frame.get("seat")
+	var latest := _display_count(raw)
+	if not latest.is_valid_int() or latest.to_int() >= NAMES.size():
+		return ""
+	return shot
+
+func _side_cards(value: Variant) -> String:
+	if not value is Array:
+		return ""
+	var parts := PackedStringArray()
+	for card in value.slice(0,12):
+		var display := _card_text(card)
+		if not display.is_empty():
+			parts.append(display)
+	return "  ".join(parts)
+
+func _render_side(shot: String) -> void:
+	for key in side_labels:
+		for row: Label3D in side_labels[key]:
+			row.visible = key == shot
+	if shot.is_empty():
+		return
+	var f: Dictionary = state["side_table"]
+	var rows: Array[Label3D] = side_labels[shot]
+	rows[0].text = _side_cards(f.get("left"))
+	rows[1].text = _side_cards(f.get("right"))
+	var word: String = {
+		"left_card":"CARD DEALT", "right_card":"CARD REVEALED",
+		"hit":"HIT", "stand":"STAND", "player":"PICKS PLAYER", "banker":"PICKS BANKER",
+		"tie":"PICKS TIE", "win":"WIN", "loss":"LOSS", "push":"PUSH",
+		"blackjack":"BLACKJACK", "tie_hit":"TIE PICK WINS", "tie_push":"TIE / PUSH",
+		"bust":"BUST", "dealer_bust":"DEALER BUST", "dealer_blackjack":"DEALER BLACKJACK",
+	}.get(f.get("note"), "ROUND")
+	if f.get("source") == "offline_fallback":
+		word += " / MODEL OFFLINE"
+	var is_blackjack := shot == "side_blackjack"
+	score_line.text = ("BLACKJACK" if is_blackjack else "BACCARAT") + "   /   " + NAMES[int(f["seat"])]
+	var suffix := " / PLAYER NEAR • %s FAR" % ("DEALER" if is_blackjack else "BANKER")
+	if f.get("settled") == true and (f.get("delta") is int or f.get("delta") is float):
+		var delta := clampi(int(f["delta"]),-800,800)
+		suffix = " / %+d FICTIONAL CHIPS" % delta
+	shot_line.text = word + suffix
+	action_line.hide()
+	captions.hide()
+
 func _select(now: int) -> void:
 	var fresh := not live or now - feed_ms < 2500
 	var selected: String = director.choose(state, now, fresh)
@@ -254,6 +328,9 @@ func _select(now: int) -> void:
 	# An existing wager shot retains priority; the director still owns cut timing.
 	if fresh and phase != "showdown" and deal.board_active(now) and selected.begins_with("pocket"):
 		selected = director.cut("wide", now)
+	var side := _side_shot(fresh)
+	if not side.is_empty():
+		selected = side
 	_pose_dealer(deal.motion(now) if fresh else 0.0)
 	var cam: Camera3D = cameras[selected]
 	if not cam.current:
@@ -276,6 +353,7 @@ func _select(now: int) -> void:
 			shown += int(rank.visible)
 	_update_scorebug(selected, fresh)
 	_update_action_line(now, selected, phase, fresh)
+	_render_side(side)
 	# Don't make a new idle banter cue compete with a deal or executed action.
 	var talk_seat := table_actor if action_line.text.ends_with(" ON TURN") else -1
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
@@ -880,6 +958,7 @@ func _smoke() -> void:
 		assert(normals[i].dot((points[i]+points[i+1]+points[i+2])/3.0) > 0.0)
 	print("CAST SMOKE PASS: chamfer bounds, solid faces, outward normals")
 	casino_floor.smoke()
+	_side_smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
 	_deal_smoke()
@@ -1138,6 +1217,30 @@ func _demo_splash(seat: int) -> void:
 	captions.hide()
 	splash_preview = seat
 	preview_elapsed = 3.2
+
+func _side_smoke() -> void:
+	var sample := _fixture()
+	sample["side_table"] = {"hand":1, "seat":0, "game":"blackjack", "note":"hit",
+		"left":[{"rank":5,"suit":"hearts"}], "right":[{"rank":6,"suit":"clubs"}]}
+	_apply(sample, 0)
+	assert(not cameras["side_blackjack"].current)
+	sample["stage"] = "Showdown"
+	sample["next_to_act"] = null
+	_apply(sample, 100)
+	assert(cameras["side_blackjack"].current)
+	assert(side_labels["side_blackjack"][0].text == "5♥")
+	sample["side_table"]["game"] = "baccarat"
+	sample["side_table"]["note"] = "banker"
+	_apply(sample, 700)
+	assert(cameras["side_baccarat"].current and shot_line.text.begins_with("PICKS BANKER"))
+	live = true
+	_select(4000)
+	assert(cameras["wide"].current and not side_labels["side_baccarat"][0].visible)
+	live = false
+	state = {}
+	deal = DealTimeline.new()
+	director = Director.new()
+	print("SIDE TABLE SMOKE PASS: actual cards, no active-hand cut, stale concealment")
 
 func _lounge_smoke() -> void:
 	for seat in range(4):

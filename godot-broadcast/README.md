@@ -136,3 +136,16 @@ corner. The extra tables and slot props are scenery, not playable games.
 Only the original Texas Hold’em table accepts live decisions. The floor’s
 practical lights are range-limited with shadows disabled, and the preview
 angles do not enter the live camera rotation.
+
+### Opt-in 3D blackjack and baccarat
+Add `--3d-side-tables` to a continuous, four-seat headless run. Once Hold’em
+settles, one AI is offered a choice of poker break, blackjack, or baccarat.
+The same local Ollama backend makes blackjack hit/stand decisions and baccarat
+side picks; the house handles the deck, scoring and fictional result. An
+offline model cannot start a side game; inside blackjack a timed-out choice
+stands and is labeled. Side results do not alter poker stacks. The scene
+shows only the currently revealed cards and returns to poker afterward.
+Slot cabinets remain scenery. The cast does not walk to these tables yet.
+Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
+`--ollama-model qwen2.5:0.5b` for real in-game choices with both room offers
+scripted to cover them.

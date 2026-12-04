@@ -107,6 +107,7 @@ def safe_print(message, file=None):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Run the AI Poker spectator table")
     parser.add_argument("--config", default="config.json", help="JSON settings file")
+    parser.add_argument("--3d-side-tables", dest="side_tables_3d", action="store_true", help="Offer AI-only fictional blackjack or baccarat between Hold’em hands")
     parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
     parser.add_argument("--stage-delay", type=float, help="Seconds between game stages")
     parser.add_argument("--action-delay", type=float, help="Minimum seconds each action remains readable")
@@ -172,6 +173,8 @@ def parse_args(argv=None):
 
 def build_settings(args):
     settings = AppSettings.load(args.config)
+    if args.side_tables_3d:
+        settings.side_tables_3d = True
     if args.viewer_pace:
         settings.viewer_pace = True
     if args.stage_delay is not None:
@@ -306,6 +309,12 @@ def _sleep_ms(milliseconds):
 
 def run_headless(game, settings):
     """Drive the same engine as the GUI for OBS-only 24/7 operation."""
+    from side_tables import run_side_table
+
+    def publish_side_table(frame):
+        with game._lock:
+            game.side_table = frame
+
     safe_print("Headless OBS runner active. Press Ctrl+C to stop.")
     while True:
         try:
@@ -328,6 +337,8 @@ def run_headless(game, settings):
 
         if not settings.continuous_play:
             return 0
+        if settings.side_tables_3d and settings.table_size == 4:
+            run_side_table(game, publish_side_table, time.sleep)
         _sleep_ms(settings.between_tournaments_delay_ms if game.tournament_complete else settings.between_hands_delay_ms)
 
 
@@ -371,7 +382,8 @@ def main(argv=None):
         casino_bumper_responsible_label=settings.casino_bumper_responsible_label,
         casino_bumper_frequency=settings.casino_bumper_frequency,
         casino_bumper_style=settings.casino_bumper_style,
-        casino_program_enabled=settings.casino_program_enabled,
+        casino_program_enabled=settings.casino_program_enabled
+        and not (settings.side_tables_3d and settings.headless and settings.table_size == 4),
         casino_program_starting_bankroll=settings.casino_program_starting_bankroll,
         casino_program_unit=settings.casino_program_unit,
         casino_program_blocks=settings.casino_program_blocks,

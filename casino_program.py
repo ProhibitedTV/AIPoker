@@ -173,12 +173,12 @@ def _blackjack_decision(hand, dealer_upcard):
 def _settle_blackjack(player_total, dealer_total, player_blackjack, dealer_blackjack, unit):
     if player_total > 21:
         return "bust", -unit
-    if dealer_total > 21:
-        return "dealer_bust", unit
     if player_blackjack and not dealer_blackjack:
         return "blackjack", int(unit * 1.5)
     if dealer_blackjack and not player_blackjack:
         return "dealer_blackjack", -unit
+    if dealer_total > 21:
+        return "dealer_bust", unit
     if player_total > dealer_total:
         return "win", unit
     if player_total < dealer_total:
@@ -186,7 +186,7 @@ def _settle_blackjack(player_total, dealer_total, player_blackjack, dealer_black
     return "push", 0
 
 
-def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100):
+def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, choose=None):
     """Play one deterministic, AI-only blackjack round and return replay data."""
     rng = rng or random.Random()
     deck = list(deck) if deck is not None else _fresh_deck(rng)
@@ -209,13 +209,22 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100):
                     "card": _card_dict(card),
                 }
             )
-    for card in dealer["hand"]:
-        events.append({"type": "casino_card", "game": "blackjack", "role": "dealer", "card": _card_dict(card)})
+    events.append({"type": "casino_card", "game": "blackjack", "role": "dealer",
+                   "card": _card_dict(dealer["visible"][0])})
     for participant in participants:
         hand = participant["hand"]
         decisions = []
         while blackjack_value(hand) < 21:
-            decision = _blackjack_decision(hand, dealer["visible"][0])
+            if choose is None:
+                decision = _blackjack_decision(hand, dealer["visible"][0])
+                source = "legacy_policy"
+            else:
+                reply = choose(participant["id"], {
+                    "cards": [_card_dict(card) for card in hand],
+                    "dealer_upcard": _card_dict(dealer["visible"][0]),
+                    "total": blackjack_value(hand),
+                }, ("hit", "stand"))
+                decision, source = (reply, "model") if reply in ("hit", "stand") else ("stand", "offline_fallback")
             decisions.append(decision)
             events.append(
                 {
@@ -224,12 +233,15 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100):
                     "participant_id": participant["id"],
                     "participant": participant["name"],
                     "decision": decision,
+                    "source": source,
                     "total": blackjack_value(hand),
                 }
             )
             if decision != "hit":
                 break
             hand.append(_deal(deck))
+            events.append({"type": "casino_card", "game": "blackjack", "role": "participant",
+                           "participant_id": participant["id"], "card": _card_dict(hand[-1])})
         if not decisions:
             decisions.append("stand")
             events.append(
@@ -239,12 +251,15 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100):
                     "participant_id": participant["id"],
                     "participant": participant["name"],
                     "decision": "stand",
+                    "source": "house_rule",
                     "total": blackjack_value(hand),
                 }
             )
         participant["decisions"] = decisions
         participant["total"] = blackjack_value(hand)
         participant["cards"] = [_card_dict(card) for card in hand]
+    events.append({"type": "casino_card", "game": "blackjack", "role": "dealer",
+                   "card": _card_dict(dealer["hand"][1])})
     while blackjack_value(dealer["hand"]) < 17:
         dealer["hand"].append(_deal(deck))
         events.append(
@@ -323,11 +338,22 @@ def _banker_draws(banker_total, player_third):
     return False
 
 
-def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1):
+def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None):
     """Play one deterministic, AI-only baccarat round and return replay data."""
     rng = rng or random.Random()
     deck = list(deck) if deck is not None else _fresh_deck(rng)
     participants = [_participant(player, bankrolls.get(str(_profile_id(player)), 0)) for player in players]
+    picks = []
+    if choose is not None:
+        for p in participants:
+            side = choose(p["id"], {}, ("player", "banker", "tie"))
+            if side not in ("player", "banker", "tie"):
+                continue
+            p["side"] = side
+            picks.append(p)
+        if not picks:
+            return None
+        participants = picks
     player_hand = [_deal(deck), _deal(deck)]
     banker_hand = [_deal(deck), _deal(deck)]
     events = [
@@ -354,7 +380,7 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
         winning_side = "tie"
     deltas = {}
     for participant in participants:
-        side = _baccarat_side_for(participant["id"], int(round_id))
+        side = participant["side"] if choose is not None else _baccarat_side_for(participant["id"], int(round_id))
         participant["side"] = side
         events.append(
             {
@@ -363,6 +389,7 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
                 "participant_id": participant["id"],
                 "participant": participant["name"],
                 "decision": side,
+                "source": "model" if choose is not None else "legacy_policy",
             }
         )
         if winning_side == "tie":
@@ -378,6 +405,8 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
         participant["delta"] = int(delta)
         participant["bankroll"] += int(delta)
         deltas[participant["id"]] = int(delta)
+    if choose is not None:
+        events = [e for e in events if e["type"] == "casino_decision"] + [e for e in events if e["type"] != "casino_decision"]
     house_delta = -sum(deltas.values())
     return {
         "game": "baccarat",

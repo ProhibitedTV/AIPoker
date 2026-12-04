@@ -247,6 +247,8 @@ class PokerGame:
         self._hand_events = []
         self._preflop_raise_count = 0
         self._last_talk_hand = {}
+        self.side_table = None
+        self.side_table_attempted_hand = -1
         self.hand_in_progress = False
         self._listeners = []
         self._lock = RLock()
@@ -1711,6 +1713,7 @@ class PokerGame:
                 "presentation": presentation,
                 "lounge": dict(self.lounge_state),
                 "casino": casino_state,
+                "side_table": self.side_table,
                 "analysis": {"pending": analysis_pending, "method": "exact-postflop/bounded-monte-carlo-preflop"},
                 "tournament": tournament_info,
                 "services": dict(self.service_health),
