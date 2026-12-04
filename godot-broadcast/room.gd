@@ -26,6 +26,7 @@ const SUIT_PATHS := {
 	"♣": "M49 10 C68 9 77 29 65 44 C83 39 94 49 91 65 C88 80 68 84 55 70 C58 82 63 87 70 90 H30 C37 87 42 82 45 70 C32 84 12 80 9 65 C6 49 17 39 35 44 C23 29 31 10 49 10 Z",
 	"♦": "M50 7 C61 25 75 40 91 50 C75 60 61 75 50 93 C39 75 25 60 9 50 C25 40 39 25 50 7 Z",
 }
+const CasinoFloor = preload("res://casino_floor.gd")
 const LoungeZone = preload("res://lounge_zone.gd")
 const SEATS = [Vector3(-2.12,0,1.68), Vector3(2.12,0,1.68), Vector3(-2.12,0,-1.68), Vector3(2.12,0,-1.68)]
 const COLORS = [Color("#d79a6b"),Color("#69bfb3"),Color("#c27ca2"),Color("#829cce")]
@@ -70,6 +71,7 @@ var lounge_drink: Label
 var lounge_stats: Label
 var lounge_audit := false
 var lounge_zone: Node3D
+var casino_floor: Node3D
 var state := {}
 var feed_ms := -10000
 var live := false
@@ -102,6 +104,9 @@ func _ready() -> void:
 	lounge_zone = LoungeZone.new()
 	lounge_zone.name = "LoungeZone"
 	add_child(lounge_zone)
+	casino_floor = CasinoFloor.new()
+	casino_floor.name = "CasinoFloor"
+	add_child(casino_floor)
 	rail_service = RailService.new()
 	add_child(rail_service)
 	_cam("bar", Vector3(-3.42,2.18,0.55), Vector3(-3.82,1.22,-2.40), 44)
@@ -874,6 +879,7 @@ func _smoke() -> void:
 		assert(winding.length_squared() > 0.0 and winding.dot(normals[i]) < 0.0)
 		assert(normals[i].dot((points[i]+points[i+1]+points[i+2])/3.0) > 0.0)
 	print("CAST SMOKE PASS: chamfer bounds, solid faces, outward normals")
+	casino_floor.smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
 	_deal_smoke()
@@ -1191,7 +1197,11 @@ func _capture(spec: String) -> void:
 		return
 	var target := split[0]
 	var portrait := -1
-	if target == "lounge":
+	if target == "casino":
+		_cam(target, Vector3(-0.27,5.34,10.85), Vector3(0.24,0.65,0.1), 57)
+	elif target == "east":
+		_cam(target, Vector3(1.04,3.3,6.62), Vector3(5.98,0.83,-0.55), 49)
+	elif target == "lounge":
 		_cam(target,Vector3(-3.60,2.30,2.12),Vector3(-5.82,0.68,-0.62),53)
 	elif target in ["cast0", "cast1", "cast2", "cast3"]:
 		portrait = int(target.trim_prefix("cast"))
@@ -1228,10 +1238,10 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target == "lounge":
+	if target in ["casino", "east", "lounge"]:
 		cameras[target].make_current()
 		action_line.hide()
-		score_line.text = "RAINLINE LOUNGE"
+		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"TABLES & NEON ARCADE", "lounge":"RAINLINE LOUNGE"}[target]
 		shot_line.text = "SCENE PREVIEW   /   NO LIVE PLAY"
 	elif target == "bar" or target.begins_with("service"):
 		cameras["wide" if target == "servicewide" else target].make_current()
