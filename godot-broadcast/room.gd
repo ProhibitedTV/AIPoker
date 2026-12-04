@@ -298,7 +298,7 @@ func _render_side(shot: String, now: int) -> void:
 		score_line.text = "ORBIT SLOTS   /   " + NAMES[int(frame["seat"])]
 		shot_line.text = "AI CHOSE TO SPIN" if frame.get("note") == "spin" else "REELS STOPPING"
 		if settled and (frame.get("delta") is int or frame.get("delta") is float):
-			shot_line.text = ("TRIPLE MATCH" if delta > 0 else ("PAIR / BREAK EVEN" if delta == 0 else "NO MATCH")) + " / %+d FICTIONAL CHIPS" % delta
+			shot_line.text = ("TRIPLE MATCH" if delta > 0 else ("PAIR / BREAK EVEN" if delta == 0 else "NO MATCH")) + " / %+d CHIPS" % delta
 		action_line.hide()
 		captions.hide()
 		return
@@ -323,7 +323,7 @@ func _render_side(shot: String, now: int) -> void:
 	var suffix := " / PLAYER NEAR • %s FAR" % ("DEALER" if is_blackjack else "BANKER")
 	if f.get("settled") == true and (f.get("delta") is int or f.get("delta") is float):
 		var delta := clampi(int(f["delta"]),-800,800)
-		suffix = " / %+d FICTIONAL CHIPS" % delta
+		suffix = " / %+d CHIPS" % delta
 	shot_line.text = word + suffix
 	action_line.hide()
 	captions.hide()
@@ -1262,8 +1262,8 @@ func _side_smoke() -> void:
 	assert(casino_floor.orbit_reels[0].text == "✦")
 	sample["side_table"].merge({"reels":["star","star","star"],"note":"win","seq":4,"settled":true,"delta":60}, true)
 	_apply(sample, 1100)
-	assert(shot_line.text == "TRIPLE MATCH / +60 FICTIONAL CHIPS")
-	assert(casino_floor.orbit_award.text == "+60 FICTIONAL CHIPS")
+	assert(shot_line.text == "TRIPLE MATCH / +60 CHIPS")
+	assert(casino_floor.orbit_award.text == "+60 CHIPS")
 	_select(1460)
 	assert(casino_floor.orbit_pulse > 0.9 and casino_floor.orbit_spill.light_energy > 0.6)
 	_apply(sample, 1500)

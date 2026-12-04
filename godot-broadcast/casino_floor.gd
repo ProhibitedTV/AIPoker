@@ -188,7 +188,7 @@ func _slot_gallery() -> void:
 		var status := _label(cab,"DISPLAY ONLY",Vector3(0,1.484,0.198),0.00084,Color("#d4ebee"))
 		if i == 0:
 			orbit_status = status
-			orbit_award = _label(cab, "OR-01   •   SIM ONLY", Vector3(0,2.0,0.197), 0.00078, Color("#081827"))
+			orbit_award = _label(cab, "OR-01   •   RAINLINE", Vector3(0,2.0,0.197), 0.00078, Color("#081827"))
 			orbit_spill = OmniLight3D.new()
 			orbit_spill.position = cab.position + Vector3(0,1.93,0.56)
 			orbit_spill.light_color = Color("#95efff")
@@ -215,7 +215,7 @@ func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := 
 	orbit_glow.emission_energy_multiplier = (0.58 if won else 0.36) + orbit_pulse * 0.62
 	orbit_spill.light_color = Color("#ffc272") if won else Color("#95efff")
 	orbit_spill.light_energy = 0.19 + orbit_pulse * 0.45
-	var plate := "+%d FICTIONAL CHIPS" % award if won else "OR-01   •   SIM ONLY"
+	var plate := "+%d CHIPS" % award if won else "OR-01   •   RAINLINE"
 	if orbit_award.text != plate:
 		orbit_award.text = plate
 	var status := ("PAYOUT" if won else "RESULT") if settled else "REELS LIVE"

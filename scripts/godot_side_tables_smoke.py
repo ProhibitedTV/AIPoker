@@ -80,7 +80,7 @@ def main():
                         chips = [player.chips for player in game.players]
                         assert run_side_table(game, publish, sleep, decision)
                         expect(f"side_{key} hand={i} fresh=true")
-                        expect("FICTIONAL CHIPS")
+                        expect("CHIPS")
                         assert [player.chips for player in game.players] == chips
                     assert actual == {"blackjack", "baccarat", "slots"}
                     print("PASS: all three settled side rounds rendered on one camera; poker stacks unchanged", flush=True)
