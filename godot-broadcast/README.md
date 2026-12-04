@@ -83,4 +83,6 @@ A chip close-up runs for up to 2.8 seconds and returns to a 1.25-second
 wide hold, unless an outage or new hand cancels it. Fast re-raises get a
 hand gesture, not another immediate close-up. Pocket cards stay covered
 through the chip close-up. No second rendered camera or pause to the game.
+Settled chips remain visible after the cut back to wide. The next street,
+showdown, new hand, or feed interruption clears the single decorative cluster.
 Use `--splash-demo=0` through `3` for an unconnected close-up fixture.
