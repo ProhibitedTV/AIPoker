@@ -1,13 +1,14 @@
-# Rainline Room prototype
+# Rainline Room 3D
 
-A display-only Godot scene for AI Poker. One room, four original seated androids,
+The primary Godot broadcast viewer for AI Poker. One room, four original seated androids,
 and a single rendered camera. No model calls, accounts, network assets or OBS
 outputs are required to review the synthetic preview.
 
 - `godot --path godot-broadcast`: play the deterministic fixture preview.
 - `godot --headless --path godot-broadcast -- --smoke`: check wide, pocket,
   cooldown, showdown and stale-feed fallback.
-- `godot --path godot-broadcast -- --live`: read the existing local spectator
+- Start the live engine with `python main.py --broadcast-3d` from the repository root.
+- `godot --path godot-broadcast -- --live`: read the local spectator
   feed at `127.0.0.1:8765/state`. Godot cannot change the game or send cards to models.
 - With the Python project dependencies installed and port 8765 free, run
   `python scripts/godot_feed_smoke.py` from the repository root. This uses the real
@@ -136,3 +137,7 @@ corner. The extra tables and slot props are scenery, not playable games.
 Only the original Texas Hold’em table accepts live decisions. The floor’s
 practical lights are range-limited with shadows disabled, and the preview
 angles do not enter the live camera rotation.
+
+Use `--capture=felt_blackjack:/absolute/file.png` or
+`--capture=felt_baccarat:/absolute/file.png` to review the table print and
+framing. These tables are scenery in this build.
