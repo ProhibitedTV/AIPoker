@@ -1,0 +1,928 @@
+extends Node3D
+
+const Director = preload("res://camera_director.gd")
+const TablePlayer = preload("res://table_player.gd")
+const TableTalk = preload("res://table_talk.gd")
+const ChipCues = preload("res://chip_cues.gd")
+const ChipSplash = preload("res://chip_splash.gd")
+const TableShader = preload("res://projection_table.gdshader")
+const RailShader = preload("res://projection_rail.gdshader")
+const NightWindow = preload("res://night_window.gdshader")
+const HoloCard = preload("res://holo_card.gdshader")
+const COOL_INK = Color("#a8f6ff")
+const HOT_INK = Color("#ffd1f0")
+# Original paths avoid platform color-emoji substitution for card suits.
+const SUIT_PATHS := {
+	"♠": "M50 8 C44 20 17 34 13 52 C7 73 32 85 46 67 C43 79 38 85 30 90 H70 C62 85 57 79 54 67 C68 85 93 73 87 52 C83 34 56 20 50 8 Z",
+	"♥": "M50 89 C34 75 12 60 10 40 C7 18 33 5 50 26 C67 5 93 18 90 40 C88 60 66 75 50 89 Z",
+	"♣": "M49 10 C68 9 77 29 65 44 C83 39 94 49 91 65 C88 80 68 84 55 70 C58 82 63 87 70 90 H30 C37 87 42 82 45 70 C32 84 12 80 9 65 C6 49 17 39 35 44 C23 29 31 10 49 10 Z",
+	"♦": "M50 7 C61 25 75 40 91 50 C75 60 61 75 50 93 C39 75 25 60 9 50 C25 40 39 25 50 7 Z",
+}
+const SEATS = [Vector3(-2.12,0,1.68), Vector3(2.12,0,1.68), Vector3(-2.12,0,-1.68), Vector3(2.12,0,-1.68)]
+const COLORS = [Color("#d79a6b"),Color("#69bfb3"),Color("#c27ca2"),Color("#829cce")]
+const NAMES = ["ATLAS", "VEGA", "NOVA", "ECHO"]
+var director := Director.new()
+var cameras := {}
+var cast_players: Array[TablePlayer] = []
+var pose_elapsed := 0.0
+var talk := TableTalk.new()
+var chip_cues := ChipCues.new()
+var seen_transfer := -1
+var splash: ChipSplash
+var splash_preview := -1
+var splash_actor := -1
+var preview_elapsed := 0.0
+var chip_positions: Array[Vector3] = []
+var captions: PanelContainer
+var caption_name: Label
+var caption_line: Label
+var captions_enabled := true
+var caption_signature := ""
+var board: Array[Label3D] = []
+var pockets := []
+var stacks: Array[Node3D] = []
+var cool_face: ShaderMaterial
+var hot_face: ShaderMaterial
+var back_material: ShaderMaterial
+var card_plane: PlaneMesh
+var table_surface: ShaderMaterial
+var table_actor := -1
+var suit_textures := {}
+var state := {}
+var feed_ms := -10000
+var live := false
+var score_line: Label
+var shot_line: Label
+var score_signature := ""
+var http: HTTPRequest
+var capturing := false
+var audit_feed := false
+var audit_signature := ""
+
+func _ready() -> void:
+	cool_face = _card_material(Color("#27dcff"), Color("#08273e"))
+	hot_face = _card_material(Color("#ff54b8"), Color("#39132d"))
+	back_material = _card_material(Color("#8368c5"), Color("#1a1735"), true)
+	card_plane = PlaneMesh.new()
+	card_plane.size = Vector2(0.21,0.30)
+	_build_suit_textures()
+	_build_room()
+	splash = ChipSplash.new()
+	add_child(splash)
+	splash.build()
+	_cam("wide",Vector3(0,4.15,6.6),Vector3(0,0.8,0),45)
+	_cam("wager",Vector3(0,2.3,2.65),Vector3(0,0.94,0),38)
+	_cam("board",Vector3(0.03,3.05,0.62),Vector3(0,0.92,0),44)
+	_cam("showdown",Vector3(1.4,3.1,4.7),Vector3(0,0.9,0),49)
+	for i in range(4):
+		var rail: Vector3 = SEATS[i] * 0.48
+		_cam("pocket%d" % i, rail+Vector3(0.03,1.55,0.42), rail+Vector3(0,0.94,0),40)
+	cameras["wide"].make_current()
+	_build_scorebug()
+	var args := OS.get_cmdline_user_args()
+	captions_enabled = "--quiet-cast" not in args
+	for arg in args:
+		if arg in ["--splash-demo=0","--splash-demo=1","--splash-demo=2","--splash-demo=3"]:
+			_demo_splash(int(arg.right(1)))
+			return
+		if arg.begins_with("--capture="):
+			_capture(arg.trim_prefix("--capture="))
+			return
+	if "--smoke" in args:
+		_smoke()
+		return
+	live = "--live" in args
+	audit_feed = live and "--audit-feed" in args
+	if live:
+		http = HTTPRequest.new()
+		http.timeout = 1.0
+		http.body_size_limit = 1048576
+		add_child(http)
+		http.request_completed.connect(_received)
+		var timer := Timer.new()
+		timer.wait_time = 0.25
+		timer.autostart = true
+		timer.timeout.connect(_poll)
+		add_child(timer)
+		_poll()
+	else:
+		_apply(_fixture(), Time.get_ticks_msec())
+
+func _process(delta: float) -> void:
+	if splash_preview >= 0:
+		preview_elapsed += delta
+		if preview_elapsed >= 3.55:
+			preview_elapsed = 0.0
+			_start_chip_move(splash_preview,5)
+		cast_players[splash_preview].update_pose(true,preview_elapsed,delta)
+		return
+	if (live or not state.is_empty()) and not capturing:
+		_select(Time.get_ticks_msec())
+		pose_elapsed += delta
+		for i in range(cast_players.size()):
+			cast_players[i].update_pose(i == table_actor, pose_elapsed, delta)
+		if seen_transfer >= 0 and cast_players[seen_transfer].transfer < 0:
+			seen_transfer = -1
+
+func _physics_process(delta: float) -> void:
+	splash.tick(delta)
+
+func _poll() -> void:
+	if http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		http.request("http://127.0.0.1:8765/state")
+
+func _received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if parsed is Dictionary and parsed.get("players") is Array and parsed.get("community_cards") is Array:
+			_apply(parsed, Time.get_ticks_msec())
+
+func _apply(snapshot: Dictionary, now: int) -> void:
+	if snapshot.get("hand_number") != state.get("hand_number") or snapshot.get("spectator_session") != state.get("spectator_session"):
+		_clear_chip_moves()
+	var wager_seat := chip_cues.observe(snapshot)
+	var phase := str(snapshot.get("stage","")).to_lower()
+	if wager_seat >= 0 and phase in Director.LIVE_STAGES:
+		var blinds: Variant = snapshot.get("blinds")
+		var blind := _display_count(blinds.get("big")) if blinds is Dictionary else ""
+		var pot := _display_count(state.get("pot"))
+		var count := ChipSplash.level(chip_cues.wager_verb,chip_cues.wager_amount,pot.to_int(),blind.to_int())
+		_start_chip_move(wager_seat,count)
+	if phase == "showdown":
+		splash.clear()
+	state = snapshot
+	feed_ms = now
+	var community: Array = state.get("community_cards", [])
+	for i in range(5):
+		_write_card(board[i], community[i] if i < community.size() else null)
+	var players: Array = state.get("players", [])
+	for i in range(4):
+		var player: Variant = players[i] if i < players.size() else null
+		var cards: Variant = player.get("hole_cards") if player is Dictionary else null
+		var chips: Variant = player.get("chips", 0) if player is Dictionary else 0
+		_apply_stack(i, chips)
+		for j in range(2):
+			_write_card(pockets[i][j], cards[j] if cards is Array and j < cards.size() else null)
+	_select(now)
+
+func _select(now: int) -> void:
+	var fresh := not live or now - feed_ms < 2500
+	var selected: String = director.choose(state, now, fresh)
+	_update_table_cue(fresh)
+	if fresh and splash.amount > 0:
+		selected = "wager"
+	elif fresh and cameras["wager"].current:
+		selected = director.after_wager(now)
+	if not fresh:
+		_clear_chip_moves()
+		chip_cues.reset()
+	var cam: Camera3D = cameras[selected]
+	if not cam.current:
+		cam.make_current()
+	for card in board:
+		_present_card(card, fresh, fresh)
+	var players: Array = state.get("players", [])
+	var shown := 0
+	for i in range(4):
+		var player: Variant = players[i] if i < players.size() else null
+		var eligible: bool = player is Dictionary and not player.get("folded", false) and not player.get("eliminated", false)
+		var show_rank: bool = fresh and eligible and (selected == "pocket%d" % i or selected == "showdown")
+		for rank in pockets[i]:
+			_present_card(rank, fresh and eligible, show_rank)
+			shown += int(rank.visible)
+	_update_scorebug(selected, fresh)
+	var phase := str(state.get("stage", "")).to_lower()
+	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
+		_display_count(state.get("hand_number")), phase, table_actor)
+	_present_caption(talk.speaker, talk.line)
+	if audit_feed:
+		var active := 0
+		for other in cameras.values():
+			active += int(other.current)
+		var info := "%s hand=%d fresh=%s ranks=%d hud=[%s / %s] cue=%d speaker=%d chip=%d splash=%d impacts=%d cameras=%d" % [selected, int(state.get("hand_number", 0)), fresh, shown, score_line.text, shot_line.text, table_actor, talk.speaker, seen_transfer, splash.visible_chips(), splash.impacts, active]
+		if info != audit_signature:
+			audit_signature = info
+			print("FEED ", info)
+
+func _start_chip_move(seat: int, splash_count: int = 0) -> void:
+	var start: Vector3 = chip_positions[seat]
+	var finish := start - Vector3(start.x,0,start.z).normalized() * 0.135
+	cast_players[seat].trigger_transfer(start,finish)
+	seen_transfer = seat
+	if splash_count > 0:
+		splash_actor = seat
+		_aim_wager_cam(seat)
+		splash.trigger(finish,splash_count,Color(TablePlayer.SIGNALS[seat]))
+
+func _clear_chip_moves() -> void:
+	splash.clear()
+	splash_actor = -1
+	for actor in cast_players:
+		if actor.transfer >= 0:
+			actor.cancel_transfer()
+	seen_transfer = -1
+
+# Use only the validated current player and a real betting street.
+func _update_table_cue(fresh: bool) -> void:
+	var next := -1
+	var actor: Variant = state.get("next_to_act")
+	var seats: Variant = state.get("players")
+	var phase := str(state.get("stage", "")).to_lower()
+	if fresh and phase in Director.LIVE_STAGES and (actor is int or actor is float):
+		if actor >= 0 and actor < 4 and floor(float(actor)) == actor and seats is Array and seats.size() == 4:
+			var candidate: Variant = seats[int(actor)]
+			if candidate is Dictionary and not candidate.get("folded", false) and not candidate.get("eliminated", false):
+				next = int(actor)
+	if table_actor != next:
+		table_actor = next
+		table_surface.set_shader_parameter("acting_seat", table_actor)
+
+func _hud_label(value: String, size: int, tone: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", tone)
+	return label
+
+func _build_scorebug() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(40, 38)
+	panel.custom_minimum_size.x = 426
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0c1420f2")
+	style.border_color = Color("#6ecdc1")
+	style.border_width_left = 4
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 21
+	style.content_margin_right = 21
+	style.content_margin_top = 13
+	style.content_margin_bottom = 14
+	panel.add_theme_stylebox_override("panel", style)
+	layer.add_child(panel)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 4)
+	panel.add_child(lines)
+	lines.add_child(_hud_label("RAINLINE ROOM    /    SIMULATION ONLY", 18, Color("#92d8cc")))
+	score_line = _hud_label("", 27, Color("#fff4e2"))
+	shot_line = _hud_label("", 21, Color("#becbd7"))
+	lines.add_child(score_line)
+	lines.add_child(shot_line)
+	_update_scorebug("wide", false)
+	_build_caption(layer)
+
+func _build_caption(layer: CanvasLayer) -> void:
+	captions = PanelContainer.new()
+	captions.position = Vector2(612, 931)
+	captions.custom_minimum_size.x = 696
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#101722f5")
+	skin.border_color = Color("#40545f")
+	skin.border_width_top = 2
+	skin.set_corner_radius_all(8)
+	skin.content_margin_left = 18
+	skin.content_margin_right = 18
+	skin.content_margin_top = 9
+	skin.content_margin_bottom = 11
+	captions.add_theme_stylebox_override("panel", skin)
+	layer.add_child(captions)
+	var copy := VBoxContainer.new()
+	copy.add_theme_constant_override("separation", 4)
+	captions.add_child(copy)
+	caption_name = _hud_label("", 18, Color("#9fe7e1"))
+	caption_line = _hud_label("", 28, Color("#fff5ed"))
+	caption_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	copy.add_child(caption_name)
+	copy.add_child(caption_line)
+	captions.hide()
+
+func _present_caption(seat: int, line: String) -> void:
+	var next_signature := str(seat) + ":" + line
+	if next_signature == caption_signature:
+		return
+	caption_signature = next_signature
+	if seat < 0:
+		captions.hide()
+		return
+	caption_name.text = "%s   /   %s" % [NAMES[seat], TableTalk.ROLES[seat]]
+	caption_name.add_theme_color_override("font_color", Color(TablePlayer.SIGNALS[seat]))
+	caption_line.text = line
+	captions.show()
+
+# Use fixed broadcast aliases, not free text from the game, models, or feed.
+# Only hand/street/pot/seat metadata goes into the graphics; never card ranks.
+func _update_scorebug(shot: String, fresh: bool) -> void:
+	var shot_text := str({"wide":"TABLE CAM", "board":"BOARD CAM", "showdown":"SHOWDOWN CAM"}.get(shot, "TABLE CAM"))
+	if shot == "wager" and splash_actor >= 0:
+		shot_text = "CHIP CAM   /   " + NAMES[splash_actor]
+	if shot.begins_with("pocket"):
+		shot_text = "POCKET CAM   /   " + NAMES[int(shot.trim_prefix("pocket"))]
+	var score := "FEED PAUSED"
+	if fresh:
+		var hand := _display_count(state.get("hand_number"))
+		var phase := str(state.get("stage", "")).to_lower()
+		var street: String = {"pre-flop":"PRE-FLOP", "flop":"FLOP", "turn":"TURN", "river":"RIVER", "showdown":"SHOWDOWN"}.get(phase, "")
+		score = "WAITING FOR NEXT HAND"
+		if not hand.is_empty() and hand != "0" and not street.is_empty():
+			score = "HAND %s   /   %s" % [hand, street]
+			var pot := _display_count(state.get("pot"))
+			# The game zeroes its pot after payout; don't label that as the showdown pot.
+			if not pot.is_empty() and (phase != "showdown" or pot != "0"):
+				shot_text += "   /   POT %s" % pot
+	var next_signature := score + "\n" + shot_text
+	if score_signature != next_signature:
+		score_signature = next_signature
+		score_line.text = score
+		shot_line.text = shot_text
+
+func _display_count(raw: Variant) -> String:
+	# Match the JSON integer representation without truncating bad/negative input.
+	if not (raw is int or raw is float) or not is_finite(float(raw)):
+		return ""
+	if raw < 0 or raw > 999999999 or floor(float(raw)) != raw:
+		return ""
+	return str(int(raw))
+
+func _card_text(value: Variant) -> String:
+	if not value is Dictionary:
+		return ""
+	var raw: Variant = value.get("rank")
+	var rank := str(raw)
+	if raw is float and raw == floor(raw):
+		rank = str(int(raw))
+	var glyphs := {"spades":"♠","hearts":"♥","clubs":"♣","diamonds":"♦"}
+	var suit := str(value.get("suit", ""))
+	if not glyphs.has(suit) or not rank.is_valid_int() or int(rank) not in range(2,15):
+		return ""
+	return str({"11":"J","12":"Q","13":"K","14":"A"}.get(rank,rank)) + glyphs[suit]
+
+func _cam(key: String, pos: Vector3, target: Vector3, fov: float) -> void:
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.position = pos
+	cam.look_at(target)
+	cam.fov = fov
+	cameras[key] = cam
+
+func _mat(tone: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = tone
+	m.roughness = 0.72
+	return m
+
+func _mesh(shape: Mesh, pos: Vector3, material: Material) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.mesh = shape
+	item.material_override = material
+	add_child(item)
+	item.position = pos
+	return item
+
+func _box(pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
+	var shape := BoxMesh.new()
+	shape.size = size
+	return _mesh(shape,pos,material)
+
+# Symbolic stacks use bounded bands; the game engine still owns chip totals.
+func _apply_stack(seat: int, chips: Variant) -> void:
+	var count := clampi(ceili(float(chips) / 175.0), 0, 8) if chips is int or chips is float else 0
+	for i in range(8):
+		stacks[seat].get_child(i).visible = i < count
+
+func _build_stack(pos: Vector3, material: Material) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	root.position = pos
+	var token := CylinderMesh.new()
+	token.top_radius = 0.043
+	token.bottom_radius = 0.043
+	token.height = 0.009
+	token.radial_segments = 16
+	var rim_material := _mat(Color("#ddd2bd"))
+	for i in range(8):
+		var chip := MeshInstance3D.new()
+		chip.mesh = token
+		chip.material_override = rim_material if i % 3 == 2 else material
+		root.add_child(chip)
+		chip.position.y = 0.005 + i * 0.01
+		chip.visible = false
+	stacks.append(root)
+
+func _card_material(edge: Color, panel: Color, sealed: bool = false) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = HoloCard
+	material.set_shader_parameter("edge_tone", edge)
+	material.set_shader_parameter("panel_tone", panel)
+	material.set_shader_parameter("sealed", sealed)
+	return material
+
+func _glyph(parent: Node3D, child_name: String, pos: Vector3, scale_factor: float) -> Label3D:
+	var glyph := Label3D.new()
+	glyph.name = child_name
+	parent.add_child(glyph)
+	glyph.position = pos
+	glyph.rotation_degrees.x = -90
+	glyph.font_size = 96
+	glyph.pixel_size = scale_factor
+	glyph.outline_size = 5
+	glyph.outline_modulate = Color("#071221")
+	glyph.visible = false
+	return glyph
+
+func _build_suit_textures() -> void:
+	for symbol in SUIT_PATHS:
+		var path: String = SUIT_PATHS[symbol]
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 100 100">' \
+			+ '<path d="%s" fill="#fff" fill-opacity=".24" stroke="#fff" stroke-opacity=".29" stroke-width="8" stroke-linejoin="round"/>' % path \
+			+ '<path d="%s" fill="none" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/></svg>' % path
+		var pixels := Image.new()
+		var status := pixels.load_svg_from_string(svg)
+		if status != OK:
+			push_error("Failed to rasterize Rainline suit icon: " + symbol)
+			continue
+		suit_textures[symbol] = ImageTexture.create_from_image(pixels)
+
+func _card(pos: Vector3) -> Label3D:
+	var card := _mesh(card_plane, pos + Vector3(0,0.006,0), back_material)
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card.visible = false
+	var suit := Sprite3D.new()
+	suit.name = "Suit"
+	suit.position = Vector3(0,0.003,0.025)
+	suit.rotation_degrees.x = -90
+	suit.pixel_size = 0.00076
+	suit.visible = false
+	card.add_child(suit)
+	return _glyph(card, "Rank", Vector3(-0.049,0.004,-0.084), 0.00070)
+
+func _write_card(rank: Label3D, value: Variant) -> void:
+	var card_text := _card_text(value)
+	var suit: Sprite3D = rank.get_parent().get_node("Suit")
+	var symbol := card_text.right(1)
+	rank.text = card_text.left(maxi(0,card_text.length()-1))
+	suit.texture = suit_textures.get(symbol)
+	var is_hot := symbol == "♥" or symbol == "♦"
+	rank.modulate = HOT_INK if is_hot else COOL_INK
+	suit.modulate = rank.modulate
+
+func _present_card(rank: Label3D, show_card: bool, show_face: bool) -> void:
+	var card: MeshInstance3D = rank.get_parent()
+	var suit: Sprite3D = card.get_node("Suit")
+	var seen := show_card and not rank.text.is_empty()
+	var revealed := seen and show_face
+	card.visible = seen
+	rank.visible = revealed
+	suit.visible = revealed
+	var material := back_material
+	if revealed:
+		material = hot_face if rank.modulate == HOT_INK else cool_face
+	if card.material_override != material:
+		card.material_override = material
+
+func _build_room() -> void:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#0b1424")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#a7bddc")
+	environment.ambient_light_energy = 0.72
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+	var cyan := _lit_trim("#62bebd", "#2c959b")
+	_build_club(cyan)
+	var key := SpotLight3D.new()
+	add_child(key)
+	key.position = Vector3(-0.8,4.2,1.1)
+	key.look_at(Vector3(0,0.4,0))
+	key.light_color = Color("#ffddbb")
+	key.light_energy = 1.65
+	key.spot_range = 8.0
+	key.spot_angle = 47.0
+	key.shadow_enabled = true
+	for x in [-2.7, 2.7]:
+		var light := OmniLight3D.new()
+		add_child(light)
+		light.position = Vector3(x,3.3,0.55)
+		light.light_energy = 2.4
+		light.light_color = Color("#8cdddf") if x < 0 else Color("#df94ae")
+		light.omni_range = 9
+	var rim := CylinderMesh.new()
+	rim.height = 0.21
+	rim.radial_segments = 96
+	_mesh(rim,Vector3(0,0.79,0),_mat(Color("#242a30"))).scale = Vector3(5.6,1,3.04)
+	var rim_strip := CylinderMesh.new()
+	rim_strip.height = 0.047
+	rim_strip.radial_segments = 96
+	rim_strip.cap_top = false
+	rim_strip.cap_bottom = false
+	var rim_light := ShaderMaterial.new()
+	rim_light.shader = RailShader
+	var light_strip := _mesh(rim_strip,Vector3(0,0.823,0),rim_light)
+	light_strip.scale = Vector3(5.628,1,3.068)
+	light_strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var metal := _mat(Color("#383c48"))
+	metal.metallic = 0.28
+	var bronze := _mat(Color("#9b7655"))
+	for x in [-1.25,1.25]:
+		_box(Vector3(x,0.34,0),Vector3(0.27,0.68,0.36),metal)
+		_box(Vector3(x,0.045,0),Vector3(0.68,0.09,0.68),metal)
+		_box(Vector3(x,0.58,0),Vector3(0.30,0.08,0.40),bronze)
+	_box(Vector3(0,0.39,0),Vector3(2.35,0.115,0.15),metal)
+	var felt := CylinderMesh.new()
+	felt.height = 0.038
+	table_surface = ShaderMaterial.new()
+	table_surface.shader = TableShader
+	felt.radial_segments = 96
+	_mesh(felt,Vector3(0,0.91,0),table_surface).scale = Vector3(5.24,1,2.69)
+	for i in range(5):
+		board.append(_card(Vector3((i-2)*0.27,0.946,0)))
+	for i in range(4):
+		var seat: Vector3 = SEATS[i]
+		var actor := TablePlayer.new()
+		actor.name = NAMES[i].capitalize()
+		add_child(actor)
+		actor.position = seat * 0.84
+		actor.look_at(Vector3.ZERO)
+		actor.build(i)
+		cast_players.append(actor)
+		var suit := _mat(COLORS[i])
+		var spot := seat*0.48
+		var side := signf(seat.x * seat.z)
+		var start := actor.to_global(Vector3(side*0.235,0.937,-0.564))
+		var ellipse := Vector2(start.x/2.62,start.z/1.345)
+		if ellipse.length() > 0.94:
+			start.x *= 0.94/ellipse.length()
+			start.z *= 0.94/ellipse.length()
+		_build_stack(start,suit)
+		chip_positions.append(start - actor.basis.z * 0.092 + Vector3(0,0.001,0))
+		pockets.append([_card(spot+Vector3(-0.12,0.945,0)),_card(spot+Vector3(0.12,0.945,0))])
+
+func _lit_trim(tone: String, glow: String) -> StandardMaterial3D:
+	var material := _mat(Color(tone))
+	material.emission_enabled = true
+	material.emission = Color(glow)
+	return material
+
+func _build_club(cyan: StandardMaterial3D) -> void:
+	var deck_mat := _mat(Color("#1d2029"))
+	deck_mat.roughness = 0.53
+	var wall := _mat(Color("#20232f"))
+	var recessed := _mat(Color("#0f1825"))
+	var rail := _mat(Color("#383544"))
+	var brass := _mat(Color("#835d47"))
+	var magenta := _lit_trim("#ba648e", "#922b64")
+	var amber := _lit_trim("#dfb271", "#78441d")
+	_box(Vector3(0,-0.09,0),Vector3(18,0.18,16),deck_mat)
+	_box(Vector3(0,2.2,-3.73),Vector3(14,4.4,0.22),wall)
+	_box(Vector3(0,0.45,-3.53),Vector3(14,0.88,0.15),recessed)
+	_box(Vector3(0,3.76,-3.39),Vector3(14,0.14,0.14),rail)
+	for x in [-6.7, -1.8, 1.8, 6.7]:
+		_box(Vector3(x,2.1,-3.38),Vector3(0.15,2.57,0.26),rail)
+		_box(Vector3(x,1.94,-3.22),Vector3(0.021,1.91,0.018),cyan if x < 0 else magenta)
+	for x in [-4.25, 4.25]:
+		var glass := ShaderMaterial.new()
+		glass.shader = NightWindow
+		glass.set_shader_parameter("district_offset", 0.71 if x > 0 else 0.0)
+		var opening := QuadMesh.new()
+		opening.size = Vector2(4.79, 2.04)
+		_mesh(opening,Vector3(x,2.21,-3.49),glass)
+		for y in [1.16, 3.27]:
+			_box(Vector3(x,y,-3.37),Vector3(4.86,0.10,0.24),rail)
+		for offset in [-1.57,0,1.57]:
+			_box(Vector3(x+offset,2.21,-3.39),Vector3(0.065,2.05,0.23),rail)
+		# A ventilation channel under each window, and light catching the sill.
+		_box(Vector3(x,0.86,-3.39),Vector3(4.8,0.15,0.22),wall)
+		_box(Vector3(x,0.92,-3.265),Vector3(4.70,0.018,0.01),cyan if x < 0 else magenta)
+		for vent in range(16):
+			_box(Vector3(x-1.7+vent*0.224,0.61,-3.435),Vector3(0.14,0.085,0.023),rail)
+	_box(Vector3(0,2.54,-3.46),Vector3(3.43,1.28,0.18),recessed)
+	for y in [1.93, 3.17]:
+		_box(Vector3(0,y,-3.346),Vector3(3.38,0.018,0.018),brass)
+	_box(Vector3(0,3.14,-3.346),Vector3(2.0,0.025,0.024),magenta)
+	_wall_sign("RAINLINE",2.74,95,Color("#befff2"), Vector3(0,0,-3.33))
+	_wall_sign("AFTER HOURS   /   CARD ROOM 04",2.25,33,Color("#f9c491"), Vector3(0,0,-3.33))
+	_wall_sign("SERVICE   /   04",1.18,30,Color("#f3b88d"), Vector3(0,0,-3.43))
+	# Raised seams and a recessed access plate break up the floor near the lens.
+	var seam := _mat(Color("#303643"))
+	for z in [2.52, 3.46]:
+		_box(Vector3(0,0.003,z),Vector3(7.65,0.008,0.015),seam)
+	_box(Vector3(-1.13,0.006,3.03),Vector3(0.91,0.014,0.51),recessed)
+	for x in [-1.52,-0.74]:
+		_box(Vector3(x,0.016,3.03),Vector3(0.029,0.009,0.46),brass)
+	for rib in range(5):
+		_box(Vector3(-1.13,0.016,2.88+rib*0.073),Vector3(0.48,0.01,0.018),seam)
+	# Low perimeter fixtures keep the walkway framed without coloring the cards.
+	for x in [-4.4,4.4]:
+		var hue := cyan if x < 0 else magenta
+		_box(Vector3(x,0.015,-0.3),Vector3(0.085,0.035,5.7),rail)
+		for j in range(6):
+			_box(Vector3(x,0.036,-2.72+float(j)*0.92),Vector3(0.035,0.008,0.60),hue)
+		var spill := OmniLight3D.new()
+		add_child(spill)
+		spill.position = Vector3(x,0.44,-2.94)
+		spill.light_color = Color("#4bc6c6") if x < 0 else Color("#d95498")
+		spill.light_energy = 1.9
+		spill.omni_range = 2.4
+		# A compact hardwired intercom on each upright, with a steady status light.
+		var service_x := signf(x) * 1.56
+		_box(Vector3(service_x,1.45,-3.52),Vector3(0.20,0.32,0.15),rail)
+		for slot in range(3):
+			_box(Vector3(service_x,1.49+slot*0.023,-3.438),Vector3(0.13,0.008,0.014),recessed)
+		_box(Vector3(service_x,1.361,-3.435),Vector3(0.032,0.021,0.018),amber)
+
+func _wall_sign(words: String, y: float, size: int, tone: Color, at: Vector3) -> void:
+	var sign_text := Label3D.new()
+	sign_text.text = words
+	sign_text.font_size = size
+	sign_text.pixel_size = 0.0038
+	sign_text.modulate = tone
+	sign_text.outline_size = 0
+	add_child(sign_text)
+	sign_text.position = at + Vector3(0,y,0)
+
+func _fixture() -> Dictionary:
+	var players := []
+	for i in range(4):
+		players.append({"name":NAMES[i],"chips":1000-i*175,"hole_cards":[{"rank":14-i,"suit":"spades"},{"rank":[8,10,6,5][i],"suit":"diamonds"}]})
+	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
+
+func _smoke() -> void:
+	var game := _fixture()
+	_apply(game,0)
+	assert(cameras["wide"].current)
+	assert(table_actor == 0 and table_surface.get_shader_parameter("acting_seat") == 0)
+	assert(score_line.text == "HAND 1   /   PRE-FLOP" and shot_line.text == "TABLE CAM   /   POT 150")
+	assert(pockets[0][0].get_parent().material_override == back_material)
+	assert(stacks[0].get_child(5).visible and not stacks[0].get_child(6).visible)
+	game["players"][0]["chips"] = 0
+	_apply(game,50)
+	assert(not stacks[0].get_child(0).visible)
+	_select(2500)
+	assert(cameras["pocket0"].current and pockets[0][0].text == "A")
+	assert(shot_line.text == "POCKET CAM   /   ATLAS   /   POT 150")
+	assert(pockets[0][0].get_parent().material_override == cool_face)
+	assert(pockets[0][1].get_parent().material_override == hot_face)
+	assert(pockets[0][0].get_parent().get_node("Suit").texture == suit_textures["♠"])
+	assert(pockets[0][0].get_parent().get_node("Suit").visible)
+	assert(not pockets[1][0].get_parent().get_node("Suit").visible)
+	assert(pockets[1][0].get_parent().material_override == back_material)
+	game["next_to_act"] = 2
+	_apply(game,2700)
+	assert(cameras["wide"].current and not pockets[0][0].visible)
+	_select(5000)
+	assert(cameras["pocket2"].current and table_actor == 2)
+	game["players"][2]["folded"] = true
+	_apply(game, 5200)
+	assert(table_actor == -1)
+	game["players"][2]["folded"] = false
+	game["stage"] = "Showdown"
+	game["community_cards"] = [{"rank":3,"suit":"clubs"}]
+	game["pot"] = 0
+	_apply(game,7600)
+	assert(cameras["showdown"].current and table_actor == -1)
+	assert(shot_line.text == "SHOWDOWN CAM")
+	assert(board[0].visible and board[0].get_parent().get_node("Suit").visible)
+	game["players"][0]["folded"] = true
+	_apply(game,7700)
+	assert(not pockets[0][0].visible and pockets[2][0].visible)
+	assert(not pockets[0][0].get_parent().visible)
+	game["players"][1]["eliminated"] = true
+	_apply(game,7800)
+	assert(not pockets[1][0].get_parent().visible)
+	assert(not pockets[1][0].get_parent().get_node("Suit").visible)
+	assert(_card_text(JSON.parse_string('{"rank":14,"suit":"spades"}')) == "A♠")
+	live = true
+	_select(10400)
+	assert(cameras["wide"].current)
+	assert(not pockets[2][0].get_parent().visible)
+	assert(not pockets[2][0].get_parent().get_node("Suit").visible)
+	assert(not board[0].get_parent().visible and not board[0].get_parent().get_node("Suit").visible)
+	assert(table_actor == -1 and table_surface.get_shader_parameter("acting_seat") == -1)
+	assert(score_line.text == "FEED PAUSED" and shot_line.text == "TABLE CAM")
+	assert(_display_count(1200.0) == "1200" and _display_count(-5).is_empty())
+	assert(_display_count(NAN).is_empty() and _display_count("125").is_empty())
+	var sample := board[0]
+	var pip: Sprite3D = sample.get_parent().get_node("Suit")
+	assert(suit_textures.size() == 4)
+	var expected := {"spades":"♠", "clubs":"♣", "hearts":"♥", "diamonds":"♦"}
+	var marks := {}
+	for card_suit in expected:
+		for value in range(2,15):
+			_write_card(sample, {"rank":value, "suit":card_suit})
+			assert(pip.texture == suit_textures[expected[card_suit]])
+			var mark: String = sample.text + expected[card_suit]
+			assert(not marks.has(mark))
+			marks[mark] = true
+	assert(marks.size() == 52 and marks.has("10♥"))
+	_write_card(sample, {"rank":2, "suit":"invalid"})
+	_present_card(sample, true, true)
+	assert(not sample.get_parent().visible and not sample.visible and not pip.visible and pip.texture == null)
+	assert(cast_players.size() == 4)
+	for i in range(4):
+		assert(cast_players[i].profile == i)
+		var actor: TablePlayer = cast_players[i]
+		var direction := -actor.basis.z
+		assert(direction.dot(-actor.position.normalized()) > 0.999)
+		actor.update_pose(false, 0.0, 0.25)
+		var resting := actor.torso.rotation.x
+		actor.update_pose(true, 0.0, 0.25)
+		assert(actor.pose_amount > 0.5 and actor.torso.rotation.x < resting)
+		match i:
+			0: assert(actor.right_forearm.rotation.x > 0.1 and actor.helmet.rotation.x < -0.22)
+			1: assert(actor.left_forearm.rotation.y < -0.07 and actor.helmet.rotation.y > 0.12)
+			2: assert(actor.left_forearm.rotation.z > 0.17 and actor.helmet.rotation.z < -0.12)
+			3: assert(actor.right_forearm.rotation.x < -0.20 and actor.helmet.rotation.y < -0.12)
+		actor.update_pose(false, 0.0, 0.25)
+		assert(actor.pose_amount < 0.2)
+	var demo := ChipCues.new()
+	var wagers := {"hand_number":1,"event_sequence":5,"spectator_session":"first",
+		"action_history":[{"seat":3,"action":"big_blind","amount":20}]}
+	assert(demo.observe(wagers) == -1)
+	wagers["action_history"].append({"seat":0,"action":"call","amount":20,"target":20})
+	wagers["event_sequence"] = 6
+	assert(demo.observe(wagers) == 0)
+	assert(demo.observe(wagers) == -1)
+	wagers["action_history"].append({"seat":1,"action":"check","amount":0,"target":20})
+	wagers["event_sequence"] = 7
+	assert(demo.observe(wagers) == -1)
+	wagers["action_history"].append({"seat":2,"action":"raise","amount":100,"target":100})
+	wagers["event_sequence"] = 8
+	wagers["spectator_session"] = "replacement"
+	assert(demo.observe(wagers) == -1)
+	demo.reset()
+	assert(demo.observe(wagers) == -1)
+	for seat in range(4):
+		var puppet: TablePlayer = cast_players[seat]
+		assert(puppet.arms[-1]["digits"].size() == 5 and puppet.arms[1]["tips"].size() == 5)
+		_start_chip_move(seat)
+		puppet.transfer = 0.7
+		puppet.apply_pose(0.0)
+		assert(puppet.transfer_chip.visible)
+		var arm: Dictionary = puppet.arms[puppet.transfer_side]
+		var hand: Node3D = arm["hand"]
+		assert(hand.global_position.distance_to(puppet.transfer_chip.global_position) < 0.20)
+		var nib: Node3D = arm["tips"][1]
+		assert(nib.rotation.x < -0.30)
+		puppet.cancel_transfer()
+		assert(not puppet.transfer_chip.visible)
+	_clear_chip_moves()
+	assert(ChipSplash.level("call", 600, 100, 20) == 0)
+	assert(ChipSplash.level("raise", 20, 120, 20) == 0)
+	assert(ChipSplash.level("bet", 45, 120, 20) == 3)
+	assert(ChipSplash.level("raise", 120, 240, 20) == 5)
+	assert(ChipSplash.level("all_in", 8, 120, 20) == 5)
+	var test_talk := TableTalk.new()
+	test_talk.step(0, true, "1", "pre-flop", 0)
+	test_talk.step(519, true, "1", "pre-flop", 0)
+	assert(test_talk.speaker == -1)
+	test_talk.step(520, true, "1", "pre-flop", 0)
+	assert(test_talk.speaker == 0 and test_talk.line == TableTalk.LINES[0][0])
+	test_talk.step(700, false, "1", "pre-flop", 0)
+	assert(test_talk.speaker == -1 and test_talk.line.is_empty())
+	test_talk.step(1000, true, "1", "pre-flop", 1)
+	test_talk.step(1500, true, "1", "pre-flop", 2)
+	test_talk.step(7610, true, "1", "pre-flop", 2)
+	assert(test_talk.speaker == -1)
+	test_talk.step(7720, true, "1", "pre-flop", 2)
+	assert(test_talk.speaker == 2)
+	test_talk.step(10720, true, "1", "pre-flop", 2)
+	assert(test_talk.speaker == -1)
+	test_talk.step(15200, true, "2", "flop", 0)
+	test_talk.step(15800, true, "2", "flop", 0)
+	assert(test_talk.line == TableTalk.LINES[0][1])
+	test_talk.step(15900, true, "2", "turn", 1)
+	assert(test_talk.speaker == -1)
+	_physics_smoke()
+
+func _physics_smoke() -> void:
+	capturing = true
+	live = false
+	_apply(_fixture(),0)
+	var smallest_gap := 10.0
+	var smallest_chip_height := 10.0
+	for seat in range(4):
+		_start_chip_move(seat,5)
+		var puppet := cast_players[seat]
+		var observed_contact := false
+		var observed_motion := false
+		var previous := Vector3.ZERO
+		for frame in range(162):
+			await get_tree().physics_frame
+			if frame <= 90:
+				puppet.transfer = frame / 60.0
+				puppet.apply_pose(frame / 60.0)
+				for side in [-1,1]:
+					smallest_gap = minf(smallest_gap,puppet.arm_clearance(side))
+			if frame == 35:
+				assert(splash.visible_chips() == 0)
+			if frame == 85:
+				_select(1400)
+				assert(cameras["wager"].current and splash.visible_chips() == 5)
+				assert(not pockets[seat][0].visible)
+			for token in splash.chips:
+				if token.visible:
+					smallest_chip_height = minf(smallest_chip_height,token.position.y)
+					assert(token.position.y > ChipSplash.TOP - 0.003, "seat %d frame %d chip %s at %s hits %d" % [seat,frame,token.name,token.position,splash.impacts])
+					assert(absf(token.position.x) > 1.28)
+					assert(Vector2(token.position.x/2.62,token.position.z/1.345).length() < 0.95)
+			var lead := splash.chips[0]
+			if lead.visible:
+				if previous != Vector3.ZERO and previous.distance_to(lead.position) > 0.001:
+					observed_motion = true
+				previous = lead.position
+			observed_contact = observed_contact or splash.impacts >= 5
+		assert(observed_motion and observed_contact)
+		for token in splash.chips:
+			assert(token.linear_velocity.length() < 0.05, "Chip failed to settle: %s" % token.linear_velocity)
+		_clear_chip_moves()
+		_select(2800)
+		assert(cameras["wide"].current)
+		_select(3400)
+		assert(cameras["wide"].current)
+	assert(smallest_gap >= 0.008, "Arm clearance: %.4f m" % smallest_gap)
+	print("SMOKE: 52 rank/suit pairs, sealed backs, paced cuts, collision and stale-feed fallback")
+	print("PHYSICS: four seats, five chips each; min arm clearance %.3f m; min chip center %.3f m" % [smallest_gap,smallest_chip_height])
+	get_tree().quit()
+
+func _aim_wager_cam(seat: int) -> void:
+	var token := chip_positions[seat]
+	var player := cast_players[seat]
+	var side := signf(player.to_local(token).x)
+	var view := token - player.basis.z * 0.61 + player.basis.x * (-0.54*side)
+	var cam: Camera3D = cameras["wager"]
+	cam.position = view + Vector3(0,0.63,0)
+	cam.look_at(token+Vector3(0,0.015,0))
+
+func _demo_splash(seat: int) -> void:
+	_apply(_fixture(),0)
+	_aim_wager_cam(seat)
+	cameras["wager"].make_current()
+	score_line.text = NAMES[seat] + "   /   CHIP SPLASH"
+	shot_line.text = "HAND DETAIL   /   FIXTURE"
+	captions.hide()
+	splash_preview = seat
+	preview_elapsed = 3.2
+
+func _capture(spec: String) -> void:
+	capturing = true
+	var split := spec.split(":", true, 1)
+	if split.size() != 2 or split[1].is_empty():
+		push_error("Use --capture=wide:/absolute/file.png")
+		get_tree().quit(2)
+		return
+	var target := split[0]
+	var portrait := -1
+	if target in ["cast0", "cast1", "cast2", "cast3"]:
+		portrait = int(target.trim_prefix("cast"))
+		var player: TablePlayer = cast_players[portrait]
+		var location := player.position - player.basis.z * 1.73 + player.basis.x * 0.63
+		_cam(target,location+Vector3(0,1.47,0),player.position+Vector3(0,1.10,0),43)
+	elif target in ["grip0", "grip1", "grip2", "grip3"]:
+		var glove := int(target.trim_prefix("grip"))
+		var token: Vector3 = chip_positions[glove]
+		var player: TablePlayer = cast_players[glove]
+		var side := signf(player.to_local(token).x)
+		var view := token - player.basis.z * 0.36 + player.basis.x * (-0.39*side)
+		_cam(target,view+Vector3(0,0.37,0),token+Vector3(0,0.02,0),37)
+	elif not cameras.has(target) or target == "wager":
+		push_error("Unknown capture angle: " + target)
+		get_tree().quit(2)
+		return
+	var game := _fixture()
+	if target == "showdown" or target == "board":
+		game["community_cards"] = [{"rank":3,"suit":"clubs"},{"rank":13,"suit":"hearts"},{"rank":7,"suit":"diamonds"}]
+		if target == "showdown":
+			game["community_cards"].append_array([{"rank":9,"suit":"hearts"},{"rank":2,"suit":"clubs"}])
+		game["stage"] = "Showdown" if target == "showdown" else "Flop"
+		game["pot"] = 0 if target == "showdown" else 450
+		game["next_to_act"] = null
+	elif target.begins_with("pocket"):
+		game["next_to_act"] = int(target.trim_prefix("pocket"))
+	_apply(game, 0)
+	if portrait >= 0:
+		cameras[target].make_current()
+		score_line.text = NAMES[portrait]
+		shot_line.text = "PLAYER %02d   /   %s" % [portrait+1, TableTalk.ROLES[portrait]]
+		_present_caption(portrait, TableTalk.LINES[portrait][0])
+	elif target.begins_with("grip"):
+		var glove := int(target.trim_prefix("grip"))
+		cameras[target].make_current()
+		score_line.text = NAMES[glove] + "   /   CHIP TRANSFER"
+		shot_line.text = "HAND DETAIL   /   FIXTURE"
+		_start_chip_move(glove)
+		cast_players[glove].transfer = 0.7
+	elif target != "wide":
+		_select(2500)
+	assert(cameras[target].current)
+	for i in range(cast_players.size()):
+		cast_players[i].pose_amount = 1.0 if i == (portrait if portrait >= 0 else table_actor) else 0.0
+		cast_players[i].apply_pose(0.0)
+	for _frame in range(3):
+		await RenderingServer.frame_post_draw
+	var frame := get_viewport().get_texture().get_image()
+	var status := frame.save_png(split[1])
+	print("CAPTURE ", target, " ", frame.get_width(), "x", frame.get_height(), " error=", status)
+	get_tree().quit(0 if status == OK else 1)
