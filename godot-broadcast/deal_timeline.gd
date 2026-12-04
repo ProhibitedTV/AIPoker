@@ -17,11 +17,13 @@ var _hand: Variant
 var _board_keys: Array[String] = []
 var _known := false
 var _resync := false
+var _pocket_pending := false
 
 func clear() -> void:
 	pocket_at = -1
 	board_at = -1
 	pocket_order.clear()
+	_pocket_pending = false
 	_resync = _known
 	_board_keys.clear()
 
@@ -39,17 +41,10 @@ func observe(snapshot: Dictionary, now: int) -> void:
 		board_at = -1
 		pocket_order.clear()
 		# A mid-hand connection snaps to the current state, never replays it.
-		if not _resync and phase == "pre-flop" and keys.is_empty() and players.size() == 4:
-			for seat in TABLE_ORDER:
-				var player: Variant = players[seat]
-				if player is Dictionary and not player.get("folded", false) and not player.get("eliminated", false):
-					var cards: Variant = player.get("hole_cards")
-					if cards is Array and cards.size() == 2:
-						pocket_order.append(seat)
-			if not pocket_order.is_empty():
-				pocket_at = now
+		_pocket_pending = not _resync and phase == "pre-flop" and keys.is_empty()
 	elif phase != "pre-flop":
 		pocket_at = -1
+		_pocket_pending = false
 		if phase not in BOARD_COUNTS:
 			board_at = -1
 		elif keys != _board_keys:
@@ -59,6 +54,24 @@ func observe(snapshot: Dictionary, now: int) -> void:
 				first_board = expected_prior
 				board_count = keys.size() - expected_prior
 				board_at = now
+	if _pocket_pending and players.size() == 4:
+		var ready_seats: Array[int] = []
+		var waiting := false
+		for seat in TABLE_ORDER:
+			var player: Variant = players[seat]
+			if player is Dictionary and not player.get("folded", false) and not player.get("eliminated", false):
+				var cards: Variant = player.get("hole_cards")
+				if cards is Array and cards.size() == 2:
+					ready_seats.append(seat)
+				else:
+					waiting = true
+		# A presentation delay can publish several partial deals before all
+		# hands are ready. Do not let those early snapshots consume the cue.
+		if not waiting or snapshot.get("next_to_act") != null:
+			_pocket_pending = false
+			pocket_order = ready_seats
+			if not pocket_order.is_empty():
+				pocket_at = now
 	_session = snapshot.get("spectator_session")
 	_hand = snapshot.get("hand_number")
 	_board_keys = keys
@@ -66,6 +79,8 @@ func observe(snapshot: Dictionary, now: int) -> void:
 	_resync = false
 
 func pocket_progress(seat: int, card: int, now: int) -> float:
+	if _pocket_pending:
+		return -1.0
 	var ordinal := pocket_order.find(seat)
 	if pocket_at < 0 or ordinal < 0:
 		return 1.0

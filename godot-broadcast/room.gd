@@ -1100,6 +1100,12 @@ func _deal_smoke() -> void:
 	_apply(game, 5500)
 	assert(deal.pocket_at == -1 and pockets[0][0].get_parent().visible)
 	game["hand_number"] = 2
+	game["next_to_act"] = null
+	var later_cards: Array = game["players"][3]["hole_cards"]
+	game["players"][3]["hole_cards"] = []
+	_apply(game, 5900)
+	assert(not pockets[0][0].get_parent().visible and deal.pocket_at == -1)
+	game["players"][3]["hole_cards"] = later_cards
 	_apply(game, 6000)
 	assert(deal.pocket_at == 6000 and not board[0].get_parent().visible)
 	game["spectator_session"] = "test-2"
