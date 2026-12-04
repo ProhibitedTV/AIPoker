@@ -11,6 +11,8 @@ const TableShader = preload("res://projection_table.gdshader")
 const RailShader = preload("res://projection_rail.gdshader")
 const NightWindow = preload("res://night_window.gdshader")
 const HoloCard = preload("res://holo_card.gdshader")
+const ACTION_NAMES := {"check":"CHECKS", "fold":"FOLDS", "call":"CALLS", "bet":"BETS",
+	"raise":"RAISES TO", "all_in":"ALL-IN TO", "small_blind":"SMALL BLIND", "big_blind":"BIG BLIND"}
 const COOL_INK = Color("#a8f6ff")
 const HOT_INK = Color("#ffd1f0")
 # Original paths avoid platform color-emoji substitution for card suits.
@@ -60,6 +62,13 @@ var feed_ms := -10000
 var live := false
 var score_line: Label
 var shot_line: Label
+var action_line: Label
+var action_copy := ""
+var action_at := -10000
+var action_actor := -1
+var action_street := ""
+var chip_copy := ""
+var action_audit := ""
 var score_signature := ""
 var http: HTTPRequest
 var capturing := false
@@ -150,8 +159,18 @@ func _received(result: int, code: int, _headers: PackedStringArray, body: Packed
 func _apply(snapshot: Dictionary, now: int) -> void:
 	if snapshot.get("hand_number") != state.get("hand_number") or snapshot.get("spectator_session") != state.get("spectator_session"):
 		_clear_chip_moves()
+		_clear_action()
 	var wager_seat := chip_cues.observe(snapshot)
 	var phase := str(snapshot.get("stage","")).to_lower()
+	if chip_cues.action_seat >= 0 and phase in Director.LIVE_STAGES:
+		action_actor = chip_cues.action_seat
+		action_at = now
+		action_street = phase
+		action_copy = "%s %s" % [NAMES[action_actor], ACTION_NAMES[chip_cues.action_verb]]
+		if chip_cues.action_total > 0:
+			action_copy += " %d" % chip_cues.action_total
+		if chip_cues.action_verb in ["check", "fold"]:
+			cast_players[action_actor].react(chip_cues.action_verb)
 	if wager_seat >= 0 and phase in Director.LIVE_STAGES:
 		var blinds: Variant = snapshot.get("blinds")
 		var blind := _display_count(blinds.get("big")) if blinds is Dictionary else ""
@@ -162,6 +181,8 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		if count > 0 and (splash.amount > 0 or not director.can_start_wager(now, ceili(ChipSplash.END * 1000.0))):
 			count = 0
 		_start_chip_move(wager_seat,count,phase)
+		if count > 0:
+			chip_copy = action_copy
 	if phase == "showdown":
 		splash.clear()
 		splash_street = ""
@@ -198,6 +219,7 @@ func _select(now: int) -> void:
 		deal.clear()
 		_clear_chip_moves()
 		chip_cues.reset()
+		_clear_action()
 	# Keep the deal in frame instead of showing a different player's close-up.
 	# An existing wager shot retains priority; the director still owns cut timing.
 	if fresh and phase != "showdown" and deal.board_active(now) and selected.begins_with("pocket"):
@@ -223,8 +245,11 @@ func _select(now: int) -> void:
 			_present_card(rank, fresh and eligible and flight >= 0.0, show_rank and flight >= 1.0)
 			shown += int(rank.visible)
 	_update_scorebug(selected, fresh)
+	_update_action_line(now, selected, phase, fresh)
+	# Don't make a new idle banter cue compete with a deal or executed action.
+	var talk_seat := table_actor if action_line.text.ends_with(" ON TURN") else -1
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
-		_display_count(state.get("hand_number")), phase, table_actor)
+		_display_count(state.get("hand_number")), phase, talk_seat)
 	_present_caption(talk.speaker, talk.line)
 	if audit_feed:
 		var active := 0
@@ -234,6 +259,31 @@ func _select(now: int) -> void:
 		if info != audit_signature:
 			audit_signature = info
 			print("FEED ", info)
+
+func _clear_action() -> void:
+	action_copy = ""
+	action_actor = -1
+	chip_copy = ""
+	for actor in cast_players:
+		actor.react("")
+
+func _update_action_line(now: int, shot: String, phase: String, fresh: bool) -> void:
+	var line := ""
+	if fresh and phase in Director.LIVE_STAGES:
+		if shot == "wager":
+			line = chip_copy
+		elif not action_copy.is_empty() and action_street == phase and now - action_at < 1800 and (table_actor == action_actor or table_actor < 0):
+			line = action_copy
+		elif deal.board_active(now):
+			line = "DEALING " + phase.to_upper()
+		elif table_actor >= 0:
+			line = NAMES[table_actor] + " ON TURN"
+	if action_line.text != line:
+		action_line.text = line
+		action_line.visible = not line.is_empty()
+	if audit_feed and action_audit != line:
+		action_audit = line
+		print("BEAT ", now, " ", line if not line.is_empty() else "CLEAR")
 
 func _start_chip_move(seat: int, splash_count: int = 0, phase: String = "pre-flop") -> void:
 	var start: Vector3 = chip_positions[seat]
@@ -302,6 +352,9 @@ func _build_scorebug() -> void:
 	shot_line = _hud_label("", 21, Color("#becbd7"))
 	lines.add_child(score_line)
 	lines.add_child(shot_line)
+	action_line = _hud_label("", 25, Color("#b0f7e6"))
+	lines.add_child(action_line)
+	action_line.hide()
 	_update_scorebug("wide", false)
 	_build_caption(layer)
 
@@ -738,6 +791,7 @@ func _fixture() -> Dictionary:
 
 func _smoke() -> void:
 	_deal_smoke()
+	_action_smoke()
 	deals_enabled = false
 	var game := _fixture()
 	_apply(game,0)
@@ -1134,3 +1188,37 @@ func _deal_demo() -> void:
 		demo["community_cards"] = cards.slice(0,n)
 		_apply(demo, Time.get_ticks_msec())
 		await get_tree().create_timer(2.7).timeout
+
+func _action_smoke() -> void:
+	var game := _fixture()
+	game.merge({"spectator_session":"action-test","event_sequence":10,"action_history":[]})
+	_apply(game, 0)
+	assert(action_line.text == "ATLAS ON TURN")
+	var history: Array = game["action_history"]
+	history.append({"seat":0,"action":"check","amount":0})
+	game["event_sequence"] += 1
+	_apply(game, 1210)
+	assert(action_line.text == "ATLAS CHECKS" and cast_players[0].reaction == "check")
+	cast_players[0].update_pose(true, 0.0, 0.4)
+	assert(cast_players[0].helmet.rotation.x < -0.40)
+	_apply(game, 1450)
+	assert(action_at == 1210 and cast_players[0].reaction_age > 0.0)
+	history.append({"seat":1,"action":"fold","amount":0})
+	game["event_sequence"] += 1
+	game["next_to_act"] = 1
+	game["players"][1]["folded"] = true
+	_apply(game, 2100)
+	assert(action_line.text == "VEGA FOLDS" and cast_players[1].reaction == "fold")
+	assert(not pockets[1][0].get_parent().visible)
+	live = true
+	_select(4700)
+	assert(not action_line.visible and cast_players[1].reaction.is_empty())
+	game["spectator_session"] = "replacement"
+	_apply(game, 4800)
+	assert(action_copy.is_empty() and cast_players[1].reaction.is_empty())
+	live = false
+	state = {}
+	chip_cues.reset()
+	deal.clear()
+	director = Director.new()
+	print("ACTION SMOKE PASS: executed cues, deduplication, stale clearing")
