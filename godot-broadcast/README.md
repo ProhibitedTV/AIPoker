@@ -115,3 +115,9 @@ A rail-service drone runs from the bar in the left window bay, stays outside
 the felt and drops the drink on the selected seat's side stand. The seat
 doesn't leave the table. Capture details with `--capture=service1:/tmp/service.png`
 (or `service0`, `service2`, `service3`, `servicewide`).
+
+The close-up models have actual chamfered geometry: layered breastplates,
+collar hardware, fasteners and distinct optical assemblies on the four
+players, Mira-7 and the croupier. The small rail-service craft has a lit
+segmented underside. These details ride the existing rigs and add no
+camera or light; hand, chip, and service collision envelopes are unchanged.

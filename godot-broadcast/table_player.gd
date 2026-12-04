@@ -1,6 +1,7 @@
 extends Node3D
 ## Original seated shells responding to public turn and action cues.
 
+const Machined = preload("res://machined_shell.gd")
 const SHELLS := ["#433233", "#283c43", "#412940", "#2d364e"]
 const INLAYS := ["#946147", "#52757a", "#874d76", "#52678c"]
 const SIGNALS := ["#ff9b53", "#67f2dd", "#fc81d2", "#7eb9ff"]
@@ -25,6 +26,8 @@ var inlay: StandardMaterial3D
 var signal_ink: StandardMaterial3D
 var joint: StandardMaterial3D
 var visor: StandardMaterial3D
+var trim: StandardMaterial3D
+var gasket: StandardMaterial3D
 
 func build(index: int) -> void:
 	profile = index
@@ -36,6 +39,8 @@ func build(index: int) -> void:
 	signal_ink.emission_energy_multiplier = 0.68
 	joint = _material("#202631", 0.73, 0.18)
 	visor = _material("#13212d", 0.23, 0.36)
+	trim = _material(["#b8886a","#7bada8","#957d9f","#8797ba"][index],0.34,0.51)
+	gasket = _material("#0f1522",0.66,0.12)
 	_build_chair()
 	torso = Node3D.new()
 	add_child(torso)
@@ -46,6 +51,7 @@ func build(index: int) -> void:
 	helmet.position = Vector3(0,0.77,-0.025)
 	_build_helmet()
 	_build_signature()
+	_build_hardware()
 	_build_chip()
 
 func update_pose(active: bool, elapsed: float, delta: float) -> void:
@@ -301,7 +307,7 @@ func _build_helmet() -> void:
 	match profile:
 		0: # Atlas: blunt weld-mask, twin orange eye slits and heavy jaw pads.
 			_oval(helmet,Vector3.ZERO,Vector3(0.156,0.169,0.145),shell)
-			_box(helmet,Vector3(0,-0.020,-0.092),Vector3(0.215,0.218,0.126),inlay)
+			_plate(helmet,Vector3(0,-0.020,-0.092),Vector3(0.215,0.218,0.126),0.024,inlay)
 			_box(helmet,Vector3(0,0.035,-0.161),Vector3(0.222,0.048,0.015),visor)
 			for side in [-1.0,1.0]:
 				_box(helmet,Vector3(side*0.059,0.036,-0.171),Vector3(0.088,0.016,0.009),signal_ink)
@@ -365,6 +371,49 @@ func _build_signature() -> void:
 			_box(right_forearm,Vector3(-0.077,0.126,-0.221),Vector3(0.088,0.024,0.095),visor)
 			for tick in range(3):
 				_box(right_forearm,Vector3(-0.10+tick*0.022,0.141,-0.223),Vector3(0.008,0.008,0.047),signal_ink)
+
+func _build_hardware() -> void:
+	# Pieces follow their existing head/torso rigs. Do not grow the arm envelope.
+	var sternum := _plate(torso,Vector3(0,0.388,-0.174),Vector3(0.31*WIDTHS[profile],0.125,0.029),0.010,gasket)
+	sternum.rotation.x = -0.08
+	for side in [-1.0,1.0]:
+		var blade := _plate(torso,Vector3(side*0.125,0.388,-0.191),Vector3(0.062,0.109,0.028),0.008,trim)
+		blade.rotation.z = -side*0.24
+		_segment(torso,Vector3(side*0.057,0.444,-0.194),Vector3(side*0.081,0.256,-0.173),0.011,0.015,joint)
+		# Recessed gaskets and satin fastening heads are readable in 1080p portraits.
+		for y in [0.33,0.428]:
+			_oval(torso,Vector3(side*0.139,y,-0.207),Vector3(0.011,0.009,0.004),inlay)
+	var serial := _plate(torso,Vector3(0,0.389,-0.204),Vector3(0.124,0.039,0.013),0.005,trim)
+	serial.rotation.x = -0.08
+	for i in range(profile+1):
+		_box(torso,Vector3(-0.027+i*0.018,0.389,-0.214),Vector3(0.010,0.013,0.004),signal_ink)
+	var seal_offsets := [0.12,0.128,0.119,0.13]
+	for side in [-1.0,1.0]:
+		var x: float = seal_offsets[profile]*side
+		var y := 0.008
+		_oval(helmet,Vector3(x,y,-0.055),Vector3(0.038,0.066,0.062),gasket)
+		var earpiece := _plate(helmet,Vector3(x*1.20,y,-0.03),Vector3(0.041,0.081,0.089),0.012,trim)
+		earpiece.rotation.z = side*0.12
+		match profile:
+			0:
+				var cheek := _plate(helmet,Vector3(0.075*side,-0.101,-0.160),Vector3(0.067,0.058,0.023),0.008,trim)
+				cheek.rotation.z = side*0.20
+				for i in range(3):
+					_box(helmet,Vector3(side*(0.028+0.019*i),-0.046,-0.178),Vector3(0.010,0.019,0.008),gasket)
+			1:
+				_segment(helmet,Vector3(side*0.075,0.065,-0.126),Vector3(side*0.13,0.073,0.079),0.011,0.015,trim)
+				_segment(helmet,Vector3(side*0.067,0.086,0.04),Vector3(side*0.071,0.145,0.171),0.009,0.016,trim)
+			2:
+				_segment(helmet,Vector3(side*0.124,0.073,-0.068),Vector3(side*0.085,-0.113,-0.142),0.014,0.012,trim)
+				_oval(helmet,Vector3(0.047*side,0.021,-0.177),Vector3(0.026,0.026,0.011),gasket)
+				_oval(helmet,Vector3(0.047*side,0.022,-0.190),Vector3(0.014,0.009,0.007),signal_ink)
+			3:
+				for i in range(3):
+					_box(helmet,Vector3(side*0.158,-0.012+i*0.020,-0.079),Vector3(0.012,0.007,0.024),gasket)
+				_oval(helmet,Vector3(side*0.169,0.064,0.015),Vector3(0.012,0.026,0.038),trim)
+
+func _plate(parent: Node3D, at: Vector3, size: Vector3, edge: float, material: Material) -> MeshInstance3D:
+	return _mesh(parent,Machined.chamfered(size,edge),at,material)
 
 func _material(hex: String, rough: float, metal: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

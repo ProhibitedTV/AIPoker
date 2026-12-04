@@ -1,6 +1,8 @@
 extends Node3D
 ## Original geometry for the lounge's service unit. No extra render pass or light.
 
+const Machined = preload("res://machined_shell.gd")
+
 var arm: Node3D
 var head: Node3D
 var glass: StandardMaterial3D
@@ -22,21 +24,36 @@ func _ready() -> void:
 		var x := -0.94 + float(i) * 0.18
 		_block(self, Vector3(x,1.20,0.03),Vector3(0.10,0.16 + (i%3)*0.048,0.09), purple_or_amber(i,lavender,amber))
 		_block(self, Vector3(x,1.32 +(i%3)*0.024,0.03),Vector3(0.04,0.04,0.05),peach)
-	_block(self,Vector3(0.32,1.33,-0.20), Vector3(0.47,0.58,0.26), slate)
+	_block(self,Vector3(0.32,1.33,-0.20), Vector3(0.47,0.58,0.26), slate,0.05)
+	_block(self,Vector3(0.32,1.42,-0.058), Vector3(0.32,0.19,0.055), peach,0.018)
+	_block(self,Vector3(0.32,1.42,-0.023), Vector3(0.25,0.12,0.028), stone,0.010)
+	for i in range(4):
+		_block(self,Vector3(0.255+i*0.043,1.411,-0.001),Vector3(0.019,0.036,0.013),lavender if i%2==0 else amber,0.004)
+	for side in [-1.0,1.0]:
+		var shoulder := _block(self,Vector3(0.32+side*0.232,1.47,-0.135),Vector3(0.13,0.17,0.18),peach,0.025)
+		shoulder.rotation.z = side*0.25
+		for rib in range(3):
+			_block(self,Vector3(0.32+side*0.112,1.541-rib*0.026,0.0),Vector3(0.041,0.008,0.018),stone,0.002)
 	_block(self,Vector3(0.32,1.48,-0.035), Vector3(0.22,0.035,0.032), lavender)
 	head = Node3D.new()
 	add_child(head)
 	head.position = Vector3(0.32,1.80,-0.20)
-	_block(head,Vector3.ZERO,Vector3(0.34,0.31,0.29),peach)
-	_block(head,Vector3(0,0.015,0.15),Vector3(0.30,0.115,0.032),stone)
+	_block(head,Vector3.ZERO,Vector3(0.34,0.31,0.29),peach,0.039)
+	_block(head,Vector3(0,0.015,0.15),Vector3(0.30,0.115,0.032),stone,0.012)
 	for x in [-0.084,0.084]:
-		_block(head,Vector3(x,0.018,0.176),Vector3(0.081,0.018,0.018),lavender)
+		_block(head,Vector3(x,0.019,0.170),Vector3(0.087,0.049,0.029),slate,0.010)
+		_block(head,Vector3(x,0.018,0.187),Vector3(0.063,0.017,0.018),lavender,0.004)
+		var cheek := _block(head,Vector3(x*1.30,-0.075,0.148),Vector3(0.066,0.050,0.043),slate,0.012)
+		cheek.rotation.z = signf(x)*0.22
+		for port in range(2):
+			_block(head, Vector3(x*1.77,0.073-port*0.033,0.109),Vector3(0.032,0.012,0.037),amber,0.004)
+	_block(head,Vector3(0,-0.119,0.120),Vector3(0.102,0.045,0.063),stone,0.013)
 	_block(head,Vector3(-0.153,0.19,-0.005),Vector3(0.031,0.19,0.026),amber)
 	arm = Node3D.new()
 	add_child(arm)
 	arm.position = Vector3(0.57,1.55,-0.17)
 	_block(arm,Vector3(0.08,-0.13,0.108),Vector3(0.093,0.36,0.11),slate).rotation.x = OPT_ARM_ANGLE
-	_block(arm,Vector3(0.10,-0.26,0.23),Vector3(0.092,0.103,0.22),peach)
+	_block(arm,Vector3(0.10,-0.26,0.23),Vector3(0.092,0.103,0.22),peach,0.021)
 	_block(arm,Vector3(0.10,-0.23,0.36),Vector3(0.064,0.13,0.077),amber)
 	_block(self,Vector3(0.67,1.18,0.31),Vector3(0.12,0.12,0.12),glass)
 	var signboard := Label3D.new()
@@ -60,11 +77,14 @@ func pose(age: float, tint: Color) -> void:
 	glass.emission = tint if age >= 0.0 else Color("#88ebfc")
 	glass.emission_energy_multiplier = 0.55 + 0.65 * serve
 
-func _block(parent: Node3D, at: Vector3, dims: Vector3, mat: Material) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = dims
+func _block(parent: Node3D, at: Vector3, dims: Vector3, mat: Material, chamfer := 0.0) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
-	item.mesh = mesh
+	if chamfer > 0.0:
+		item.mesh = Machined.chamfered(dims,chamfer)
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = dims
+		item.mesh = mesh
 	item.material_override = mat
 	item.position = at
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
