@@ -127,3 +127,12 @@ Rainline has a two-seat lounge beside Mira-7’s bar. Preview the dedicated shot
 with `--capture=lounge:/absolute/path/lounge.png`. The rail-side aisle and both
 approach markers are checked by `--smoke`. This is the destination set: the
 live director does not select the lounge shot or move actors there yet.
+
+### Expanded casino floor
+Use `--capture=casino:/absolute/path/floor.png` for the room-wide view,
+`--capture=east:/absolute/path/gallery.png` for the blackjack, baccarat, and
+arcade wing, or `--capture=lounge:/absolute/path/lounge.png` for Mira-7’s
+corner. The extra tables and slot props are scenery, not playable games.
+Only the original Texas Hold’em table accepts live decisions. The floor’s
+practical lights are range-limited with shadows disabled, and the preview
+angles do not enter the live camera rotation.
