@@ -7,6 +7,7 @@ const TablePlayer = preload("res://table_player.gd")
 const TableTalk = preload("res://table_talk.gd")
 const ChipCues = preload("res://chip_cues.gd")
 const LoungeCue = preload("res://lounge_cue.gd")
+const RailService = preload("res://rail_service.gd")
 const MiraBar = preload("res://mira_bar.gd")
 const ChipSplash = preload("res://chip_splash.gd")
 const TableShader = preload("res://projection_table.gdshader")
@@ -59,6 +60,7 @@ var table_actor := -1
 var suit_textures := {}
 var lounge := LoungeCue.new()
 var mira: MiraBar
+var rail_service: RailService
 var lounge_panel: PanelContainer
 var lounge_drink: Label
 var lounge_stats: Label
@@ -85,6 +87,8 @@ func _ready() -> void:
 	mira = MiraBar.new()
 	mira.position = Vector3(-3.82,0,-2.54)
 	add_child(mira)
+	rail_service = RailService.new()
+	add_child(rail_service)
 	_cam("bar", Vector3(-3.42,2.18,0.55), Vector3(-3.82,1.22,-2.40), 44)
 	splash = ChipSplash.new()
 	add_child(splash)
@@ -179,6 +183,8 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		splash_street = ""
 	if deals_enabled:
 		deal.observe(snapshot, now)
+	if snapshot.get("spectator_session") != state.get("spectator_session"):
+		rail_service.reset()
 	lounge.observe(snapshot, now)
 	state = snapshot
 	feed_ms = now
@@ -347,6 +353,7 @@ func _build_lounge_panel(layer: CanvasLayer) -> void:
 func _update_lounge_panel(now: int, fresh: bool) -> void:
 	if not fresh:
 		lounge.reset()
+		rail_service.reset()
 	var shown := fresh and lounge.visible(now) and lounge.seat >= 0
 	if shown and not lounge_panel.visible:
 		lounge_drink.text = "%s  /  %s" % [NAMES[lounge.seat], lounge.drink]
@@ -354,6 +361,7 @@ func _update_lounge_panel(now: int, fresh: bool) -> void:
 		lounge_stats.text = lounge.stats
 	lounge_panel.visible = shown
 	mira.pose(float(now - lounge.served_at) / 1000.0 if shown else -1.0, lounge.tint)
+	rail_service.update_service(lounge.seat if shown else -1, lounge.served_at, now, lounge.tint)
 	if audit_feed and shown != lounge_audit:
 		lounge_audit = shown
 		print("LOUNGE ", "BEGIN " + lounge_drink.text + " | " + lounge.stats if shown else "CLEAR")
@@ -1048,6 +1056,11 @@ func _demo_splash(seat: int) -> void:
 	preview_elapsed = 3.2
 
 func _lounge_smoke() -> void:
+	for seat in range(4):
+		for sample in range(41):
+			var spot := rail_service.route(float(sample)/40.0, seat)
+			assert(Vector2(spot.x/2.8, spot.z/1.52).length() > 1.04)
+		assert(rail_service.route(1.0, seat).distance_to(rail_service.serving_point(seat)) < 0.0003)
 	var game := _fixture()
 	for i in range(4):
 		game["players"][i]["id"] = "safe-%d" % i
@@ -1074,10 +1087,14 @@ func _lounge_smoke() -> void:
 	assert(lounge_drink.text == "VEGA  /  Redline Highball")
 	_apply(game, 4450)
 	assert(lounge.served_at == 3450 and mira.arm.rotation.x > 0.2)
+	assert(rail_service.tray.visible and not rail_service.seat_cups[1].visible)
+	_apply(game, 5500)
+	assert(rail_service.last_served == 1 and rail_service.seat_cups[1].visible)
+	assert(not rail_service.cup_token.visible)
 	live = true
-	_select(7000)
-	assert(not lounge_panel.visible and mira.arm.rotation == Vector3.ZERO)
-	_apply(game, 7050)
+	_select(8100)
+	assert(not lounge_panel.visible and mira.arm.rotation == Vector3.ZERO and not rail_service.seat_cups[1].visible)
+	_apply(game, 8150)
 	assert(not lounge_panel.visible and not lounge.pending)
 	live = false
 	state = {}
@@ -1108,7 +1125,13 @@ func _capture(spec: String) -> void:
 		var side := signf(player.to_local(token).x)
 		var view := token - player.basis.z * 0.36 + player.basis.x * (-0.39*side)
 		_cam(target,view+Vector3(0,0.37,0),token+Vector3(0,0.02,0),37)
-	elif not cameras.has(target) or target == "wager":
+	elif target in ["service0", "service1", "service2", "service3"]:
+		var delivery_seat := int(target.right(1))
+		var serving_point := rail_service.serving_point(delivery_seat)
+		var side := serving_point.normalized()
+		side.y = 0.0
+		_cam(target, serving_point + side * 2.45 + Vector3(0,0.70,0), serving_point - side * 0.65 - Vector3(0,0.35,0), 57)
+	elif (not cameras.has(target) and target != "servicewide") or target == "wager":
 		push_error("Unknown capture angle: " + target)
 		get_tree().quit(2)
 		return
@@ -1123,16 +1146,16 @@ func _capture(spec: String) -> void:
 	elif target.begins_with("pocket"):
 		game["next_to_act"] = int(target.trim_prefix("pocket"))
 	_apply(game, 0)
-	if target == "bar":
-		cameras[target].make_current()
-		lounge.seat = 1
-		lounge.drink = "Redline Highball"
+	if target == "bar" or target.begins_with("service"):
+		cameras["wide" if target == "servicewide" else target].make_current()
+		lounge.seat = int(target.right(1)) if target in ["service0","service1","service2","service3"] else 1
+		lounge.drink = ["Chrome Old Fashioned", "Redline Highball", "Blue Shift Spritz", "Violet Smoke Martini"][lounge.seat]
 		lounge.stats = "LOAD 64%    RISK +12    BLUFF +7    FOCUS -4"
 		lounge.tint = Color("#ff4f87")
 		lounge.served_at = 0
-		_update_lounge_panel(1050, true)
+		_update_lounge_panel(2700 if target.begins_with("service") else 1050, true)
 		score_line.text = "BETWEEN HANDS"
-		shot_line.text = "SYNTH BAR   /   FIXTURE"
+		shot_line.text = "RAIL SERVICE   /   FIXTURE" if target.begins_with("service") else "SYNTH BAR   /   FIXTURE"
 	elif portrait >= 0:
 		cameras[target].make_current()
 		score_line.text = NAMES[portrait]
@@ -1147,7 +1170,7 @@ func _capture(spec: String) -> void:
 		cast_players[glove].transfer = 0.7
 	elif target != "wide":
 		_select(2500)
-	assert(cameras[target].current)
+	assert(cameras["wide" if target == "servicewide" else target].current)
 	for i in range(cast_players.size()):
 		cast_players[i].pose_amount = 1.0 if i == (portrait if portrait >= 0 else table_actor) else 0.0
 		cast_players[i].apply_pose(0.0)

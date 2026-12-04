@@ -110,3 +110,8 @@ won't replay on reconnect or carry over to a new hand. Start the engine with
 `--no-ai-lounge` to keep the bar as background only.
 
 Capture a local close-up with `--capture=bar:/absolute/file.png`.
+
+A rail-service drone runs from the bar in the left window bay, stays outside
+the felt and drops the drink on the selected seat's side stand. The seat
+doesn't leave the table. Capture details with `--capture=service1:/tmp/service.png`
+(or `service0`, `service2`, `service3`, `servicewide`).
