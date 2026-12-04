@@ -121,3 +121,9 @@ collar hardware, fasteners and distinct optical assemblies on the four
 players, Mira-7 and the croupier. The small rail-service craft has a lit
 segmented underside. These details ride the existing rigs and add no
 camera or light; hand, chip, and service collision envelopes are unchanged.
+
+### Lounge scene preview
+Rainline has a two-seat lounge beside Mira-7’s bar. Preview the dedicated shot
+with `--capture=lounge:/absolute/path/lounge.png`. The rail-side aisle and both
+approach markers are checked by `--smoke`. This is the destination set: the
+live director does not select the lounge shot or move actors there yet.
