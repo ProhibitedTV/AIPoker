@@ -86,3 +86,15 @@ through the chip close-up. No second rendered camera or pause to the game.
 Settled chips remain visible after the cut back to wide. The next street,
 showdown, new hand, or feed interruption clears the single decorative cluster.
 Use `--splash-demo=0` through `3` for an unconnected close-up fixture.
+
+### Dealer and card choreography
+
+The far-rail croupier deals holographic pockets face-down in two passes. Board cards
+slide out separately on the flop, turn, and river; a board deal keeps a pocket cam
+from hiding the action. Wager shots and showdown still take priority. This is visual
+only: the dealer does not generate cards, delay the game, or expose pocket ranks.
+A stale spectator feed hides the cards and resets the motion. Reconnecting into an
+existing board shows the current cards without replaying the deal.
+
+Preview the animated fixture without a server or model:
+`godot --path godot-broadcast -- --deal-demo`.
