@@ -4,6 +4,7 @@ extends Node3D
 const Shell = preload("res://machined_shell.gd")
 const BLACKJACK := Vector3(4.85,0,0.15)
 const BACCARAT := Vector3(5.85,0,3.37)
+const ORBIT_GLYPHS := ["◇", "◈", "✦", "◆"]
 const SLOT_Z := -2.58
 const SLOT_X := [5.37, 6.38, 7.39, 8.40]
 const AISLE := Rect2(3.12,-0.46,0.37,4.57)
@@ -130,6 +131,9 @@ func _table(title: String, position_on_floor: Vector3, felt_hex: String, trim: M
 		_stool(root,Vector3(x,0,z+0.22),long_table)
 		solids.append(Rect2(Vector2(position_on_floor.x+x-0.21,position_on_floor.z+z+0.01),Vector2(0.42,0.42)))
 
+var orbit_reels: Array[Label3D] = []
+var orbit_status: Label3D
+
 func _slot_gallery() -> void:
 	var screen := _mat("#243049",0.14,0.47,0.22)
 	for i in range(SLOT_X.size()):
@@ -150,13 +154,33 @@ func _slot_gallery() -> void:
 		for reel in range(3):
 			var pos := -0.16+reel*0.16
 			_box(cab,Vector3(pos,1.64,0.181),Vector3(0.126,0.212,0.012),indigo,0.009)
-			_label(cab,["◇","◈","✦","◆"][(i+reel)%4],Vector3(pos,1.64,0.195),0.0018,Color("#f2d7e9"))
+			var glyph := _label(cab,ORBIT_GLYPHS[(i+reel)%4],Vector3(pos,1.64,0.195),0.0018,Color("#f2d7e9"))
+			if i == 0:
+				orbit_reels.append(glyph)
 			_box(cab,Vector3(pos,1.056,0.315),Vector3(0.079,0.023,0.065),accent,0.007)
 		_label(cab, ["ORBIT","GLASS","NOVA","PRISM"][i],Vector3(0,1.87,0.187),0.00142,Color("#fff1dc"))
-		_label(cab,"DISPLAY ONLY",Vector3(0,1.434,0.187),0.00097,Color("#d4ebee"))
+		var status := _label(cab,"DISPLAY ONLY",Vector3(0,1.509,0.187),0.00097,Color("#d4ebee"))
+		if i == 0:
+			orbit_status = status
 		_stool(cab,Vector3(0,0,0.74),true)
 		solids.append(Rect2(Vector2(x-0.39,SLOT_Z-0.32),Vector2(0.78,1.27)))
 	_local_light(Vector3(7.0,2.63,-1.62),Color("#f2b3de"),1.20,3.1)
+
+func show_orbit(active: bool, reels: Array, settled: bool, now: int) -> void:
+	var status := ("RESULT" if settled else "REELS LIVE") if active else "STANDBY"
+	if orbit_status.text != status:
+		orbit_status.text = status
+	for i in range(orbit_reels.size()):
+		var glyph: String = ORBIT_GLYPHS[i]
+		if active:
+			var index := -1
+			if i < reels.size() and reels[i] is String:
+				index = ["diamond", "circuit", "star", "prism"].find(reels[i])
+			elif not settled:
+				index = posmod(floori(now / 95.0) + i, ORBIT_GLYPHS.size())
+			glyph = ORBIT_GLYPHS[index] if index >= 0 else "?"
+		if orbit_reels[i].text != glyph:
+			orbit_reels[i].text = glyph
 
 func _bar_extension() -> void:
 	var o := Vector3(-4.21,0,-2.96)

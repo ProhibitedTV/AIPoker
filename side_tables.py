@@ -1,4 +1,4 @@
-"""Opt-in, locally directed blackjack and baccarat for the 3D spectator feed."""
+"""Opt-in, locally directed side games for the 3D spectator feed."""
 import json
 import random
 from time import monotonic
@@ -71,6 +71,23 @@ def beats_for(result):
            **{lane: list(visible) for lane, visible in cards.items()}}
 
 
+SLOT_SYMBOLS = ("diamond", "circuit", "star", "prism")
+SLOT_STAKE = 10
+
+
+def slot_beats(rng):
+    """One independent three-reel spin; reveal the result only as reels stop."""
+    reels = [rng.choice(SLOT_SYMBOLS) for _ in range(3)]
+    yield {"note": "spin", "source": "model", "reels": [], "settled": False}
+    for stopped in (1, 2):
+        yield {"note": "reel_stop", "source": "rules", "reels": reels[:stopped], "settled": False}
+    # Three matches pay 7x gross, two matches pay 1x, a miss pays nothing.
+    matches = len(set(reels))
+    delta = {1: 6, 2: 0, 3: -1}[matches] * SLOT_STAKE
+    yield {"note": {1: "win", 2: "push", 3: "loss"}[matches], "source": "rules",
+           "reels": reels, "settled": True, "delta": delta}
+
+
 def run_side_table(game, publish, wait, provider=request_choice):
     """Offer one seat per settled Hold'em hand; keep side chips separate."""
     if game.hand_in_progress or game.stage != "Showdown" or game.next_to_act is not None or game.hand_number <= 0:
@@ -87,8 +104,8 @@ def run_side_table(game, publish, wait, provider=request_choice):
     if not model or model == "auto":
         model = player.profile.model
     game_name = provider(model, player.profile.persona, "choose_table", {},
-                         ("poker_break", "blackjack", "baccarat"))
-    if game_name not in ("blackjack", "baccarat"):
+                         ("poker_break", "blackjack", "baccarat", "slots"))
+    if game_name not in ("blackjack", "baccarat", "slots"):
         return False
 
     def choose(_player_id, context, actions):
@@ -97,16 +114,23 @@ def run_side_table(game, publish, wait, provider=request_choice):
         return provider(model, player.profile.persona, game_name, context, actions)
 
     rng = random.Random(f"{game.rng_seed}:rainline-side-table:{hand}:{game_name}")
-    if game_name == "blackjack":
-        result = play_blackjack_round([player], {}, rng=rng, unit=100, choose=choose)
+    if game_name == "slots":
+        if choose(player.seat, {"fictional_stake": SLOT_STAKE, "spins": 1}, ("spin", "leave")) != "spin":
+            return False
+        beats = slot_beats(rng)
+    elif game_name == "blackjack":
+        beats = beats_for(play_blackjack_round([player], {}, rng=rng, unit=100, choose=choose))
     else:
         result = play_baccarat_round([player], {}, rng=rng, unit=100, choose=choose)
-    if not result or game.hand_in_progress or game.hand_number != hand:
+        if not result:
+            return False
+        beats = beats_for(result)
+    if game.hand_in_progress or game.hand_number != hand:
         return False
     try:
-        for seq, beat in enumerate(beats_for(result), 1):
+        for seq, beat in enumerate(beats, 1):
             publish({"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat})
-            wait(3.3 if beat["settled"] else 0.79)
+            wait(3.3 if beat["settled"] else (1.15 if beat["note"] == "spin" else 0.79))
     finally:
         publish(None)
     return True

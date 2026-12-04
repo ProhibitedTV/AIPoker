@@ -74,3 +74,70 @@ def test_side_table_never_interrupts_or_changes_poker_chips_and_plays_once():
     assert not run_side_table(game, frames.append, lambda _:None, choose)
     assert [p.chips for p in game.players] == chips
     game.close()
+
+
+def test_orbit_reveals_only_stopped_reels_and_settles_once():
+    from side_tables import slot_beats
+
+    class FixedReels:
+        def __init__(self, reels):
+            self.reels = iter(reels)
+
+        def choice(self, symbols):
+            reel = next(self.reels)
+            assert reel in symbols
+            return reel
+
+    for reels, note, delta in (
+        (["star", "star", "star"], "win", 60),
+        (["star", "diamond", "star"], "push", 0),
+        (["star", "diamond", "prism"], "loss", -10),
+    ):
+        beats = list(slot_beats(FixedReels(reels)))
+        assert [b["reels"] for b in beats] == [[], reels[:1], reels[:2], reels]
+        assert [b["settled"] for b in beats] == [False, False, False, True]
+        assert all("delta" not in b for b in beats[:-1])
+        assert (beats[-1]["note"], beats[-1]["delta"]) == (note, delta)
+
+
+def test_orbit_respects_leave_and_offline_without_a_spin():
+    for reply in ("leave", None, "invalid"):
+        game = cast()
+        game.hand_number = 1
+        game.stage = "Showdown"
+        frames = []
+
+        def choose(_model, _persona, phase, context, options):
+            if phase == "choose_table":
+                assert "slots" in options
+                return "slots"
+            assert context == {"fictional_stake": 10, "spins": 1}
+            assert options == ("spin", "leave")
+            return reply
+
+        try:
+            assert not run_side_table(game, frames.append, lambda _: None, choose)
+            assert frames == []
+        finally:
+            game.close()
+
+
+def test_orbit_spin_does_not_touch_poker_stacks_and_clears_after_result():
+    game = cast()
+    game.hand_number = 2
+    game.stage = "Showdown"
+    before = [p.chips for p in game.players]
+    frames = []
+
+    def choose(_model, _persona, phase, _context, _options):
+        return "slots" if phase == "choose_table" else "spin"
+
+    try:
+        assert run_side_table(game, frames.append, lambda _: None, choose)
+        assert [b["seq"] for b in frames[:-1]] == [1, 2, 3, 4]
+        assert all(b["game"] == "slots" and b["seat"] == 1 for b in frames[:-1])
+        assert frames[-2]["settled"] and frames[-1] is None
+        assert not run_side_table(game, frames.append, lambda _: None, choose)
+        assert [p.chips for p in game.players] == before
+    finally:
+        game.close()

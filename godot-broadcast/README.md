@@ -132,20 +132,23 @@ live director does not select the lounge shot or move actors there yet.
 Use `--capture=casino:/absolute/path/floor.png` for the room-wide view,
 `--capture=east:/absolute/path/gallery.png` for the blackjack, baccarat, and
 arcade wing, or `--capture=lounge:/absolute/path/lounge.png` for Mira-7’s
-corner. The extra tables and slot props are scenery, not playable games.
+corner. By default, the extra tables and slot props are scenery.
 Only the original Texas Hold’em table accepts live decisions. The floor’s
 practical lights are range-limited with shadows disabled, and the preview
 angles do not enter the live camera rotation.
 
-### Opt-in 3D blackjack and baccarat
+### Opt-in 3D blackjack, baccarat and Orbit slots
 Add `--3d-side-tables` to a continuous, four-seat headless run. Once Hold’em
-settles, one AI is offered a choice of poker break, blackjack, or baccarat.
+settles, one AI is offered a choice of poker break, blackjack, baccarat, or Orbit slots.
 The same local Ollama backend makes blackjack hit/stand decisions and baccarat
 side picks; the house handles the deck, scoring and fictional result. An
 offline model cannot start a side game; inside blackjack a timed-out choice
 stands and is labeled. Side results do not alter poker stacks. The scene
 shows only the currently revealed cards and returns to poker afterward.
-Slot cabinets remain scenery. The cast does not walk to these tables yet.
+At Orbit the AI chooses one spin or leaves. Three reels stop in sequence and
+the result uses a fixed 10 fictional chips per round, with no persistent slot
+balance, viewer input, or real-money functionality. The other three cabinets
+remain scenery. The cast does not walk to these games yet.
 Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
-`--ollama-model qwen2.5:0.5b` for real in-game choices with both room offers
+`--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers
 scripted to cover them.

@@ -236,6 +236,8 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 	_select(now)
 
 func _build_side_tables() -> void:
+	var orbit := Vector3(CasinoFloor.SLOT_X[0], 0, CasinoFloor.SLOT_Z)
+	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
 	for game_name in ["blackjack", "baccarat"]:
 		var spot: Vector3 = CasinoFloor.BLACKJACK if game_name == "blackjack" else CasinoFloor.BACCARAT
 		_cam("side_" + game_name, spot + Vector3(-0.68,2.19,2.72), spot + Vector3(0,0.82,0), 47)
@@ -260,7 +262,7 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if not side_labels.has(shot):
+	if shot != "side_slots" and not side_labels.has(shot):
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
@@ -278,10 +280,24 @@ func _side_cards(value: Variant) -> String:
 			parts.append(display)
 	return "  ".join(parts)
 
-func _render_side(shot: String) -> void:
+func _render_side(shot: String, now: int) -> void:
 	for key in side_labels:
 		for row: Label3D in side_labels[key]:
 			row.visible = key == shot
+	if shot == "side_slots":
+		var frame: Dictionary = state["side_table"]
+		var raw: Variant = frame.get("reels")
+		var settled: bool = frame.get("settled") == true
+		casino_floor.show_orbit(true, raw if raw is Array else [], settled, now)
+		score_line.text = "ORBIT SLOTS   /   " + NAMES[int(frame["seat"])]
+		shot_line.text = "AI CHOSE TO SPIN" if frame.get("note") == "spin" else "REELS STOPPING"
+		if settled and (frame.get("delta") is int or frame.get("delta") is float):
+			var delta := clampi(int(frame["delta"]), -10, 60)
+			shot_line.text = ("TRIPLE MATCH" if delta > 0 else ("PAIR / BREAK EVEN" if delta == 0 else "NO MATCH")) + " / %+d FICTIONAL CHIPS" % delta
+		action_line.hide()
+		captions.hide()
+		return
+	casino_floor.show_orbit(false, [], false, now)
 	if shot.is_empty():
 		return
 	var f: Dictionary = state["side_table"]
@@ -353,7 +369,7 @@ func _select(now: int) -> void:
 			shown += int(rank.visible)
 	_update_scorebug(selected, fresh)
 	_update_action_line(now, selected, phase, fresh)
-	_render_side(side)
+	_render_side(side, now)
 	# Don't make a new idle banter cue compete with a deal or executed action.
 	var talk_seat := table_actor if action_line.text.ends_with(" ON TURN") else -1
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
@@ -1233,9 +1249,19 @@ func _side_smoke() -> void:
 	sample["side_table"]["note"] = "banker"
 	_apply(sample, 700)
 	assert(cameras["side_baccarat"].current and shot_line.text.begins_with("PICKS BANKER"))
+	sample["side_table"] = {"hand":1, "seat":0, "game":"slots", "note":"spin", "reels":[]}
+	_apply(sample, 900)
+	assert(cameras["side_slots"].current and shot_line.text == "AI CHOSE TO SPIN")
+	sample["side_table"]["reels"] = ["star"]
+	_apply(sample, 1000)
+	assert(casino_floor.orbit_reels[0].text == "✦")
+	sample["side_table"].merge({"reels":["star","star","star"],"settled":true,"delta":60}, true)
+	_apply(sample, 1100)
+	assert(shot_line.text == "TRIPLE MATCH / +60 FICTIONAL CHIPS")
 	live = true
 	_select(4000)
 	assert(cameras["wide"].current and not side_labels["side_baccarat"][0].visible)
+	assert(casino_floor.orbit_status.text == "STANDBY" and casino_floor.orbit_reels[0].text == "◇")
 	live = false
 	state = {}
 	deal = DealTimeline.new()
@@ -1336,6 +1362,11 @@ func _capture(spec: String) -> void:
 		game["stage"] = "Showdown" if target == "showdown" else "Flop"
 		game["pot"] = 0 if target == "showdown" else 450
 		game["next_to_act"] = null
+	elif target == "side_slots":
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		game["side_table"] = {"hand":game["hand_number"], "seat":0, "game":"slots",
+			"note":"win", "settled":true, "reels":["star","star","star"], "delta":60}
 	elif target.begins_with("pocket"):
 		game["next_to_act"] = int(target.trim_prefix("pocket"))
 	_apply(game, 0)

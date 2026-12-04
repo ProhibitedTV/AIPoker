@@ -24,6 +24,8 @@ def main():
     profiles = default_profiles()[:4]
     for profile in profiles:
         profile["model"] = args.ollama_model or "test-fixture"
+    if args.ollama_model:
+        profiles[2]["persona"] = "A showman who likes to take one complimentary spin on Orbit."
     game = PokerGame(4, profiles=profiles, rng_seed=19, decision_provider=lambda _: "fold",
                      casino_program_enabled=False, analysis_depth="off")
     server = OverlayServer(game, music_enabled=False, voice_cues_enabled=False)
@@ -50,8 +52,8 @@ def main():
 
     def decision(model, persona, phase, context, allowed):
         if phase == "choose_table":
-            return "blackjack" if game.hand_number == 1 else "baccarat"
-        action = request_choice(model, persona, phase, context, allowed) if args.ollama_model else allowed[-1]
+            return ("blackjack", "baccarat", "slots")[game.hand_number - 1]
+        action = request_choice(model, persona, phase, context, allowed) if args.ollama_model else ("spin" if phase == "slots" else allowed[-1])
         print(f"ROUND CHOICE {phase} {action} ({'live Ollama' if args.ollama_model else 'fixture'})", flush=True)
         if action in allowed:
             actual.add(phase)
@@ -73,15 +75,15 @@ def main():
                 Thread(target=pump, daemon=True).start()
                 try:
                     expect("wide hand=0 fresh=true")
-                    for i, key in enumerate(("blackjack", "baccarat"), 1):
+                    for i, key in enumerate(("blackjack", "baccarat", "slots"), 1):
                         game.play_hand()
                         chips = [player.chips for player in game.players]
                         assert run_side_table(game, publish, sleep, decision)
                         expect(f"side_{key} hand={i} fresh=true")
                         expect("FICTIONAL CHIPS")
                         assert [player.chips for player in game.players] == chips
-                    assert actual == {"blackjack", "baccarat"}
-                    print("PASS: both settled side rounds rendered on one camera; poker stacks unchanged", flush=True)
+                    assert actual == {"blackjack", "baccarat", "slots"}
+                    print("PASS: all three settled side rounds rendered on one camera; poker stacks unchanged", flush=True)
                 finally:
                     godot.terminate()
     finally:
