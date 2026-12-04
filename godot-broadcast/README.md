@@ -154,3 +154,15 @@ never lights the payout cue. The cast does not walk to these games yet.
 Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
 `--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers
 scripted to cover them.
+
+
+#### Side-table felt
+
+Blackjack has numbered circles and its actual house rule on the felt.
+Baccarat has labeled Player, Tie and Banker zones, with the two hands on
+separate lanes. Props sit off the card lanes. The blackjack layout takes
+visual cues from [Massachusetts Gaming Commission table layout guidance](https://massgaming.com/wp-content/uploads/Commissioners-Packet-1-24-19.pdf#page=12),
+without showing options the game does not implement. The markings are drawn
+on the existing felt mesh rather than adding individual line objects.
+Preview each active angle with `--capture=side_blackjack:/absolute/file.png`
+or `--capture=side_baccarat:/absolute/file.png`.

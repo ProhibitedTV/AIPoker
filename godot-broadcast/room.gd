@@ -240,15 +240,15 @@ func _build_side_tables() -> void:
 	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
 	for game_name in ["blackjack", "baccarat"]:
 		var spot: Vector3 = CasinoFloor.BLACKJACK if game_name == "blackjack" else CasinoFloor.BACCARAT
-		_cam("side_" + game_name, spot + Vector3(-0.68,2.19,2.72), spot + Vector3(0,0.82,0), 47)
+		_cam("side_" + game_name, spot + Vector3(-0.19,2.23 if game_name == "baccarat" else 2.15,1.74), spot + Vector3(0,0.82,0), 43)
 		var rows: Array[Label3D] = []
 		for i in range(2):
 			var row := Label3D.new()
-			row.font_size = 80
-			row.pixel_size = 0.0029
+			row.font_size = 64
+			row.pixel_size = 0.00164
 			row.outline_size = 9
 			row.modulate = Color("#fff4e7")
-			row.position = spot + Vector3(0,0.908,0.37 - i * 0.20)
+			row.position = spot + Vector3(0.15,0.881,CasinoFloor.PLAYER_ROW_Z if i == 0 else CasinoFloor.HOUSE_ROW_Z)
 			row.rotation_degrees.x = -90.0
 			row.hide()
 			add_child(row)
@@ -307,8 +307,9 @@ func _render_side(shot: String, now: int) -> void:
 		return
 	var f: Dictionary = state["side_table"]
 	var rows: Array[Label3D] = side_labels[shot]
-	rows[0].text = _side_cards(f.get("left"))
-	rows[1].text = _side_cards(f.get("right"))
+	for i in range(rows.size()):
+		rows[i].text = _side_cards(f.get("left" if i == 0 else "right"))
+		rows[i].pixel_size = minf(0.00164, 0.0234 / maxf(1.0, rows[i].text.length()))
 	var word: String = {
 		"left_card":"CARD DEALT", "right_card":"CARD REVEALED",
 		"hit":"HIT", "stand":"STAND", "player":"PICKS PLAYER", "banker":"PICKS BANKER",
@@ -320,7 +321,7 @@ func _render_side(shot: String, now: int) -> void:
 		word += " / MODEL OFFLINE"
 	var is_blackjack := shot == "side_blackjack"
 	score_line.text = ("BLACKJACK" if is_blackjack else "BACCARAT") + "   /   " + NAMES[int(f["seat"])]
-	var suffix := " / PLAYER NEAR • %s FAR" % ("DEALER" if is_blackjack else "BANKER")
+	var suffix := " / %s" % ("TABLE DEAL" if is_blackjack else "TWO HANDS")
 	if f.get("settled") == true and (f.get("delta") is int or f.get("delta") is float):
 		var delta := clampi(int(f["delta"]),-800,800)
 		suffix = " / %+d CHIPS" % delta
@@ -1384,6 +1385,16 @@ func _capture(spec: String) -> void:
 		game["stage"] = "Showdown" if target == "showdown" else "Flop"
 		game["pot"] = 0 if target == "showdown" else 450
 		game["next_to_act"] = null
+	elif target in ["side_blackjack", "side_baccarat"]:
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		var baccarat := target == "side_baccarat"
+		game["side_table"] = {"hand":game["hand_number"],"seat":0,
+			"game":"baccarat" if baccarat else "blackjack","note":"win" if baccarat else "stand",
+			"settled":baccarat,"delta":100,
+			"left":[{"rank":7,"suit":"hearts"},{"rank":11,"suit":"clubs"}],
+			"right":[{"rank":4,"suit":"spades"},{"rank":5,"suit":"diamonds"}] if baccarat
+				else [{"rank":10,"suit":"spades"}]}
 	elif target == "side_slots":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
