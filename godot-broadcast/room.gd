@@ -1,5 +1,7 @@
 extends Node3D
 
+const DealTimeline = preload("res://deal_timeline.gd")
+const DEAL_ORIGIN := Vector3(0, 1.113, -1.065)
 const Director = preload("res://camera_director.gd")
 const TablePlayer = preload("res://table_player.gd")
 const TableTalk = preload("res://table_talk.gd")
@@ -39,6 +41,10 @@ var caption_name: Label
 var caption_line: Label
 var captions_enabled := true
 var caption_signature := ""
+var deal := DealTimeline.new()
+var dealer_head: Node3D
+var dealer_arm: Node3D
+var deals_enabled := true
 var board: Array[Label3D] = []
 var pockets := []
 var stacks: Array[Node3D] = []
@@ -89,6 +95,9 @@ func _ready() -> void:
 		if arg.begins_with("--capture="):
 			_capture(arg.trim_prefix("--capture="))
 			return
+	if "--deal-demo" in args:
+		_deal_demo()
+		return
 	if "--smoke" in args:
 		_smoke()
 		return
@@ -156,6 +165,8 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 	if phase == "showdown":
 		splash.clear()
 		splash_street = ""
+	if deals_enabled:
+		deal.observe(snapshot, now)
 	state = snapshot
 	feed_ms = now
 	var community: Array = state.get("community_cards", [])
@@ -184,21 +195,32 @@ func _select(now: int) -> void:
 	elif fresh and cameras["wager"].current:
 		selected = director.after_wager(now)
 	if not fresh:
+		deal.clear()
 		_clear_chip_moves()
 		chip_cues.reset()
+	# Keep the deal in frame instead of showing a different player's close-up.
+	# An existing wager shot retains priority; the director still owns cut timing.
+	if fresh and phase != "showdown" and deal.board_active(now) and selected.begins_with("pocket"):
+		selected = director.cut("wide", now)
+	_pose_dealer(deal.motion(now) if fresh else 0.0)
 	var cam: Camera3D = cameras[selected]
 	if not cam.current:
 		cam.make_current()
-	for card in board:
-		_present_card(card, fresh, fresh)
+	for i in range(board.size()):
+		var flight := deal.board_progress(i, now)
+		_pose_dealt_card(board[i], flight)
+		_present_card(board[i], fresh and flight >= 0.0, fresh and flight >= 0.90)
 	var players: Array = state.get("players", [])
 	var shown := 0
 	for i in range(4):
 		var player: Variant = players[i] if i < players.size() else null
 		var eligible: bool = player is Dictionary and not player.get("folded", false) and not player.get("eliminated", false)
 		var show_rank: bool = fresh and eligible and (selected == "pocket%d" % i or selected == "showdown")
-		for rank in pockets[i]:
-			_present_card(rank, fresh and eligible, show_rank)
+		for j in range(2):
+			var rank: Label3D = pockets[i][j]
+			var flight := deal.pocket_progress(i, j, now)
+			_pose_dealt_card(rank, flight)
+			_present_card(rank, fresh and eligible and flight >= 0.0, show_rank and flight >= 1.0)
 			shown += int(rank.visible)
 	_update_scorebug(selected, fresh)
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
@@ -459,6 +481,7 @@ func _card(pos: Vector3) -> Label3D:
 	var card := _mesh(card_plane, pos + Vector3(0,0.006,0), back_material)
 	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	card.visible = false
+	card.set_meta("landing", card.position)
 	var suit := Sprite3D.new()
 	suit.name = "Suit"
 	suit.position = Vector3(0,0.003,0.025)
@@ -467,6 +490,19 @@ func _card(pos: Vector3) -> Label3D:
 	suit.visible = false
 	card.add_child(suit)
 	return _glyph(card, "Rank", Vector3(-0.049,0.004,-0.084), 0.00070)
+
+func _pose_dealt_card(rank: Label3D, flight: float) -> void:
+	var card: MeshInstance3D = rank.get_parent()
+	var landing: Vector3 = card.get_meta("landing")
+	if flight >= 1.0:
+		if card.position != landing:
+			card.position = landing
+			card.rotation = Vector3.ZERO
+		return
+	var t := clampf(flight, 0.0, 1.0)
+	var slide := smoothstep(0.0, 1.0, t)
+	card.position = DEAL_ORIGIN.lerp(landing, slide) + Vector3.UP * (0.13 * sin(PI * t))
+	card.rotation = Vector3(-0.26 * sin(PI * t), (landing.x - DEAL_ORIGIN.x) * 0.25 * sin(PI * t), 0.07 * sin(TAU * t))
 
 func _write_card(rank: Label3D, value: Variant) -> void:
 	var card_text := _card_text(value)
@@ -548,6 +584,7 @@ func _build_room() -> void:
 	table_surface.shader = TableShader
 	felt.radial_segments = 96
 	_mesh(felt,Vector3(0,0.91,0),table_surface).scale = Vector3(5.24,1,2.69)
+	_build_dealer()
 	for i in range(5):
 		board.append(_card(Vector3((i-2)*0.27,0.946,0)))
 	for i in range(4):
@@ -570,6 +607,45 @@ func _build_room() -> void:
 		_build_stack(start,suit)
 		chip_positions.append(start - actor.basis.z * 0.092 + Vector3(0,0.001,0))
 		pockets.append([_card(spot+Vector3(-0.12,0.945,0)),_card(spot+Vector3(0.12,0.945,0))])
+
+func _build_dealer() -> void:
+	# Croupier built into the far rail. The deck's mouth is the card flight origin.
+	var shell := _mat(Color("#4b4652"))
+	shell.metallic = 0.48
+	var amber := _lit_trim("#ffc584", "#b46938")
+	var dark := _mat(Color("#1a1b2a"))
+	_box(Vector3(0,0.48,-1.69), Vector3(0.62,0.92,0.43), dark)
+	_box(Vector3(0,1.13,-1.69), Vector3(0.54,0.52,0.34), shell)
+	_box(Vector3(0,1.27,-1.503), Vector3(0.31,0.041,0.045), amber)
+	dealer_head = Node3D.new()
+	add_child(dealer_head)
+	dealer_head.position = Vector3(0,1.60,-1.69)
+	var head := _box(Vector3.ZERO, Vector3(0.43,0.26,0.32), shell)
+	head.reparent(dealer_head, false)
+	var face := _box(Vector3(0,-0.01,0.168), Vector3(0.367,0.122,0.029), dark)
+	face.reparent(dealer_head, false)
+	for x in [-0.10, 0.10]:
+		var optic := _box(Vector3(x,0,0.19),Vector3(0.106,0.025,0.018),amber)
+		optic.reparent(dealer_head, false)
+	for x in [-0.27, 0.27]:
+		_box(Vector3(x,1.66,-1.69), Vector3(0.055,0.27,0.064), dark)
+	_box(Vector3(0,1.067,-1.228), Vector3(0.36,0.084,0.35), dark)
+	_box(Vector3(0,1.101,-1.13), Vector3(0.27,0.017,0.11), amber)
+	dealer_arm = Node3D.new()
+	add_child(dealer_arm)
+	dealer_arm.position = Vector3(0.265,1.32,-1.64)
+	var link := _box(Vector3(0.022,-0.029,0.235),Vector3(0.092,0.087,0.43),shell)
+	link.reparent(dealer_arm, false)
+	var claw := _box(Vector3(-0.096,-0.043,0.43),Vector3(0.25,0.045,0.087),shell)
+	claw.reparent(dealer_arm, false)
+	for x in [-0.20, -0.10]:
+		var tip := _box(Vector3(x,-0.065,0.47),Vector3(0.043,0.048,0.085),amber)
+		tip.reparent(dealer_arm, false)
+
+func _pose_dealer(motion: float) -> void:
+	dealer_arm.rotation.x = 0.24 * motion
+	dealer_arm.rotation.y = -0.16 * motion
+	dealer_head.rotation.x = -0.13 * motion
 
 func _lit_trim(tone: String, glow: String) -> StandardMaterial3D:
 	var material := _mat(Color(tone))
@@ -661,6 +737,8 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	_deal_smoke()
+	deals_enabled = false
 	var game := _fixture()
 	_apply(game,0)
 	assert(cameras["wide"].current)
@@ -917,6 +995,7 @@ func _demo_splash(seat: int) -> void:
 
 func _capture(spec: String) -> void:
 	capturing = true
+	deals_enabled = false
 	var split := spec.split(":", true, 1)
 	if split.size() != 2 or split[1].is_empty():
 		push_error("Use --capture=wide:/absolute/file.png")
@@ -975,3 +1054,83 @@ func _capture(spec: String) -> void:
 	var status := frame.save_png(split[1])
 	print("CAPTURE ", target, " ", frame.get_width(), "x", frame.get_height(), " error=", status)
 	get_tree().quit(0 if status == OK else 1)
+
+func _deal_smoke() -> void:
+	var game := _fixture()
+	game["spectator_session"] = "test-1"
+	_apply(game, 0)
+	assert(cameras["wide"].current)
+	assert(pockets[0][0].get_parent().visible and not pockets[0][0].visible)
+	assert(not pockets[1][0].get_parent().visible)
+	assert(pockets[0][0].get_parent().position == DEAL_ORIGIN)
+	_apply(game, 150)
+	assert(deal.pocket_at == 0)
+	assert(pockets[0][0].get_parent().position.y > 0.95)
+	assert(dealer_arm.rotation.x > 0.0)
+	_select(950)
+	for i in range(4):
+		for rank in pockets[i]:
+			var card: MeshInstance3D = rank.get_parent()
+			assert(card.position == card.get_meta("landing") and card.visible and not rank.visible)
+	game["stage"] = "Flop"
+	game["community_cards"] = [{"rank":3,"suit":"clubs"},{"rank":13,"suit":"hearts"},{"rank":7,"suit":"diamonds"}]
+	_apply(game, 1000)
+	_select(1119)
+	assert(board[0].get_parent().visible and not board[0].visible and not board[1].get_parent().visible)
+	_apply(game, 1220)
+	assert(deal.board_at == 1000 and not board[2].get_parent().visible)
+	_select(1750)
+	assert(board[0].visible and board[1].visible and board[2].visible)
+	game["stage"] = "Turn"
+	game["community_cards"].append({"rank":9,"suit":"hearts"})
+	_apply(game, 2000)
+	assert(board[0].visible and not board[3].visible and deal.board_at == 2000)
+	game["stage"] = "River"
+	game["community_cards"].append({"rank":2,"suit":"clubs"})
+	_apply(game, 2800)
+	assert(board[3].visible and not board[4].visible and deal.board_at == 2800)
+	game["stage"] = "Showdown"
+	_apply(game, 2850)
+	assert(board[4].visible and not deal.board_active(2850))
+	live = true
+	_select(5400)
+	assert(not board[4].get_parent().visible and not pockets[0][0].get_parent().visible)
+	assert(dealer_arm.rotation == Vector3.ZERO)
+	game = _fixture()
+	_apply(game, 5500)
+	assert(deal.pocket_at == -1 and pockets[0][0].get_parent().visible)
+	game["hand_number"] = 2
+	game["next_to_act"] = null
+	var later_cards: Array = game["players"][3]["hole_cards"]
+	game["players"][3]["hole_cards"] = []
+	_apply(game, 5900)
+	assert(not pockets[0][0].get_parent().visible and deal.pocket_at == -1)
+	game["players"][3]["hole_cards"] = later_cards
+	_apply(game, 6000)
+	assert(deal.pocket_at == 6000 and not board[0].get_parent().visible)
+	game["spectator_session"] = "test-2"
+	game["stage"] = "River"
+	game["community_cards"] = [{"rank":3,"suit":"clubs"},{"rank":13,"suit":"hearts"},{"rank":7,"suit":"diamonds"},{"rank":9,"suit":"hearts"},{"rank":2,"suit":"clubs"}]
+	_apply(game, 6100)
+	assert(deal.pocket_at == -1 and deal.board_at == -1 and board[4].visible)
+	live = false
+	state = {}
+	deal.clear()
+	director = Director.new()
+	print("DEAL SMOKE PASS: ordered, landed, concealed, reconnected")
+
+func _deal_demo() -> void:
+	captions_enabled = false
+	# Local fixture only, mirroring the real polling rhythm and street changes.
+	var demo := _fixture()
+	demo["next_to_act"] = null
+	var cards := [{"rank":3,"suit":"clubs"},{"rank":13,"suit":"hearts"},{"rank":7,"suit":"diamonds"},{"rank":9,"suit":"hearts"},{"rank":2,"suit":"clubs"}]
+	await get_tree().create_timer(1.0).timeout
+	_apply(demo, Time.get_ticks_msec())
+	await get_tree().create_timer(2.7).timeout
+	for street in ["Flop", "Turn", "River", "Showdown"]:
+		var n := 3 if street == "Flop" else (4 if street == "Turn" else 5)
+		demo["stage"] = street
+		demo["community_cards"] = cards.slice(0,n)
+		_apply(demo, Time.get_ticks_msec())
+		await get_tree().create_timer(2.7).timeout
