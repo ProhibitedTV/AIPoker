@@ -2,6 +2,7 @@ extends Node3D
 
 const DealTimeline = preload("res://deal_timeline.gd")
 const DEAL_ORIGIN := Vector3(0, 1.113, -1.065)
+const Machined = preload("res://machined_shell.gd")
 const Director = preload("res://camera_director.gd")
 const TablePlayer = preload("res://table_player.gd")
 const TableTalk = preload("res://table_talk.gd")
@@ -733,14 +734,17 @@ func _build_dealer() -> void:
 	var amber := _lit_trim("#ffc584", "#b46938")
 	var dark := _mat(Color("#1a1b2a"))
 	_box(Vector3(0,0.48,-1.69), Vector3(0.62,0.92,0.43), dark)
-	_box(Vector3(0,1.13,-1.69), Vector3(0.54,0.52,0.34), shell)
+	_mesh(Machined.chamfered(Vector3(0.54,0.52,0.34),0.053),Vector3(0,1.13,-1.69),shell)
+	_mesh(Machined.chamfered(Vector3(0.44,0.16,0.11),0.021),Vector3(0,1.10,-1.486),dark)
+	for rib in range(5):
+		_box(Vector3(-0.144+rib*0.072,1.11,-1.426),Vector3(0.022,0.071,0.012),shell)
 	_box(Vector3(0,1.27,-1.503), Vector3(0.31,0.041,0.045), amber)
 	dealer_head = Node3D.new()
 	add_child(dealer_head)
 	dealer_head.position = Vector3(0,1.60,-1.69)
-	var head := _box(Vector3.ZERO, Vector3(0.43,0.26,0.32), shell)
+	var head := _mesh(Machined.chamfered(Vector3(0.43,0.26,0.32),0.038),Vector3.ZERO,shell)
 	head.reparent(dealer_head, false)
-	var face := _box(Vector3(0,-0.01,0.168), Vector3(0.367,0.122,0.029), dark)
+	var face := _mesh(Machined.chamfered(Vector3(0.367,0.122,0.029),0.009),Vector3(0,-0.01,0.168),dark)
 	face.reparent(dealer_head, false)
 	for x in [-0.10, 0.10]:
 		var optic := _box(Vector3(x,0,0.19),Vector3(0.106,0.025,0.018),amber)
@@ -855,6 +859,16 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	var mesh := Machined.chamfered(Vector3(0.43,0.26,0.32),0.038)
+	var mesh_data := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = mesh_data[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = mesh_data[Mesh.ARRAY_NORMAL]
+	assert(points.size() == 180 and mesh.get_aabb().size.is_equal_approx(Vector3(0.43,0.26,0.32)))
+	for i in range(0,points.size(),3):
+		var winding := (points[i+1]-points[i]).cross(points[i+2]-points[i])
+		assert(winding.length_squared() > 0.0 and winding.dot(normals[i]) < 0.0)
+		assert(normals[i].dot((points[i]+points[i+1]+points[i+2])/3.0) > 0.0)
+	print("CAST SMOKE PASS: chamfer bounds, solid faces, outward normals")
 	_lounge_smoke()
 	_deal_smoke()
 	_action_smoke()

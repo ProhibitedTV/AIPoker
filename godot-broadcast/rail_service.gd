@@ -1,6 +1,7 @@
 extends Node3D
 ## A rail-side delivery stays in the aisle. Nothing touches the felt or chips.
 
+const Machined = preload("res://machined_shell.gd")
 const DOCK := Vector3(-3.34, 1.32, -2.44)
 const START_ANGLE := -2.42
 const DELIVERY_ANGLES := [2.46, 0.68, -2.46, -0.68]
@@ -19,6 +20,15 @@ func _ready() -> void:
 	add_child(tray)
 	_cylinder(tray, Vector3.ZERO, 0.19, 0.04, graphite)
 	_cylinder(tray, Vector3(0,-0.027,0), 0.139, 0.014, pin)
+	for index in range(4):
+		var tilt := float(index)*PI*0.5+PI*0.25
+		var vane := MeshInstance3D.new()
+		vane.mesh = Machined.chamfered(Vector3(0.078,0.032,0.037),0.009)
+		vane.material_override = pin
+		vane.position = Vector3(cos(tilt)*0.148,-0.029,sin(tilt)*0.148)
+		vane.rotation.y = -tilt + PI*0.5
+		vane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tray.add_child(vane)
 	var cup_mat := _material("#aacbff", 0.65)
 	cup_token = _cylinder(tray, Vector3(0,0.061,0), 0.048, 0.087, cup_mat)
 	for i in range(4):
