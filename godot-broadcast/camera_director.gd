@@ -7,6 +7,7 @@ const LIVE_STAGES := ["pre-flop", "flop", "turn", "river"]
 var shot := "wide"
 var last_cut := -DWELL
 var last_hand := -1
+var wager_barrier_ms := -1
 
 func choose(state: Dictionary, now: int, fresh: bool = true) -> String:
 	var hand := int(state.get("hand_number", 0))
@@ -43,8 +44,15 @@ func choose(state: Dictionary, now: int, fresh: bool = true) -> String:
 		return shot
 	return cut(desired, now)
 
+func can_start_wager(now: int, reserved_ms: int) -> bool:
+	if now < wager_barrier_ms:
+		return false
+	wager_barrier_ms = now + reserved_ms + AFTER_WAGER_WIDE
+	return true
+
 func after_wager(now: int) -> String:
 	shot = "wide"
+	wager_barrier_ms = maxi(wager_barrier_ms, now + AFTER_WAGER_WIDE)
 	last_cut = now - DWELL + AFTER_WAGER_WIDE
 	return shot
 
