@@ -86,7 +86,7 @@ def main():
                 expect(r"wager hand=1 fresh=true ranks=0 .* chip=[0-3]")
                 expect(r"wager hand=1 fresh=true ranks=0 .* splash=5 impacts=(?:[5-9]|[1-9][0-9]+)")
                 assert scripted_raise
-                expect(r"wide hand=1 fresh=true ranks=0")
+                expect(r"wide hand=1 fresh=true ranks=0 .* splash=5 ")
                 first_flop = Thread(target=first.play_flop, daemon=True)
                 # After all four first-round decisions finish, advance the same game.
                 first_preflop.join(16)
@@ -94,7 +94,7 @@ def main():
                 first_flop.start()
                 first_flop.join(16)
                 assert not first_flop.is_alive()
-                expect(r"board hand=1 fresh=true ranks=0")
+                expect(r"board hand=1 fresh=true ranks=0 .* splash=0 ")
                 first.play_turn()
                 first.play_river()
                 first.determine_winner()

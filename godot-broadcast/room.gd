@@ -31,6 +31,7 @@ var seen_transfer := -1
 var splash: ChipSplash
 var splash_preview := -1
 var splash_actor := -1
+var splash_street := ""
 var preview_elapsed := 0.0
 var chip_positions: Array[Vector3] = []
 var captions: PanelContainer
@@ -151,9 +152,10 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		# current chip shot or interrupt the wide recovery beat.
 		if count > 0 and (splash.amount > 0 or not director.can_start_wager(now, ceili(ChipSplash.END * 1000.0))):
 			count = 0
-		_start_chip_move(wager_seat,count)
+		_start_chip_move(wager_seat,count,phase)
 	if phase == "showdown":
 		splash.clear()
+		splash_street = ""
 	state = snapshot
 	feed_ms = now
 	var community: Array = state.get("community_cards", [])
@@ -173,6 +175,10 @@ func _select(now: int) -> void:
 	var fresh := not live or now - feed_ms < 2500
 	var selected: String = director.choose(state, now, fresh)
 	_update_table_cue(fresh)
+	var phase := str(state.get("stage", "")).to_lower()
+	if splash.settled and phase != splash_street:
+		splash.clear()
+		splash_street = ""
 	if fresh and splash.amount > 0:
 		selected = "wager"
 	elif fresh and cameras["wager"].current:
@@ -195,7 +201,6 @@ func _select(now: int) -> void:
 			_present_card(rank, fresh and eligible, show_rank)
 			shown += int(rank.visible)
 	_update_scorebug(selected, fresh)
-	var phase := str(state.get("stage", "")).to_lower()
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
 		_display_count(state.get("hand_number")), phase, table_actor)
 	_present_caption(talk.speaker, talk.line)
@@ -208,19 +213,21 @@ func _select(now: int) -> void:
 			audit_signature = info
 			print("FEED ", info)
 
-func _start_chip_move(seat: int, splash_count: int = 0) -> void:
+func _start_chip_move(seat: int, splash_count: int = 0, phase: String = "pre-flop") -> void:
 	var start: Vector3 = chip_positions[seat]
 	var finish := start - Vector3(start.x,0,start.z).normalized() * 0.135
 	cast_players[seat].trigger_transfer(start,finish)
 	seen_transfer = seat
 	if splash_count > 0:
 		splash_actor = seat
+		splash_street = phase
 		_aim_wager_cam(seat)
 		splash.trigger(finish,splash_count,Color(TablePlayer.SIGNALS[seat]))
 
 func _clear_chip_moves() -> void:
 	splash.clear()
 	splash_actor = -1
+	splash_street = ""
 	for actor in cast_players:
 		if actor.transfer >= 0:
 			actor.cancel_transfer()
@@ -833,7 +840,7 @@ func _physics_smoke() -> void:
 		var observed_contact := false
 		var observed_motion := false
 		var previous := Vector3.ZERO
-		for frame in range(162):
+		for frame in range(174):
 			await get_tree().physics_frame
 			if frame <= 90:
 				puppet.transfer = frame / 60.0
@@ -861,11 +868,29 @@ func _physics_smoke() -> void:
 		assert(observed_motion and observed_contact)
 		for token in splash.chips:
 			assert(token.linear_velocity.length() < 0.05, "Chip failed to settle: %s" % token.linear_velocity)
-		_clear_chip_moves()
+		assert(splash.settled and splash.amount == 0 and splash.visible_chips() == 5)
 		_select(2800)
-		assert(cameras["wide"].current)
+		assert(cameras["wide"].current and splash.visible_chips() == 5)
 		_select(3400)
-		assert(cameras["wide"].current)
+		assert(cameras["wide"].current and splash.visible_chips() == 5)
+		var following := _fixture()
+		match seat:
+			0:
+				following["stage"] = "Flop"
+				_apply(following,3500)
+			1:
+				live = true
+				_select(3500)
+				live = false
+			2:
+				following["hand_number"] = 2
+				_apply(following,3500)
+			3:
+				following["stage"] = "Showdown"
+				_apply(following,3500)
+		assert(splash.visible_chips() == 0 and not splash.settled)
+		_clear_chip_moves()
+		_apply(_fixture(),0)
 	assert(smallest_gap >= 0.008, "Arm clearance: %.4f m" % smallest_gap)
 	print("SMOKE: 52 rank/suit pairs, sealed backs, paced cuts, collision and stale-feed fallback")
 	print("PHYSICS: four seats, five chips each; min arm clearance %.3f m; min chip center %.3f m" % [smallest_gap,smallest_chip_height])

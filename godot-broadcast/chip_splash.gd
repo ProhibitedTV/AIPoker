@@ -15,6 +15,7 @@ var age := -1.0
 var amount := 0
 var launched := 0
 var impacts := 0
+var settled := false
 
 func build() -> void:
 	_build_table_collider()
@@ -91,6 +92,7 @@ func trigger(from: Vector3, count: int, tone: Color) -> void:
 	rim.emission = tone
 
 func clear() -> void:
+	settled = false
 	age = -1.0
 	amount = 0
 	launched = 0
@@ -108,7 +110,11 @@ func tick(delta: float) -> void:
 		return
 	age += maxf(delta,0.0)
 	if age >= END:
-		clear()
+		# End the close-up, not the object lifetime. The same pool stays
+		# visible and may finish settling under Jolt in the wide shot.
+		age = -1.0
+		amount = 0
+		settled = true
 		return
 	# Only the release impulses are authored. Gravity and contacts move the chips.
 	if launched < amount and age >= RELEASE + launched * 0.068:
