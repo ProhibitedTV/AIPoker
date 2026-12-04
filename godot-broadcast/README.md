@@ -98,3 +98,20 @@ existing board shows the current cards without replaying the deal.
 
 Preview the animated fixture without a server or model:
 `godot --path godot-broadcast -- --deal-demo`.
+
+### Mira-7 and the synth bar
+
+Mira-7 is the existing AI bartender, now modeled at the near end of the
+Rainline bar. When the engine's lounge service round changes, she serves
+after showdown without cutting away from the cards. The graphic uses the
+engine's fictional load, risk, bluff, and focus modifiers. Godot doesn't change
+those modifiers, use real alcohol, or affect the deck or payouts. The graphic
+won't replay on reconnect or carry over to a new hand. Start the engine with
+`--no-ai-lounge` to keep the bar as background only.
+
+Capture a local close-up with `--capture=bar:/absolute/file.png`.
+
+A rail-service drone runs from the bar in the left window bay, stays outside
+the felt and drops the drink on the selected seat's side stand. The seat
+doesn't leave the table. Capture details with `--capture=service1:/tmp/service.png`
+(or `service0`, `service2`, `service3`, `servicewide`).
