@@ -1047,6 +1047,45 @@ func _demo_splash(seat: int) -> void:
 	splash_preview = seat
 	preview_elapsed = 3.2
 
+func _lounge_smoke() -> void:
+	var game := _fixture()
+	for i in range(4):
+		game["players"][i]["id"] = "safe-%d" % i
+	game["spectator_session"] = "lounge-smoke"
+	game["lounge"] = {"enabled":true,"schema_version":1,"hand":1,"service_round":1,"players":{
+		"safe-0":{"enabled":true,"family":"focus","charge":20,"risk_delta":2,"bluff_delta":1,"focus_delta":4},
+		"safe-1":{"enabled":true,"family":"pressure","charge":64,"risk_delta":12,"bluff_delta":7,"focus_delta":-4},
+		"safe-2":{"enabled":true,"family":"balance","charge":80,"risk_delta":3,"bluff_delta":2,"focus_delta":1},
+	}}
+	game["players"][2]["eliminated"] = true
+	_apply(game, 25)
+	assert(not lounge_panel.visible and lounge.service == 1)
+	game["lounge"]["service_round"] = 2
+	game["lounge"]["hand"] = 2
+	game["hand_number"] = 2
+	_apply(game, 3300)
+	assert(lounge.pending and not lounge_panel.visible)
+	game["stage"] = "Showdown"
+	_apply(game, 3400)
+	assert(not lounge_panel.visible)
+	game["next_to_act"] = null
+	_apply(game, 3450)
+	assert(lounge_panel.visible and lounge.seat == 1 and lounge_stats.text.ends_with("FOCUS -4"))
+	assert(lounge_drink.text == "VEGA  /  Redline Highball")
+	_apply(game, 4450)
+	assert(lounge.served_at == 3450 and mira.arm.rotation.x > 0.2)
+	live = true
+	_select(7000)
+	assert(not lounge_panel.visible and mira.arm.rotation == Vector3.ZERO)
+	_apply(game, 7050)
+	assert(not lounge_panel.visible and not lounge.pending)
+	live = false
+	state = {}
+	lounge.reset()
+	deal = DealTimeline.new()
+	director = Director.new()
+	print("LOUNGE SMOKE PASS: real fields, once per service, showdown only, stale reset")
+
 func _capture(spec: String) -> void:
 	capturing = true
 	deals_enabled = false
@@ -1198,42 +1237,3 @@ func _deal_demo() -> void:
 		demo["community_cards"] = cards.slice(0,n)
 		_apply(demo, Time.get_ticks_msec())
 		await get_tree().create_timer(2.7).timeout
-
-func _lounge_smoke() -> void:
-	var game := _fixture()
-	for i in range(4):
-		game["players"][i]["id"] = "safe-%d" % i
-	game["spectator_session"] = "lounge-smoke"
-	game["lounge"] = {"enabled":true,"schema_version":1,"hand":1,"service_round":1,"players":{
-		"safe-0":{"enabled":true,"family":"focus","charge":20,"risk_delta":2,"bluff_delta":1,"focus_delta":4},
-		"safe-1":{"enabled":true,"family":"pressure","charge":64,"risk_delta":12,"bluff_delta":7,"focus_delta":-4},
-		"safe-2":{"enabled":true,"family":"balance","charge":80,"risk_delta":3,"bluff_delta":2,"focus_delta":1},
-	}}
-	game["players"][2]["eliminated"] = true
-	_apply(game, 25)
-	assert(not lounge_panel.visible and lounge.service == 1)
-	game["lounge"]["service_round"] = 2
-	game["lounge"]["hand"] = 2
-	game["hand_number"] = 2
-	_apply(game, 3300)
-	assert(lounge.pending and not lounge_panel.visible)
-	game["stage"] = "Showdown"
-	_apply(game, 3400)
-	assert(not lounge_panel.visible)
-	game["next_to_act"] = null
-	_apply(game, 3450)
-	assert(lounge_panel.visible and lounge.seat == 1 and lounge_stats.text.ends_with("FOCUS -4"))
-	assert(lounge_drink.text == "VEGA  /  Redline Highball")
-	_apply(game, 4450)
-	assert(lounge.served_at == 3450 and mira.arm.rotation.x > 0.2)
-	live = true
-	_select(7000)
-	assert(not lounge_panel.visible and mira.arm.rotation == Vector3.ZERO)
-	_apply(game, 7050)
-	assert(not lounge_panel.visible and not lounge.pending)
-	live = false
-	state = {}
-	lounge.reset()
-	deal = DealTimeline.new()
-	director = Director.new()
-	print("LOUNGE SMOKE PASS: real fields, once per service, showdown only, stale reset")
