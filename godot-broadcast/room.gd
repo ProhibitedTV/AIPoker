@@ -6,6 +6,8 @@ const Director = preload("res://camera_director.gd")
 const TablePlayer = preload("res://table_player.gd")
 const TableTalk = preload("res://table_talk.gd")
 const ChipCues = preload("res://chip_cues.gd")
+const LoungeCue = preload("res://lounge_cue.gd")
+const MiraBar = preload("res://mira_bar.gd")
 const ChipSplash = preload("res://chip_splash.gd")
 const TableShader = preload("res://projection_table.gdshader")
 const RailShader = preload("res://projection_rail.gdshader")
@@ -55,6 +57,12 @@ var card_plane: PlaneMesh
 var table_surface: ShaderMaterial
 var table_actor := -1
 var suit_textures := {}
+var lounge := LoungeCue.new()
+var mira: MiraBar
+var lounge_panel: PanelContainer
+var lounge_drink: Label
+var lounge_stats: Label
+var lounge_audit := false
 var state := {}
 var feed_ms := -10000
 var live := false
@@ -74,6 +82,10 @@ func _ready() -> void:
 	card_plane.size = Vector2(0.21,0.30)
 	_build_suit_textures()
 	_build_room()
+	mira = MiraBar.new()
+	mira.position = Vector3(-3.82,0,-2.54)
+	add_child(mira)
+	_cam("bar", Vector3(-3.42,2.18,0.55), Vector3(-3.82,1.22,-2.40), 44)
 	splash = ChipSplash.new()
 	add_child(splash)
 	splash.build()
@@ -167,6 +179,7 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		splash_street = ""
 	if deals_enabled:
 		deal.observe(snapshot, now)
+	lounge.observe(snapshot, now)
 	state = snapshot
 	feed_ms = now
 	var community: Array = state.get("community_cards", [])
@@ -226,6 +239,7 @@ func _select(now: int) -> void:
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
 		_display_count(state.get("hand_number")), phase, table_actor)
 	_present_caption(talk.speaker, talk.line)
+	_update_lounge_panel(now, fresh)
 	if audit_feed:
 		var active := 0
 		for other in cameras.values():
@@ -304,6 +318,45 @@ func _build_scorebug() -> void:
 	lines.add_child(shot_line)
 	_update_scorebug("wide", false)
 	_build_caption(layer)
+	_build_lounge_panel(layer)
+
+func _build_lounge_panel(layer: CanvasLayer) -> void:
+	lounge_panel = PanelContainer.new()
+	lounge_panel.position = Vector2(1300, 34)
+	lounge_panel.custom_minimum_size.x = 555
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#160f1fea")
+	skin.border_color = Color("#d592bd")
+	skin.border_width_left = 4
+	skin.set_corner_radius_all(6)
+	skin.content_margin_left = 20
+	skin.content_margin_right = 20
+	skin.content_margin_top = 12
+	skin.content_margin_bottom = 12
+	lounge_panel.add_theme_stylebox_override("panel", skin)
+	layer.add_child(lounge_panel)
+	var lines := VBoxContainer.new()
+	lounge_panel.add_child(lines)
+	lines.add_child(_hud_label("MIRA-7   /   FICTIONAL AI LOUNGE", 20, Color("#e9b5db")))
+	lounge_drink = _hud_label("", 27, Color.WHITE)
+	lines.add_child(lounge_drink)
+	lounge_stats = _hud_label("", 21, Color("#ddd5e5"))
+	lines.add_child(lounge_stats)
+	lounge_panel.hide()
+
+func _update_lounge_panel(now: int, fresh: bool) -> void:
+	if not fresh:
+		lounge.reset()
+	var shown := fresh and lounge.visible(now) and lounge.seat >= 0
+	if shown and not lounge_panel.visible:
+		lounge_drink.text = "%s  /  %s" % [NAMES[lounge.seat], lounge.drink]
+		lounge_drink.add_theme_color_override("font_color", lounge.tint)
+		lounge_stats.text = lounge.stats
+	lounge_panel.visible = shown
+	mira.pose(float(now - lounge.served_at) / 1000.0 if shown else -1.0, lounge.tint)
+	if audit_feed and shown != lounge_audit:
+		lounge_audit = shown
+		print("LOUNGE ", "BEGIN " + lounge_drink.text + " | " + lounge.stats if shown else "CLEAR")
 
 func _build_caption(layer: CanvasLayer) -> void:
 	captions = PanelContainer.new()
@@ -737,6 +790,7 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	_lounge_smoke()
 	_deal_smoke()
 	deals_enabled = false
 	var game := _fixture()
@@ -1030,7 +1084,17 @@ func _capture(spec: String) -> void:
 	elif target.begins_with("pocket"):
 		game["next_to_act"] = int(target.trim_prefix("pocket"))
 	_apply(game, 0)
-	if portrait >= 0:
+	if target == "bar":
+		cameras[target].make_current()
+		lounge.seat = 1
+		lounge.drink = "Redline Highball"
+		lounge.stats = "LOAD 64%    RISK +12    BLUFF +7    FOCUS -4"
+		lounge.tint = Color("#ff4f87")
+		lounge.served_at = 0
+		_update_lounge_panel(1050, true)
+		score_line.text = "BETWEEN HANDS"
+		shot_line.text = "SYNTH BAR   /   FIXTURE"
+	elif portrait >= 0:
 		cameras[target].make_current()
 		score_line.text = NAMES[portrait]
 		shot_line.text = "PLAYER %02d   /   %s" % [portrait+1, TableTalk.ROLES[portrait]]
@@ -1134,3 +1198,42 @@ func _deal_demo() -> void:
 		demo["community_cards"] = cards.slice(0,n)
 		_apply(demo, Time.get_ticks_msec())
 		await get_tree().create_timer(2.7).timeout
+
+func _lounge_smoke() -> void:
+	var game := _fixture()
+	for i in range(4):
+		game["players"][i]["id"] = "safe-%d" % i
+	game["spectator_session"] = "lounge-smoke"
+	game["lounge"] = {"enabled":true,"schema_version":1,"hand":1,"service_round":1,"players":{
+		"safe-0":{"enabled":true,"family":"focus","charge":20,"risk_delta":2,"bluff_delta":1,"focus_delta":4},
+		"safe-1":{"enabled":true,"family":"pressure","charge":64,"risk_delta":12,"bluff_delta":7,"focus_delta":-4},
+		"safe-2":{"enabled":true,"family":"balance","charge":80,"risk_delta":3,"bluff_delta":2,"focus_delta":1},
+	}}
+	game["players"][2]["eliminated"] = true
+	_apply(game, 25)
+	assert(not lounge_panel.visible and lounge.service == 1)
+	game["lounge"]["service_round"] = 2
+	game["lounge"]["hand"] = 2
+	game["hand_number"] = 2
+	_apply(game, 3300)
+	assert(lounge.pending and not lounge_panel.visible)
+	game["stage"] = "Showdown"
+	_apply(game, 3400)
+	assert(not lounge_panel.visible)
+	game["next_to_act"] = null
+	_apply(game, 3450)
+	assert(lounge_panel.visible and lounge.seat == 1 and lounge_stats.text.ends_with("FOCUS -4"))
+	assert(lounge_drink.text == "VEGA  /  Redline Highball")
+	_apply(game, 4450)
+	assert(lounge.served_at == 3450 and mira.arm.rotation.x > 0.2)
+	live = true
+	_select(7000)
+	assert(not lounge_panel.visible and mira.arm.rotation == Vector3.ZERO)
+	_apply(game, 7050)
+	assert(not lounge_panel.visible and not lounge.pending)
+	live = false
+	state = {}
+	lounge.reset()
+	deal = DealTimeline.new()
+	director = Director.new()
+	print("LOUNGE SMOKE PASS: real fields, once per service, showdown only, stale reset")
