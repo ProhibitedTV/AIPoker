@@ -288,11 +288,16 @@ func _render_side(shot: String, now: int) -> void:
 		var frame: Dictionary = state["side_table"]
 		var raw: Variant = frame.get("reels")
 		var settled: bool = frame.get("settled") == true
-		casino_floor.show_orbit(true, raw if raw is Array else [], settled, now)
+		var delta := 0
+		if settled and (frame.get("delta") is int or frame.get("delta") is float):
+			delta = clampi(int(frame["delta"]), -10, 60)
+		var win_key := ""
+		if delta > 0 and frame.get("note") == "win":
+			win_key = "%s/%s/%s" % [state.get("spectator_session"), frame.get("hand"), frame.get("seq", 0)]
+		casino_floor.show_orbit(true, raw if raw is Array else [], settled, now, win_key, delta)
 		score_line.text = "ORBIT SLOTS   /   " + NAMES[int(frame["seat"])]
 		shot_line.text = "AI CHOSE TO SPIN" if frame.get("note") == "spin" else "REELS STOPPING"
 		if settled and (frame.get("delta") is int or frame.get("delta") is float):
-			var delta := clampi(int(frame["delta"]), -10, 60)
 			shot_line.text = ("TRIPLE MATCH" if delta > 0 else ("PAIR / BREAK EVEN" if delta == 0 else "NO MATCH")) + " / %+d FICTIONAL CHIPS" % delta
 		action_line.hide()
 		captions.hide()
@@ -1255,18 +1260,35 @@ func _side_smoke() -> void:
 	sample["side_table"]["reels"] = ["star"]
 	_apply(sample, 1000)
 	assert(casino_floor.orbit_reels[0].text == "✦")
-	sample["side_table"].merge({"reels":["star","star","star"],"settled":true,"delta":60}, true)
+	sample["side_table"].merge({"reels":["star","star","star"],"note":"win","seq":4,"settled":true,"delta":60}, true)
 	_apply(sample, 1100)
 	assert(shot_line.text == "TRIPLE MATCH / +60 FICTIONAL CHIPS")
+	assert(casino_floor.orbit_award.text == "+60 FICTIONAL CHIPS")
+	_select(1460)
+	assert(casino_floor.orbit_pulse > 0.9 and casino_floor.orbit_spill.light_energy > 0.6)
+	_apply(sample, 1500)
+	assert(casino_floor.orbit_flash_since == 1100)
+	_select(2180)
+	assert(casino_floor.orbit_pulse > 0.9)
+	_select(2541)
+	assert(casino_floor.orbit_pulse == 0.0)
+	sample["side_table"].merge({"note":"loss", "delta":-10}, true)
+	_apply(sample, 2600)
+	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_status.text == "RESULT")
+	assert(not casino_floor.orbit_award.text.begins_with("+"))
 	live = true
-	_select(4000)
+	_select(5200)
 	assert(cameras["wide"].current and not side_labels["side_baccarat"][0].visible)
 	assert(casino_floor.orbit_status.text == "STANDBY" and casino_floor.orbit_reels[0].text == "◇")
+	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_spill.light_energy < 0.2)
 	live = false
+	sample["side_table"].merge({"note":"win","delta":60}, true)
+	_apply(sample, 5400)
+	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_flash_since < 0)
 	state = {}
 	deal = DealTimeline.new()
 	director = Director.new()
-	print("SIDE TABLE SMOKE PASS: actual cards, no active-hand cut, stale concealment")
+	print("SIDE TABLE SMOKE PASS: active hand protected, payout pulses bounded, stale cues cleared")
 
 func _lounge_smoke() -> void:
 	for seat in range(4):
@@ -1399,6 +1421,8 @@ func _capture(spec: String) -> void:
 		shot_line.text = "HAND DETAIL   /   FIXTURE"
 		_start_chip_move(glove)
 		cast_players[glove].transfer = 0.7
+	elif target == "side_slots":
+		_select(360)
 	elif target != "wide":
 		_select(2500)
 	assert(cameras["wide" if target == "servicewide" else target].current)
