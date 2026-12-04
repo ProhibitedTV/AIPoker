@@ -330,3 +330,33 @@ def test_3d_feed_can_disable_browser_page_without_disabling_state(legacy):
     finally:
         server.close()
         game.close()
+
+
+def test_3d_launch_main_wires_feed_only_server(tmp_path, monkeypatch):
+    import json
+
+    import main as app
+
+    config = tmp_path / "main-test.json"
+    config.write_text(json.dumps({
+        "stats_path": str(tmp_path / "stats.json"),
+        "hand_history_path": str(tmp_path / "hands.jsonl"),
+        "checkpoint_path": str(tmp_path / "checkpoint.json"),
+        "single_instance_lock_path": str(tmp_path / "lock.pid"),
+        "voice_clip_cache_path": str(tmp_path / "voice"),
+        "audio_cache_path": str(tmp_path / "audio"),
+    }))
+    options = {}
+    real_overlay = app.OverlayServer
+
+    def ephemeral(game, **kwargs):
+        options.update(kwargs)
+        kwargs["port"] = 0
+        return real_overlay(game, **kwargs)
+
+    monkeypatch.setattr(app, "OverlayServer", ephemeral)
+    monkeypatch.setattr(app, "run_headless", lambda game, settings: 0)
+    monkeypatch.setattr("ollama_integration.get_available_models", lambda *a, **kw: [])
+    assert app.main(["--config", str(config), "--broadcast-3d", "--no-music", "--no-voice-clips"]) == 0
+    assert options["legacy_viewer_enabled"] is False
+    assert options["host"] == "127.0.0.1" and options["port"] == 8765

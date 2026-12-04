@@ -348,7 +348,8 @@ def run_headless(game, settings):
 
 
 def main(argv=None):
-    settings = build_settings(parse_args(argv))
+    args = parse_args(argv)
+    settings = build_settings(args)
     try:
         instance_lock = acquire_instance_lock(
             settings.single_instance_lock_path,
