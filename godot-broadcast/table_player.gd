@@ -1,5 +1,5 @@
 extends Node3D
-## Original seated shells. The only animation input from poker is public acting-seat state.
+## Original seated shells responding to public turn and action cues.
 
 const SHELLS := ["#433233", "#283c43", "#412940", "#2d364e"]
 const INLAYS := ["#946147", "#52757a", "#874d76", "#52678c"]
@@ -14,6 +14,8 @@ var right_forearm: Node3D
 var left_forearm: Node3D
 var arms := {}
 var transfer := -1.0
+var reaction := ""
+var reaction_age := 0.0
 var transfer_side := 1
 var transfer_chip: MeshInstance3D
 var chip_start := Vector3.ZERO
@@ -53,6 +55,10 @@ func update_pose(active: bool, elapsed: float, delta: float) -> void:
 		transfer += delta
 		if transfer >= 1.50:
 			cancel_transfer()
+	if not reaction.is_empty():
+		reaction_age += delta
+		if reaction_age >= 0.95:
+			reaction = ""
 	apply_pose(elapsed)
 
 func apply_pose(elapsed: float) -> void:
@@ -77,7 +83,18 @@ func apply_pose(elapsed: float) -> void:
 			helmet.rotation.y -= 0.18 * pose_amount
 			right_forearm.rotation.x = -0.32 * pose_amount
 
+	if not reaction.is_empty():
+		var beat := sin(PI * clampf(reaction_age / 0.95, 0.0, 1.0))
+		if reaction == "check":
+			helmet.rotation.x -= 0.34 * beat
+		elif reaction == "fold":
+			helmet.rotation.y += 0.31 * beat
+			torso.rotation.x += 0.12 * beat
 	_pose_hands(elapsed)
+
+func react(verb: String) -> void:
+	reaction = verb
+	reaction_age = 0.0
 
 func _build_chip() -> void:
 	var token := CylinderMesh.new()

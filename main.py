@@ -107,6 +107,7 @@ def safe_print(message, file=None):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Run the AI Poker spectator table")
     parser.add_argument("--config", default="config.json", help="JSON settings file")
+    parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
     parser.add_argument("--stage-delay", type=float, help="Seconds between game stages")
     parser.add_argument("--action-delay", type=float, help="Minimum seconds each action remains readable")
     parser.add_argument("--deal-delay", type=float, help="Seconds between dealt seats and forced bets")
@@ -171,6 +172,8 @@ def parse_args(argv=None):
 
 def build_settings(args):
     settings = AppSettings.load(args.config)
+    if args.viewer_pace:
+        settings.viewer_pace = True
     if args.stage_delay is not None:
         settings.stage_delay_ms = max(0, int(args.stage_delay * 1000))
     if args.action_delay is not None:
@@ -383,6 +386,7 @@ def main(argv=None):
         analysis_depth=settings.analysis_depth,
         action_delay_ms=settings.action_delay_ms,
         deal_delay_ms=settings.deal_delay_ms,
+        viewer_pace=settings.viewer_pace,
     )
     game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
     game.build_info["overlay_port"] = int(settings.overlay_port)

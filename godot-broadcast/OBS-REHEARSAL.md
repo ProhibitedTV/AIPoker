@@ -10,12 +10,11 @@ AI player or banter model.
 1. Start the poker engine with its local spectator overlay server enabled.
    Run `godot --path godot-broadcast -- --live` from the repository root.
    Confirm the title says **Rainline Room** and does not stay on **Feed Paused**.
-   Use a four-seat configuration. The default engine action delay (1.25 s)
-   is shorter than the 3D director's normal hold (2.4 s). Give the director
-   time to show the cards by starting the engine at about 2.85 seconds per
-   action, and keep side-room programs off in this scene:
+   Use four seats and the audience pacing profile. The game gives each turn
+   a read before it requests a decision, lets the cards land before betting
+   resumes, and holds big wagers long enough for the chip motion:
    ```text
-   python main.py --headless --continuous-play --players 4 --overlay-port 8765 --action-delay 2.85 --stage-delay 1.2 --hand-delay 3.5 --no-variety-rotation --no-casino-program --mute --no-voice-clips
+   python main.py --headless --continuous-play --viewer-pace --players 4 --overlay-port 8765 --stage-delay 0.6 --hand-delay 4 --no-variety-rotation --no-casino-program --mute --no-voice-clips
    ```
    Review your existing config first: the spectator host must remain
    `127.0.0.1`. The OBS scene captures the Godot window, not that endpoint.
@@ -31,6 +30,8 @@ AI player or banter model.
 
 ## Acceptance checks
 
+- Check the action graphic: the thinking seat, executed fold/check, and chip
+  movement should match the real action, not a scripted timer.
 - Watch a four-seat hand from preflop to showdown in the recording, not just
   the preview. Verify wide and board shots hide pocket ranks, the pocket
   camera shows the acting seat, and folded seats do not appear at showdown.

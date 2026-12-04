@@ -274,3 +274,9 @@ def test_preview_health_fixtures_cover_normal_degraded_and_recovery():
         game.audio_state["enabled"] = True
         apply_health_fixture(game, fixture)
         assert game.health_snapshot()["overall"] == expected
+
+
+def test_viewer_pace_is_opt_in(tmp_path):
+    config = ["--config", str(tmp_path / "missing.json")]
+    assert not build_settings(parse_args(config)).viewer_pace
+    assert build_settings(parse_args([*config, "--viewer-pace"])).viewer_pace

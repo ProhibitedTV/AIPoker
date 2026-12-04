@@ -296,3 +296,48 @@ def test_randomized_cash_soak_preserves_chips_and_legal_progress():
         for player in game.players:
             if player.chips == 0:
                 player.chips = game.starting_chips
+
+
+def test_viewer_pace_orders_all_four_streets_without_changing_cards_or_result():
+    beats = []
+    scripted_raise = False
+
+    def decisions(context):
+        nonlocal scripted_raise
+        raise_option = next((item for item in context["legal_actions"] if item["action"] == "raise"), None)
+        if not scripted_raise and raise_option:
+            scripted_raise = True
+            return {"action": "raise", "target": raise_option["min_target"]}
+        return passive(context)
+
+    game = PokerGame(4, decision_provider=decisions, rng_seed=17, analysis_depth="off",
+                     viewer_pace=True, sleep_provider=lambda seconds: beats.append(("wait", seconds)))
+    game.subscribe(lambda event: beats.append((event["type"], event.get("action") or event.get("street"))))
+    game.play_hand()
+    paced_board = tuple(game.community_cards)
+    paced_stacks = tuple(player.chips for player in game.players)
+    game.close()
+
+    def immediately_after(kind, value, pause):
+        index = beats.index((kind, value))
+        assert beats[index + 1] == ("wait", pause)
+
+    final_deal = max(i for i, beat in enumerate(beats) if beat[0] == "deal")
+    assert beats[final_deal + 1] == ("wait", 1.2)
+    immediately_after("action", "small_blind", 1.85)
+    immediately_after("action", "big_blind", 1.85)
+    immediately_after("turn_ready", "pre-flop", 1.2)
+    immediately_after("action", "raise", 3.2)
+    immediately_after("action", "check", 1.85)
+    for stage in ("flop", "turn", "river"):
+        immediately_after("community", stage, 1.7)
+        assert beats.index(("community", stage)) < beats.index(("turn_ready", stage))
+
+    scripted_raise = False
+    unpaced = PokerGame(4, decision_provider=decisions, rng_seed=17, analysis_depth="off")
+    try:
+        unpaced.play_hand()
+        assert tuple(unpaced.community_cards) == paced_board
+        assert tuple(player.chips for player in unpaced.players) == paced_stacks
+    finally:
+        unpaced.close()

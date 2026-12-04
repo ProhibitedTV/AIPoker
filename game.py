@@ -124,6 +124,7 @@ class PokerGame:
         showrunner_enabled=True,
         voice_cues_enabled=True,
         sleep_provider=None,
+        viewer_pace=False,
     ):
         if not 2 <= int(num_players) <= 6:
             raise ValueError("table size must be between 2 and 6")
@@ -256,6 +257,7 @@ class PokerGame:
         self.analysis_depth = analysis_depth if analysis_depth in {"full", "essential", "off"} else "full"
         self.action_delay_ms = max(0, int(action_delay_ms))
         self.deal_delay_ms = max(0, int(deal_delay_ms))
+        self.viewer_pace = bool(viewer_pace)
         self._sleep = sleep_provider or time.sleep
         self.service_health = {
             "ollama": "unknown",
@@ -489,6 +491,8 @@ class PokerGame:
             dealer=self.dealer_position,
         )
         self._deal_hole_cards()
+        if self.viewer_pace:
+            self._presentation_pause(1200)  # Let both card passes land before the blinds.
         self._post_antes_and_blinds()
         self.betting_round("Pre-Flop", reset_bets=False)
         self._emit("state")
@@ -619,7 +623,8 @@ class PokerGame:
             amount=paid,
             target=player.current_bet,
         )
-        self._presentation_pause(self.deal_delay_ms)
+        beat = 1850 if self.viewer_pace and action in {"small_blind", "big_blind"} else 0
+        self._presentation_pause(max(beat, self.deal_delay_ms))
 
     def play_flop(self):
         if not self.hand_in_progress or self._only_one_remaining():
@@ -673,6 +678,8 @@ class PokerGame:
             street=label.lower(),
             cards=[self.card_to_dict(card) for card in cards],
         )
+        if self.viewer_pace:
+            self._presentation_pause(1700)  # Land the cards, then let viewers read the board.
 
     def play_hand(self):
         self.play_pre_flop()
@@ -723,6 +730,9 @@ class PokerGame:
                 break
             player = self.players[seat]
             self.next_to_act = seat
+            if self.viewer_pace:
+                self._emit("turn_ready", seat=seat, street=round_name.lower())
+                self._presentation_pause(1200)  # Show who is deciding even for instant bots.
             legal = self.legal_actions(
                 seat,
                 current_bet=current_bet,
@@ -758,7 +768,10 @@ class PokerGame:
             self.last_full_bet_level = last_full_bet_level
             player.acted_since_full_raise = True
             self._record_action(player, result, table_talk)
-            self._presentation_pause(self.action_delay_ms)
+            read_ms = 0
+            if self.viewer_pace:
+                read_ms = 3200 if result["action"] in {"bet", "raise", "all_in"} else 1850
+            self._presentation_pause(max(read_ms, self.action_delay_ms))
             cursor = (seat + 1) % self.num_players
             actions += 1
             if actions > self.num_players * 30:
