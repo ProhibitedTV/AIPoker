@@ -7,6 +7,7 @@ from threading import BoundedSemaphore, Thread
 import sys
 import time
 from urllib.parse import parse_qs, urlparse
+from uuid import uuid4
 import re
 
 
@@ -352,6 +353,21 @@ body.compact.lower-third-on.hud-minimal .center .cards{min-height:80px;gap:8px}
 body.compact.lower-third-on.hud-minimal .center .cards .card{width:58px;height:81px}
 body.compact.lower-third-on.hud-minimal .center .cards .card-pip{font-size:34px}
 .stream-scene{position:absolute;z-index:17;left:50%;top:43%;width:min(720px,70%);transform:translate(-50%,-46%) scale(.96);display:grid;gap:10px;padding:22px 26px;border:1px solid #64f7ff75;border-radius:24px;background:radial-gradient(circle at 50% 0,#10284ff0 0,#081229f4 46%,#02040cf8 100%);box-shadow:0 30px 110px #000f,0 0 60px #58f6ff35,0 0 70px #ff58e626,inset 0 1px #ffffff18;opacity:0;visibility:hidden;pointer-events:none;text-align:center;overflow:hidden;transition:opacity .28s ease,transform .36s cubic-bezier(.16,.82,.2,1),visibility .28s}.stream-scene.show{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)}.stream-scene:before{content:'';position:absolute;inset:-40% -20%;background:linear-gradient(115deg,transparent 38%,#6df7ff22 47%,#ff58e622 52%,transparent 62%);transform:translateX(-32%);animation:sceneSweep 6.5s ease-in-out infinite}.scene-safe,.scene-kicker,.scene-title,.scene-subtitle,.scene-detail-row{position:relative;z-index:1}.scene-safe{justify-self:center;padding:4px 9px;border:1px solid #ffffff24;border-radius:999px;background:#0008;color:#d9fbff;font-size:8px;font-weight:950;letter-spacing:.14em}.scene-kicker{color:#7ff7ff;text-shadow:0 0 12px #58f6ff;font-size:10px;font-weight:1000;letter-spacing:.22em;text-transform:uppercase}.scene-title{color:#fff7ff;text-shadow:0 0 22px #ff58e682,0 0 26px #58f6ff42;font-size:34px;font-weight:1000;letter-spacing:.04em;text-transform:uppercase}.scene-subtitle{max-width:620px;margin:0 auto;color:#d7eef4;font-size:14px;font-weight:850;line-height:1.35}.scene-detail-row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.scene-detail-row span{padding:6px 9px;border:1px solid #64f7ff38;border-radius:999px;background:#020817d9;color:#ffe66b;font-size:9px;font-weight:950;letter-spacing:.08em;text-transform:uppercase}.stream-scene[data-scene="standby"]{border-color:#64f7ffc2}.stream-scene[data-scene="break"]{border-color:#ff58e6a0}.stream-scene[data-scene="table_reset"]{border-color:#ffe66ba0}.stream-scene[data-scene="table_reset"] .scene-kicker{color:#ffe66b;text-shadow:0 0 12px #ffe66b}.compact .stream-scene{width:min(520px,82%);padding:16px 18px;border-radius:18px}.compact .scene-title{font-size:22px}.compact .scene-subtitle{font-size:11px}.reduced .stream-scene,.reduced .stream-scene:before{animation:none!important;transition:none!important}@keyframes sceneSweep{0%,100%{transform:translateX(-38%)}50%{transform:translateX(38%)}}
+/* Give the 1080p broadcast a physical table silhouette. */
+body:not(.compact) .felt-ring{
+ border:1px solid #77868782;
+ background:radial-gradient(ellipse at 20% 18%,#8f4c8426,transparent 44%),radial-gradient(ellipse at 83% 17%,#38a6ad2b,transparent 46%),
+ repeating-linear-gradient(42deg,#ebfff405 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 43%,#25453d,#122920 72%,#071512);
+ box-shadow:0 20px 48px #000b,inset 0 0 0 5px #14181c,inset 0 0 0 7px #434748,inset 0 0 0 13px #161b1c,inset 0 0 100px #020b08db,0 0 24px #52d5df21;
+}
+body:not(.compact) .felt-ring:after{border:1px solid #ccd8ac34}
+body.lower-third-on.hud-minimal .player.dimmed:not(.folded):not(.eliminated):not(.next):not(.spotlight):not(.winner){
+ opacity:.83;filter:saturate(.78) brightness(.86)
+}
+body:not(.compact).lower-third-on.hud-minimal[data-seats="4"] .player .persona-card,
+body:not(.compact).lower-third-on.hud-minimal[data-seats="4"] .player .lounge-chip{
+ display:none!important
+}
 </style></head>
 <body data-connected="false" data-music="__MUSIC__" data-director="__DIRECTOR__" data-director-mode="table" data-lower-third-mode="table" data-stream-scene="live_hand" data-intensity="0" class="__REDUCED__ __AUDIO__">
 <main class="board layout-__LAYOUT__">
@@ -473,7 +489,8 @@ function buildDeskCards(s,director,equityPlayers,leader,actor){
  return cards.filter(card=>card.rows.length||card.stats.length)
 }
 function speakDesk(card,key){if(!narrationOn||!('speechSynthesis'in window))return;const now=Date.now();if(showrunnerOn&&voiceCuesOn&&now-lastVoiceCueAt<voiceCooldownMs)return;if(key===lastNarrationKey||now-lastNarrationAt<rotationMs-500)return;lastNarrationKey=key;lastNarrationAt=now;try{speechSynthesis.cancel();const text=[card.title,card.subtitle,card.quote].filter(Boolean).join('. ').slice(0,260),utterance=new SpeechSynthesisUtterance(text);utterance.rate=.96;utterance.volume=Math.max(.15,Math.min(.85,audioMix().master*.9));speechSynthesis.speak(utterance)}catch(_){}}
-function renderHauntTicker(events,fallback){const typed=(events||[]).slice(0,4);if(typed.length){history.classList.add('haunt-ticker');history.innerHTML=typed.map(event=>{const severity=String(event.severity||event.type||'normal').toLowerCase().replace(/[^a-z0-9_-]/g,'')||'normal';return `<span class="haunt-event ${severity}" data-type="${esc(event.type||'poker')}" title="${esc(event.text||'')}"><b>${esc(event.label||event.type||'LIVE')}</b><span>${esc(event.text||'')}</span></span>`}).join('');return}history.classList.remove('haunt-ticker');history.textContent=(fallback||[]).slice(-4).join('  ·  ')}
+const tickerHistory=document.getElementById('history');
+function renderHauntTicker(events,fallback){const typed=(events||[]).slice(0,4);if(typed.length){tickerHistory.classList.add('haunt-ticker');tickerHistory.innerHTML=typed.map(event=>{const severity=String(event.severity||event.type||'normal').toLowerCase().replace(/[^a-z0-9_-]/g,'')||'normal';return `<span class="haunt-event ${severity}" data-type="${esc(event.type||'poker')}" title="${esc(event.text||'')}"><b>${esc(event.label||event.type||'LIVE')}</b><span>${esc(event.text||'')}</span></span>`}).join('');return}tickerHistory.classList.remove('haunt-ticker');tickerHistory.textContent=(fallback||[]).slice(-4).join('  ·  ')}
 function renderLowerThird(s,director){const lt=director.lower_third||{},modules=lt.modules||[],hidden=!lowerThirdOn||!directorOn;lowerThird.classList.toggle('hidden',hidden);if(hidden)return;const mode=lt.mode||director.mode||'table',preferred=Math.max(0,modules.findIndex(module=>module.id===lt.active_module)),now=Date.now(),duration=Math.max(5000,Number(lt.duration_ms||rotationMs)||8500),signature=`${mode}|${lt.active_module||''}|${lt.headline||''}|${s.hand_number||''}|${s.stage||''}`;document.body.dataset.lowerThirdMode=mode;lowerKicker.textContent=lt.kicker||String(mode||'LIVE').replaceAll('_',' ').toUpperCase();lowerPriority.textContent=Number(lt.priority||0)>=80?'MAJOR':'LIVE';lowerHeadline.textContent=lt.headline||director.viewer_focus||director.headline||'Live table';lowerSubhead.textContent=lt.subhead||director.explainer||'The next key beat will appear here.';const voiceCaption=lt.voice_caption||director.voice_caption||'';lowerVoiceCaption.textContent=voiceCaption;lowerVoiceCaption.classList.toggle('show',!!voiceCaption);if(signature!==lastLowerThirdKey){lowerThirdIndex=preferred;lastLowerThirdAt=now;lastLowerThirdKey=signature}else if(now-lastLowerThirdAt>duration){lowerThirdIndex=(lowerThirdIndex+1)%Math.max(1,modules.length);lastLowerThirdAt=now}const module=modules[lowerThirdIndex%Math.max(1,modules.length)]||modules[preferred]||{id:'pot',label:'POT',title:'Total pot',value:String(s.pot||0),detail:'Pot building',rows:[]};if((module.id||'')!==lastLowerThirdModuleId){lowerModule.classList.remove('fresh');requestAnimationFrame(()=>lowerModule.classList.add('fresh'));lastLowerThirdModuleId=module.id||''}lowerModule.dataset.module=module.id||'';lowerModule.dataset.tone=module.tone||'';lowerModuleLabel.textContent=module.label||String(module.id||'INFO').toUpperCase();lowerModuleTitle.textContent=module.title||'Broadcast module';lowerModuleValue.textContent=module.value??'';lowerModuleDetail.textContent=module.detail||'';lowerModuleRows.innerHTML=(module.rows||[]).slice(0,3).map(row=>`<span class="lt-module-row"><b>${esc(row.left)}</b><span>${esc(row.right)}</span></span>`).join('');renderHauntTicker(lt.ticker_events||[],lt.ticker_items||[])}
 function renderBroadcastRotator(s,director,equityPlayers,leader,actor){const cards=buildDeskCards(s,director,equityPlayers,leader,actor),hidden=!directorOn||!rotationOn||!cards.length||(lowerThirdOn&&!deskOn);broadcastRotator.classList.toggle('hidden',hidden);if(hidden)return;const now=Date.now();if(!lastRotationAt||now-lastRotationAt>rotationMs){rotationIndex=(rotationIndex+1)%cards.length;lastRotationAt=now}const card=cards[rotationIndex%cards.length],key=`${card.kind}|${s.hand_number}|${s.stage}|${card.title}`;deskKicker.textContent=String(card.kind||'desk').replaceAll('_',' ').toUpperCase();deskTitle.textContent=card.title;deskSubtitle.textContent=card.subtitle;deskGrid.innerHTML=card.stats.slice(0,4).map(([label,value])=>`<div class="desk-stat"><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join('');deskList.innerHTML=card.rows.slice(0,4).map(row=>`<div class="desk-row"><b>${esc(row.left)}</b><span>${esc(row.right)}</span></div>`).join('');deskQuote.textContent=card.quote||'';deskQuote.style.display=card.quote?'block':'none';deskFoot.textContent='PUBLIC INFO ONLY';deskVoice.textContent=narrationOn?'NARRATION ON':'NARRATION OFF';deskVoice.classList.toggle('off',!narrationOn);deskDots.innerHTML=cards.map((_,index)=>`<i class="desk-dot ${index===rotationIndex%cards.length?'on':''}"></i>`).join('');speakDesk(card,key)}
 function render(s){
@@ -510,7 +527,7 @@ function render(s){
  enhancePlayerIdentities(s.players,s);
  const feed=s.commentary||[],latest=feed.at(-1)||'Table ready';commentary.textContent=latest;if(latest!==lastCommentary){commentary.classList.remove('fresh');requestAnimationFrame(()=>commentary.classList.add('fresh'));lastCommentary=latest}
  const beat=(s.storylines||[])[Number(s.hand_number||0)%(Math.max(1,(s.storylines||[]).length))]||{},casino=s.casino||{},casinoBlock=casino.program_block||{},venueLine=venueOn&&venue.footer_line?venue.footer_line:'';programContext.textContent=venueOn?`${venue.header_label||venue.name||'Rainline Room'} — ${casinoBlock.title||s.program?.segment||variety.title||'Live Table'}`:`${casinoBlock.title||s.program?.segment||variety.title||'Live Table'} — ${s.league?.current_title||'AI Poker League'}`;storyContext.textContent=[venueLine,casino.spectacle_cue?.caption||beat.text||variety.viewer_explainer||s.program?.bumper||'Season context warming up.'].filter(Boolean).join(' // ');
- const lowerTicker=director.lower_third?.ticker_items||[];history.textContent=(lowerTicker.length?lowerTicker:(s.action_history||[]).slice(-3).map(a=>`${s.players[a.seat]?.name||''} ${plainAction(a.action)}${a.amount?' '+Number(a.amount).toLocaleString():''}`)).join('  ·  ')
+ const lowerTicker=director.lower_third?.ticker_items||[];tickerHistory.textContent=(lowerTicker.length?lowerTicker:(s.action_history||[]).slice(-3).map(a=>`${s.players[a.seat]?.name||''} ${plainAction(a.action)}${a.amount?' '+Number(a.amount).toLocaleString():''}`)).join('  ·  ')
  const lowerEvents=director.lower_third?.ticker_events||[];if(lowerEvents.length)renderHauntTicker(lowerEvents,director.lower_third?.ticker_items||[]);
   updateMusicVolume();startMusic();maybeRevealWinnerFromState(s);
 }
@@ -525,7 +542,7 @@ function clearWinnerOverlay(){clearTimeout(winnerTimer);winnerBanner.classList.r
 function maybeRevealWinnerFromState(s){const event=winnerFromState(s);if(!event){if((s.stage||'').toLowerCase()!=='showdown'){lastWinnerSignature='';if(winnerBanner.classList.contains('show')||celebration.classList.contains('show'))clearWinnerOverlay()}return}const sig=winnerSignature(event,event.player_ids);if(sig===lastWinnerSignature||winnerBanner.classList.contains('show'))return;highlightedWinners=new Set(event.player_ids);lastWinnerSignature=sig;showWinner(event)}
 function showWinner(event){const ids=eventWinnerIds(event),winners=ids.map(id=>lastState?.players?.find(p=>p.id===id||p.name===id)).filter(Boolean),names=eventWinnerNames(event,ids),primary=winners[0];lastWinnerSignature=winnerSignature(event,ids);const joined=names.length?names.join(event.split?' + ':', '):'PLAYER';winnerKicker.textContent='HAND COMPLETE';winnerTitle.textContent=event.split?'SPLIT POT':'WINNER';winnerPlayer.textContent=event.split?`${joined} SHARE IT`:`${joined} WINS`;winnerHand.textContent=event.hand||primary?.hand_label||'WINNING HAND';winnerDetail.textContent=event.hand_detail||event.message||'The best five-card poker hand takes the pot.';winnerAmount.textContent=event.amount?Number(event.amount).toLocaleString()+' CHIPS AWARDED':'POT AWARDED';const showcase=[];if(primary?.hole_cards?.length)showcase.push(...primary.hole_cards.map((c,index)=>card(c,index,true)));if(lastState?.community_cards?.length){if(showcase.length)showcase.push('<span class="winner-plus">BOARD</span>');showcase.push(...lastState.community_cards.map((c,index)=>card(c,index+2,true)))}winnerCards.innerHTML=showcase.length?showcase.join(''):'<span class="winner-explainer">Won before showdown; opponents folded, so no hand reveal was needed.</span>';winnerBanner.classList.add('show');celebration.classList.remove('show');requestAnimationFrame(()=>celebration.classList.add('show'));clearTimeout(winnerTimer);winnerTimer=setTimeout(()=>{winnerBanner.classList.remove('show');celebration.classList.remove('show');highlightedWinners.clear();if(lastState)render(lastState)},momentDuration)}
 function animateEvent(event){const type=event.type,b=document.querySelector('.board'),fx=type==='pot_awarded'||type==='winner'||type==='casino_outcome'?'winner':type==='community'||type==='casino_card'||type==='casino_block_start'?'community':type==='action'||type==='casino_decision'||type==='casino_bankroll_update'?'action':'';if(fx){b.classList.remove('fx-action','fx-community','fx-winner');requestAnimationFrame(()=>b.classList.add('fx-'+fx));setTimeout(()=>b.classList.remove('fx-'+fx),1900)}if(type==='pot_awarded'||type==='winner'){const ids=event.player_ids||event.players||[];highlightedWinners=new Set(ids);if(lastState)render(lastState)}if(type==='winner')showWinner(event)}
-const source=new EventSource('/events');source.onmessage=e=>{try{const event=JSON.parse(e.data);cue(event.type);animateEvent(event);refresh()}catch(_){}};source.onopen=()=>{document.body.dataset.connected='true';if(lastState)updateHealth(lastState)};source.onerror=()=>{document.body.dataset.connected='false';healthPill.className='health-pill disconnected';healthLabel.textContent='RECONNECTING';healthDetail.textContent='Game state is catching up'};
+const source=new EventSource('/events?cursor=session');source.onmessage=e=>{try{const event=JSON.parse(e.data);cue(event.type);animateEvent(event);refresh()}catch(_){}};source.onopen=()=>{document.body.dataset.connected='true';if(lastState)updateHealth(lastState);refresh()};source.onerror=()=>{document.body.dataset.connected='false';healthPill.className='health-pill disconnected';healthLabel.textContent='RECONNECTING';healthDetail.textContent='Game state is catching up'};
 document.addEventListener('pointerdown',unlockAudio,{once:false});document.addEventListener('keydown',unlockAudio,{once:false});
 refresh();setInterval(refresh,2500);
 </script></body></html>"""
@@ -578,6 +595,7 @@ class OverlayServer:
         self._sse_slots = BoundedSemaphore(8)
 
     def start(self):
+        stream_id = uuid4().hex
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -587,7 +605,7 @@ class OverlayServer:
                 parsed = urlparse(self.path)
                 path = parsed.path
                 if path == "/state":
-                    self._send_json(outer.state_snapshot())
+                    self._send_json({**outer.state_snapshot(), "spectator_session": stream_id})
                 elif path == "/events":
                     self._send_events(parse_qs(parsed.query))
                 elif path in ("/", "/overlay"):
@@ -620,8 +638,17 @@ class OverlayServer:
                     return
                 self.close_connection = True
                 try:
+                    session_cursor = query.get("cursor") == ["session"]
+                    last_id = self.headers.get("Last-Event-ID")
+                    cursor = query.get("since", [0])[0]
+                    if last_id:
+                        if session_cursor:
+                            session, _, offset = last_id.partition(":")
+                            cursor = offset if session == stream_id else 0
+                        else:
+                            cursor = last_id
                     try:
-                        sequence = int(self.headers.get("Last-Event-ID") or query.get("since", [0])[0])
+                        sequence = max(0, int(cursor))
                     except ValueError:
                         sequence = 0
                     self.send_response(200)
@@ -641,7 +668,8 @@ class OverlayServer:
                             for event in events:
                                 sequence = event["id"]
                                 body = json.dumps(event, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-                                self.wfile.write(f"id: {sequence}\ndata: ".encode("utf-8") + body + b"\n\n")
+                                wire_id = f"{stream_id}:{sequence}" if session_cursor else sequence
+                                self.wfile.write(f"id: {wire_id}\ndata: ".encode("utf-8") + body + b"\n\n")
                             self.wfile.flush()
                     except (BrokenPipeError, ConnectionResetError, OSError):
                         return

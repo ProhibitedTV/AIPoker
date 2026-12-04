@@ -1,0 +1,85 @@
+# Rainline Room prototype
+
+A display-only Godot scene for AI Poker. One room, four original seated androids,
+and a single rendered camera. No model calls, accounts, network assets or OBS
+outputs are required to review the synthetic preview.
+
+- `godot --path godot-broadcast`: play the deterministic fixture preview.
+- `godot --headless --path godot-broadcast -- --smoke`: check wide, pocket,
+  cooldown, showdown and stale-feed fallback.
+- `godot --path godot-broadcast -- --live`: read the existing local spectator
+  feed at `127.0.0.1:8765/state`. Godot cannot change the game or send cards to models.
+- With the Python project dependencies installed and port 8765 free, run
+  `python scripts/godot_feed_smoke.py` from the repository root. This uses the real
+  game engine and restarts the local overlay server with deterministic decisions.
+  It requires no OBS or model service.
+- `godot --resolution 1920x1080 --path godot-broadcast -- --capture=pocket0:/tmp/pocket.png`
+  captures the same scene from a synthetic fixture without streaming. Other names
+  are `wide`, `board`, `showdown`, and `pocket1` through `pocket3`.
+
+The wide camera establishes each hand; pocket angles follow a valid acting seat,
+board frames cover the community cards, and showdown returns to the table. The
+automatic detail cuts have a minimum dwell to avoid reacting to every feed refresh.
+If the acting seat changes during cooldown, cut to wide rather than linger on
+old cards. A stale feed returns to wide and hides all card faces. The showdown
+shot excludes folded and eliminated seats. Public
+broadcasts must remain fictional, and local AI actors must not use the
+spectator feed.
+
+The room uses one shadow-casting key light. Covered hole cards render dark; folded, eliminated, and stale-feed
+pockets disappear. These visual markers are not a substitute for the separate
+spectator-feed boundary that keeps hole cards out of actor inputs.
+
+The compact on-screen graphic keeps the hand, street, and chip pot visible
+without covering the center of the table. Pocket shots show the room's fixed
+seat alias, not a model or account name. The readout hides old hand and pot
+details when the feed pauses and omits the zeroed pot after a showdown payout.
+
+The club backdrop uses 3D window frames and fixtures, an original two-layer
+skyline shader with continuous rain, and two short-range perimeter lights.
+It loads no assets over the network, adds no shadow pass or extra camera, and
+keeps the neutral table key and all spectator visibility rules unchanged.
+
+Exposed cards use cyan spade/club and magenta heart/diamond projections. Every
+suit has an original vector icon rather than relying on system emoji fonts.
+The dark, translucent panels use one shared mesh and three materials, with an
+opaque identical back for all unrevealed cards. The camera director still
+controls which seats, ranks and suit icons a spectator can see.
+
+The projection table uses an original navy composite surface, low-contrast
+circuit grid, five board guides and an illuminated rail. A small bracket
+marks the acting seat during active betting only; it clears on a feed outage,
+board transition, or showdown. The effect needs no extra light, camera, or pass.
+
+Atlas, Vega, Nova and Echo have distinct in-scene helmet profiles, armor
+accents and seated proportions. A damped lean and head tilt follow the public
+acting-seat marker, easing back to idle between turns or on feed loss.
+`--capture=cast0:/tmp/atlas.png` through `cast3` render fixture-only character
+portraits without changing the broadcast camera sequence.
+
+The cast has four short scripted caption banks, separate gestures and small
+signature accessories. The caption layer takes only an active seat, hand
+number and street, waits for a stable turn, and keeps at least 7.2 seconds
+between lines. It clears on a stale feed or street change. No cards, private
+model input, inference or TTS are involved. Use `--quiet-cast` to hide live captions.
+
+Five-digit hands flex at the knuckles and fingertips. A new positive-chip
+call, bet, raise or all-in can trigger a short reach-and-slide animation for
+one representative chip. The game still owns pot and stack amounts. The
+viewer ignores forced blinds, checks, duplicate snapshots, and archived
+actions at reconnect, and resets an in-progress gesture if the feed drops.
+`--capture=grip0:/tmp/hand.png` through `grip3` show fixture-only hand details.
+
+Larger bets and raises release three or five physical chips after the hand
+slides its representative chip. All-ins use five; calls never splash.
+The isolated Godot/Jolt simulation pools five rigid bodies and a fitted
+tabletop collider. Gravity, friction, bounce and chip contacts move the
+chips after release, without writing to the game or pot. Hands lift on
+approach and retract after release; palm, finger, elbow and forearm probes
+keep the arm above the rail and projection surface.
+
+Normal camera cuts use a 2.4-second dwell when the shot remains valid.
+A chip close-up runs for up to 2.8 seconds and returns to a 1.25-second
+wide hold, unless an outage or new hand cancels it. Pocket cards stay covered
+through the chip close-up. No second rendered camera or pause to the game.
+Use `--splash-demo=0` through `3` for an unconnected close-up fixture.
