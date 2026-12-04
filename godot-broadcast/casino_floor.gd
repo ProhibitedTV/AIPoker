@@ -2,10 +2,13 @@ extends Node3D
 ## The outer floor is scenery only. The live Hold'em table and its director stay independent.
 
 const Shell = preload("res://machined_shell.gd")
+const SideFelt = preload("res://side_felt.gdshader")
 const BLACKJACK := Vector3(4.85,0,0.15)
 const BACCARAT := Vector3(5.85,0,3.37)
 const SLOT_Z := -2.58
 const SLOT_X := [5.37, 6.38, 7.39, 8.40]
+const PLAYER_ROW_Z := 0.115
+const HOUSE_ROW_Z := -0.105
 const AISLE := Rect2(3.12,-0.46,0.37,4.57)
 var solids: Array[Rect2] = []
 var tables: Array[Node3D] = []
@@ -116,19 +119,38 @@ func _table(title: String, position_on_floor: Vector3, felt_hex: String, trim: M
 		_box(root,Vector3(x,0.041,0),Vector3(0.49,0.082,0.53),coal,0.028)
 	_disk(root,Vector3(0,0.78,0),Vector3(sx,1,sz),0.16,iron)
 	_disk(root,Vector3(0,0.818,0),Vector3(sx+0.009,1,sz+0.009),0.019,trim)
-	_disk(root,Vector3(0,0.86,0),Vector3(sx*0.91,1,sz*0.87),0.027,_mat(felt_hex,0.0,0.83))
-	_box(root,Vector3(0.50,0.901,-0.26),Vector3(0.29,0.056,0.15),coal,0.018) # shoe
-	_box(root,Vector3(-0.43,0.908,-0.25),Vector3(0.44,0.068,0.13),iron,0.018)
+	var textile := ShaderMaterial.new()
+	textile.shader = SideFelt
+	textile.set_shader_parameter("cloth", Color(felt_hex))
+	textile.set_shader_parameter("felt_span", Vector2(sx * 0.91, sz * 0.87))
+	textile.set_shader_parameter("baccarat", long_table)
+	_disk(root,Vector3(0,0.86,0),Vector3(sx*0.91,1,sz*0.87),0.027,textile)
+	_box(root,Vector3(0.80,0.901,-0.245),Vector3(0.29,0.056,0.15),coal,0.018) # shoe
+	_box(root,Vector3(-0.78,0.908,-0.23),Vector3(0.35,0.068,0.13),iron,0.018)
 	for i in range(5):
-		_box(root,Vector3(-0.58+0.07*i,0.946,-0.246),Vector3(0.036,0.018,0.057),trim)
-	var plate := _label(root,title,Vector3(0,0.880,-0.10),0.0019,Color("#f1e5cf"))
-	plate.rotation_degrees.x = -90.0
+		_box(root,Vector3(-0.893+0.056*i,0.946,-0.226),Vector3(0.036,0.018,0.057),trim)
+	_felt_text(root, "RAINLINE  /  " + title, 0.0, -0.36, 0.00112)
+	_felt_text(root, "BANKER" if long_table else "DEALER", -0.493, HOUSE_ROW_Z, 0.00087)
+	_felt_text(root, "PLAYER", -0.493, PLAYER_ROW_Z, 0.00087)
+	if long_table:
+		for i in range(3):
+			_felt_text(root, ["PLAYER", "TIE", "BANKER"][i], (i-1)*0.49, 0.32, 0.00102)
+	else:
+		_felt_text(root, "BLACKJACK 3:2  •  DEALER STANDS ON 17", 0.0, -0.284, 0.00077)
+		for i in range(4):
+			_felt_text(root, "0%d" % (i+1), (i-1.5)*0.46, 0.295 if i in [0,3] else 0.363, 0.00091)
 	for i in range(4):
 		var x := (i-1.5)*(0.62 if long_table else 0.51)
 		var z := 0.79 if i in [0,3] else 0.98
-		_box(root,Vector3(x,0.879,z-0.57),Vector3(0.18,0.007,0.066),brass)
 		_stool(root,Vector3(x,0,z+0.22),long_table)
 		solids.append(Rect2(Vector2(position_on_floor.x+x-0.21,position_on_floor.z+z+0.01),Vector2(0.42,0.42)))
+
+func _felt_text(parent: Node3D, text: String, x: float, z: float, scale: float) -> void:
+	var ink := _label(parent, text, Vector3(x,0.878,z), scale, Color("#fff0cb"))
+	ink.name = "FeltInk"
+	ink.rotation_degrees.x = -90.0
+	ink.outline_size = 3
+
 
 func _slot_gallery() -> void:
 	var screen := _mat("#243049",0.14,0.47,0.22)

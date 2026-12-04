@@ -107,6 +107,8 @@ def safe_print(message, file=None):
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Run the AI Poker spectator table")
     parser.add_argument("--config", default="config.json", help="JSON settings file")
+    parser.add_argument("--broadcast-3d", action="store_true",
+                        help="Run the four-seat Rainline engine and local Godot feed (no legacy viewer)")
     parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
     parser.add_argument("--stage-delay", type=float, help="Seconds between game stages")
     parser.add_argument("--action-delay", type=float, help="Minimum seconds each action remains readable")
@@ -167,7 +169,11 @@ def parse_args(argv=None):
     continuous = parser.add_mutually_exclusive_group()
     continuous.add_argument("--continuous-play", action="store_true")
     continuous.add_argument("--single-hand", action="store_true")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.broadcast_3d:
+        if args.players not in (None, 4) or args.no_overlay or args.overlay_port not in (None, 8765):
+            parser.error("--broadcast-3d requires four seats and the local feed on port 8765")
+    return args
 
 
 def build_settings(args):
@@ -282,6 +288,16 @@ def build_settings(args):
         settings.music_path = args.music_path
     if args.windowed:
         settings.fullscreen = False
+    if args.broadcast_3d:
+        settings.headless = True
+        settings.continuous_play = True
+        settings.viewer_pace = True
+        settings.table_size = 4
+        settings.overlay_enabled = True
+        settings.overlay_host = "127.0.0.1"
+        settings.overlay_port = 8765
+        settings.casino_bumpers_enabled = False
+        settings.casino_program_enabled = False
     if args.headless:
         settings.headless = True
     if settings.headless and not args.desktop_audio:
@@ -332,7 +348,8 @@ def run_headless(game, settings):
 
 
 def main(argv=None):
-    settings = build_settings(parse_args(argv))
+    args = parse_args(argv)
+    settings = build_settings(args)
     try:
         instance_lock = acquire_instance_lock(
             settings.single_instance_lock_path,
@@ -478,9 +495,13 @@ def main(argv=None):
             music_enabled=settings.music_enabled,
             sound_effects_dir=settings.sound_effects_path,
             voice_service=voice_service,
+            legacy_viewer_enabled=not args.broadcast_3d,
         ).start()
         game.service_health["overlay"] = "online"
-        safe_print(f"Streaming overlay: {overlay.url}")
+        if args.broadcast_3d:
+            safe_print(f"Rainline 3D spectator feed: {overlay.url.split('/overlay', 1)[0]}/state")
+        else:
+            safe_print(f"Legacy 2D overlay: {overlay.url}")
 
     try:
         if settings.headless:

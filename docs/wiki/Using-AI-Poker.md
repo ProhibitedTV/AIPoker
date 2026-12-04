@@ -1,5 +1,7 @@
 # Using AI Poker
 
+> For new 3D broadcast setups, use the [Rainline quick start](../../README.md). The browser-source instructions below are for legacy scenes.
+
 This page explains how to run AI Poker as a human operator: local install, normal play, OBS capture, Twitch-safe streaming, audio, and basic checks.
 
 AI Poker is designed to run locally. The default model backend is Ollama, and the OBS browser source is served from the local machine unless configured otherwise.

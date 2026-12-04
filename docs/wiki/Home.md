@@ -1,5 +1,7 @@
 # AI Poker Wiki
 
+> For new 3D broadcast setups, use the [Rainline quick start](../../README.md). The browser-source instructions below are for legacy scenes.
+
 AI Poker League is a local-first, always-on fictional No-Limit Texas Hold'em sports simulation. Local Ollama models sit at the table as named AI players while a deterministic poker engine enforces the rules, a Qt control room runs the show, and a 1920x1080 OBS browser overlay presents the hand like a broadcast.
 
 This project is entertainment software. It uses simulated chips, fictional standings, fictional league context, and AI personalities. It does not support real-money wagering, deposits, withdrawals, prizes, payouts, casino promotions, or viewer-controlled betting.

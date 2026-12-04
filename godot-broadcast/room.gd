@@ -1203,6 +1203,11 @@ func _capture(spec: String) -> void:
 		_cam(target, Vector3(1.04,3.3,6.62), Vector3(5.98,0.83,-0.55), 49)
 	elif target == "lounge":
 		_cam(target,Vector3(-3.60,2.30,2.12),Vector3(-5.82,0.68,-0.62),53)
+	elif target in ["felt_blackjack", "felt_baccarat"]:
+		var baccarat := target == "felt_baccarat"
+		var spot := CasinoFloor.BACCARAT if baccarat else CasinoFloor.BLACKJACK
+		_cam(target, spot + Vector3(-0.19,2.23 if baccarat else 2.15,1.74),
+			spot + Vector3(0,0.82,0), 43)
 	elif target in ["cast0", "cast1", "cast2", "cast3"]:
 		portrait = int(target.trim_prefix("cast"))
 		var player: TablePlayer = cast_players[portrait]
@@ -1238,10 +1243,10 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target in ["casino", "east", "lounge"]:
+	if target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat"]:
 		cameras[target].make_current()
 		action_line.hide()
-		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"TABLES & NEON ARCADE", "lounge":"RAINLINE LOUNGE"}[target]
+		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"TABLES & NEON ARCADE", "lounge":"RAINLINE LOUNGE", "felt_blackjack":"BLACKJACK FELT", "felt_baccarat":"BACCARAT FELT"}[target]
 		shot_line.text = "SCENE PREVIEW   /   NO LIVE PLAY"
 	elif target == "bar" or target.begins_with("service"):
 		cameras["wide" if target == "servicewide" else target].make_current()
