@@ -272,10 +272,14 @@ func _update_action_line(now: int, shot: String, phase: String, fresh: bool) -> 
 	if fresh and phase in Director.LIVE_STAGES:
 		if shot == "wager":
 			line = chip_copy
-		elif not action_copy.is_empty() and action_street == phase and now - action_at < 1800 and (table_actor == action_actor or table_actor < 0):
+		elif not action_copy.is_empty() and action_street == phase and (table_actor == action_actor or (table_actor < 0 and now - action_at < 1800)):
+			# The engine keeps next_to_act on the player until the result beat ends.
+			# Don't flash "ON TURN" for someone whose action already landed.
 			line = action_copy
 		elif deal.board_active(now):
 			line = "DEALING " + phase.to_upper()
+		elif phase == "pre-flop" and deal.motion(now) > 0.0:
+			line = "DEALING POCKETS"
 		elif table_actor >= 0:
 			line = NAMES[table_actor] + " ON TURN"
 	if action_line.text != line:
@@ -1193,6 +1197,7 @@ func _action_smoke() -> void:
 	var game := _fixture()
 	game.merge({"spectator_session":"action-test","event_sequence":10,"action_history":[]})
 	_apply(game, 0)
+	_select(950)
 	assert(action_line.text == "ATLAS ON TURN")
 	var history: Array = game["action_history"]
 	history.append({"seat":0,"action":"check","amount":0})
@@ -1203,18 +1208,20 @@ func _action_smoke() -> void:
 	assert(cast_players[0].helmet.rotation.x < -0.40)
 	_apply(game, 1450)
 	assert(action_at == 1210 and cast_players[0].reaction_age > 0.0)
+	_select(3250)
+	assert(action_line.text == "ATLAS CHECKS")
 	history.append({"seat":1,"action":"fold","amount":0})
 	game["event_sequence"] += 1
 	game["next_to_act"] = 1
 	game["players"][1]["folded"] = true
-	_apply(game, 2100)
+	_apply(game, 3400)
 	assert(action_line.text == "VEGA FOLDS" and cast_players[1].reaction == "fold")
 	assert(not pockets[1][0].get_parent().visible)
 	live = true
-	_select(4700)
+	_select(6000)
 	assert(not action_line.visible and cast_players[1].reaction.is_empty())
 	game["spectator_session"] = "replacement"
-	_apply(game, 4800)
+	_apply(game, 6100)
 	assert(action_copy.is_empty() and cast_players[1].reaction.is_empty())
 	live = false
 	state = {}
