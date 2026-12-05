@@ -107,6 +107,9 @@ func _ready() -> void:
 	casino_floor = CasinoFloor.new()
 	casino_floor.name = "CasinoFloor"
 	add_child(casino_floor)
+	venue = preload("res://venue_expansion.gd").new()
+	venue.name = "VenueExpansion"
+	add_child(venue)
 	_build_side_tables()
 	rail_service = RailService.new()
 	add_child(rail_service)
@@ -261,6 +264,7 @@ var blackjack_showing := false
 var blackjack_cards_key := ""
 var roulette: Node3D
 var dice_pit: Node3D
+var venue: Node3D
 var baccarat_cards: Array[Array] = []
 var baccarat_totals: Array[Label3D] = []
 var baccarat_pick_rings: Array[MeshInstance3D] = []
@@ -268,7 +272,7 @@ var baccarat_showing := false
 var baccarat_cards_key := ""
 
 func _build_side_tables() -> void:
-	var booth_at := LoungeZone.TABLE
+	var booth_at: Vector3 = venue.GHOST_TABLE
 	dice_booth = preload("res://dice_booth.gd").new()
 	dice_booth.position = booth_at
 	add_child(dice_booth)
@@ -1334,6 +1338,7 @@ func _smoke() -> void:
 		assert(count == 2)
 	print("HOOD SMOKE PASS: closed manifold, nondegenerate faces, correct winding")
 	casino_floor.smoke()
+	venue.smoke()
 	_side_smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
@@ -1836,9 +1841,17 @@ func _capture(spec: String) -> void:
 	var target := split[0]
 	var portrait := -1
 	if target == "casino":
-		_cam(target, Vector3(-0.27,5.34,10.85), Vector3(0.24,0.65,0.1), 57)
+		_cam(target, Vector3(-0.27,4.64,7.6), Vector3(0.24,0.65,0.1), 57)
 	elif target == "east":
-		_cam(target, Vector3(1.04,3.3,6.62), Vector3(5.98,0.83,-0.55), 49)
+		_cam(target, Vector3(2.30,3.10,16.9), Vector3(5.4,0.85,12.2), 64)
+	elif target == "venue_concourse":
+		_cam(target, Vector3(0,2.15,8.0), Vector3(0,1.25,20.0), 66)
+	elif target == "venue_pit":
+		_cam(target, Vector3(2.40,3.10,22.2), Vector3(5.8,0.8,12.0), 63)
+	elif target == "venue_arcade":
+		_cam(target, Vector3(-2.35,2.85,14.8), Vector3(-5.7,1.2,10.4), 63)
+	elif target == "venue_ghost":
+		_cam(target, Vector3(-2.30,2.70,22.2), Vector3(-5.3,0.75,19.2), 59)
 	elif target == "lounge":
 		_cam(target,Vector3(-3.60,2.30,2.12),Vector3(-5.82,0.68,-0.62),53)
 	elif target in ["felt_blackjack", "felt_baccarat"]:
@@ -1945,10 +1958,10 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat"]:
+	if target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat", "venue_concourse", "venue_pit", "venue_arcade", "venue_ghost"]:
 		cameras[target].make_current()
 		action_line.hide()
-		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"TABLES & NEON ARCADE", "lounge":"RAINLINE LOUNGE", "felt_blackjack":"BLACKJACK FELT", "felt_baccarat":"BACCARAT FELT"}[target]
+		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"THE PIT / TABLE GAMES","venue_concourse":"RAINLINE CONCOURSE","venue_pit":"THE PIT / TABLE GAMES","venue_arcade":"ORBIT ARCADE","venue_ghost":"GHOST LOUNGE", "lounge":"RAINLINE LOUNGE", "felt_blackjack":"BLACKJACK FELT", "felt_baccarat":"BACCARAT FELT"}[target]
 		shot_line.text = "SCENE PREVIEW   /   NO LIVE PLAY"
 	elif target == "bar" or target.begins_with("service"):
 		cameras["wide" if target == "servicewide" else target].make_current()

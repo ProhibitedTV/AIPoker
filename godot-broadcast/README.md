@@ -238,3 +238,6 @@ and face-up pip meshes, not an outcome-generating physics simulation.
 Capture `side_craps` or `side_sic_bo`, optionally with `--dice-pit-roll`.
 The physical set, character travel and full audiovisual review remain subject
 to native visual acceptance.
+
+### Connected multi-room venue
+The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested but not actor locomotion; no AI travel or new games are implied. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.

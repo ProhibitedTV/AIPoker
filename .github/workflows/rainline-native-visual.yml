@@ -55,6 +55,7 @@ jobs:
             set -euo pipefail
             openbox >/tmp/rainline-openbox.log 2>&1 &
             python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native" --suite side-games --contact-sheet
+            python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native/venue" --suite venue --contact-sheet
           '
       - name: Upload actual frames and capture manifest
         if: always()

@@ -1,7 +1,7 @@
 extends Node3D
 ## Shared dice pit: engine-published dice only, no presentation RNG.
 const Shell = preload("res://machined_shell.gd")
-const LOCATION := Vector3(6.35, 0, 6.4)
+const LOCATION := Vector3(5.0, 0, 20.9)
 const PIPS := [[], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]]
 var dice: Array[MeshInstance3D] = []
 var pips: Array[Array] = []
