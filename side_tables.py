@@ -91,6 +91,14 @@ def slot_beats(rng):
            "reels": reels, "settled": True, "delta": delta}
 
 
+def beat_seconds(game_name, beat):
+    if game_name == "liars_dice":
+        if beat["settled"]:
+            return 4.6
+        return {"called": 2.2, "bid": 1.2}.get(beat["note"], 0.55)
+    return 3.3 if beat["settled"] else (1.15 if beat["note"] == "spin" else 0.79)
+
+
 def run_side_table(game, publish, wait, provider=request_choice):
     """Offer one seat per settled Hold'em hand; keep side chips separate."""
     if game.hand_in_progress or game.stage != "Showdown" or game.next_to_act is not None or game.hand_number <= 0:
@@ -157,7 +165,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
             if seats is not None:
                 frame["opponent"] = seats[1]
             publish(frame)
-            wait(3.3 if beat["settled"] else (1.15 if beat["note"] == "spin" else 0.79))
+            wait(beat_seconds(game_name, beat))
     finally:
         publish(None)
     return True
