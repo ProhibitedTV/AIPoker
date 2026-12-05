@@ -56,6 +56,10 @@ const TRAVEL_FLAGS := ["orbit_travel","blackjack_travel","baccarat_travel","roul
 const TRAVEL_MS := [14000,14000,21000,24000]
 var orbit_contact: MeshInstance3D
 var orbit_walk_shot := false
+var orbit_control_shot := false
+var orbit_press_key := ""
+var orbit_press_first := -1
+const ORBIT_PRESS_MS := 2400
 var side_hud_was_visible := false
 var orbit_walk_first := -1
 var orbit_walk_key := ""
@@ -360,7 +364,9 @@ func _build_side_tables() -> void:
 	var atlas := cast_players[0]
 	orbit_home = atlas.transform
 	atlas.chair.reparent(self, true)
-	orbit_walk.build(orbit_home.origin, venue.game_route("slots"))
+	var orbit_approach: PackedVector3Array = venue.game_route("slots")
+	orbit_approach.append(Vector3(-8.48,0,12.5))
+	orbit_walk.build(orbit_home.origin, orbit_approach)
 	var vega := cast_players[1]
 	vega_home = vega.transform
 	vega.chair.reparent(self, true)
@@ -400,6 +406,7 @@ void fragment() {
 	orbit_contact.hide()
 	var orbit := Vector3(CasinoFloor.SLOT_X[0], 0, CasinoFloor.SLOT_Z)
 	_cam("side_slots", orbit + Vector3(-0.23,1.74,2.10), orbit + Vector3(0,1.54,0.17), 39)
+	_cam("orbit_control",Vector3(-7.10,1.94,12.55),Vector3(-8.04,1.27,10.96),50)
 	var blackjack_spot := CasinoFloor.BLACKJACK
 	_cam("side_blackjack", blackjack_spot + Vector3(-0.19, 2.33, 1.05), blackjack_spot + Vector3(0, 0.82, 0.02), 42)
 	_build_blackjack_cards(blackjack_spot)
@@ -608,6 +615,8 @@ func _public_vote(fresh: bool) -> Dictionary:
 	return frame
 
 func _orbit_travel(side: String, now: int) -> bool:
+	orbit_control_shot = false
+	casino_floor.set_orbit_control(0.0)
 	var raw: Variant = state.get("side_table")
 	var seat := -1
 	if raw is Dictionary:
@@ -623,6 +632,7 @@ func _orbit_travel(side: String, now: int) -> bool:
 		if native_audio != null:
 			native_audio.walk_idle()
 		orbit_walk_key = ""
+		orbit_press_key = ""
 		orbit_contact.hide()
 		return false
 	var walker := cast_players[seat]
@@ -635,6 +645,10 @@ func _orbit_travel(side: String, now: int) -> bool:
 	var returning := note == "walk_back"
 	var home_direction := -home.basis.z
 	var end_direction := Vector3.FORWARD
+	if seat == 0:
+		var control_offset: Vector3 = casino_floor.orbit_control_surface()-OrbitWalk.PARK
+		control_offset.y = 0.0
+		end_direction = control_offset.normalized()
 	var distance: float = road.length
 	var stand := 1.0
 	var moving := 0.0
@@ -674,6 +688,10 @@ func _orbit_travel(side: String, now: int) -> bool:
 	walker.look_at(walker.position+direction)
 	var gait_distance: float = road.length-distance if returning else distance
 	walker.pose_orbit_stride(gait_distance, stand, moving)
+	if seat == 0 and note == "activate":
+		_orbit_press(walker,raw,now)
+	else:
+		orbit_press_key = ""
 	if native_audio != null:
 		if walking and stand > 0.85:
 			native_audio.walk_step(orbit_walk_key,gait_distance,moving,walker,now)
@@ -690,6 +708,21 @@ func _orbit_travel(side: String, now: int) -> bool:
 		cam.position = walker.position-forward*2.05+shoulder*0.43+Vector3.UP*2.08
 		cam.look_at(walker.position+forward*0.16+Vector3.UP*1.02)
 	return walking
+
+func _orbit_press(walker: TablePlayer, raw: Dictionary, now: int) -> void:
+	var stamp: Variant = raw.get("activate_started_ms")
+	if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or raw.get("activate_ms") != ORBIT_PRESS_MS:
+		return
+	var key := "%s/%s/%s" % [state.get("spectator_session"),state.get("hand_number"),stamp]
+	if key != orbit_press_key:
+		orbit_press_key = key
+		var offset := clampi(roundi(Time.get_unix_time_from_system()*1000.0-float(stamp)),0,ORBIT_PRESS_MS) if live else 0
+		orbit_press_first = now-offset
+	var age := clampf(float(now-orbit_press_first)*0.001,0.0,2.4)
+	var amount := smoothstep(0.20,0.85,age)*(1.0-smoothstep(1.38,2.08,age))
+	casino_floor.set_orbit_control(smoothstep(0.88,1.0,amount))
+	walker.pose_control_press(casino_floor.orbit_control_surface(),amount)
+	orbit_control_shot = true
 
 func _walk_turn(a: Vector3, b: Vector3, amount: float) -> Vector3:
 	var yaw := lerp_angle(atan2(a.x,a.z),atan2(b.x,b.z),amount)
@@ -761,7 +794,7 @@ func _render_side(shot: String, now: int) -> void:
 		var frame: Dictionary = state["side_table"]
 		var raw: Variant = frame.get("reels")
 		var reels: Array = raw if raw is Array else []
-		if frame.get("note") in ["walk_out", "walk_back"]:
+		if frame.get("note") in ["walk_out", "walk_back", "activate"]:
 			casino_floor.show_orbit(false, [], false, now)
 			return
 		var settled: bool = frame.get("settled") == true
@@ -833,7 +866,7 @@ func _select(now: int) -> void:
 	var side := "" if service_active else _side_shot(fresh)
 	orbit_walk_shot = _orbit_travel(side, now)
 	if not side.is_empty():
-		selected = "orbit_walk" if orbit_walk_shot else side
+		selected = "orbit_walk" if orbit_walk_shot else ("orbit_control" if orbit_control_shot else side)
 	_pose_dealer(deal.motion(now) if fresh else 0.0)
 	recording_shot = selected
 	recording_fresh = fresh and not state.is_empty()
@@ -863,10 +896,14 @@ func _select(now: int) -> void:
 	side_hud_was_visible = has_side_hud
 	_update_scorebug(selected, fresh)
 	_update_action_line(now, selected, phase, fresh)
-	_render_side("" if orbit_walk_shot else side, now)
+	_render_side("" if orbit_walk_shot or orbit_control_shot else side, now)
 	if not vote.is_empty():
 		score_line.text = "TABLE VOTE   /   " + VOTE_TABLES[vote["target"]]
 		shot_line.text = ("%d / %d FOR THE MOVE   /   " % [vote["move"],vote["eligible"]]) + ("APPROVED" if vote["passed"] else "STAY AT HOLD’EM")
+		action_line.hide()
+	elif orbit_control_shot:
+		score_line.text = "ATLAS   /   ORBIT ARCADE"
+		shot_line.text = "ACTIVATING THE SPIN CONTROL"
 		action_line.hide()
 	elif orbit_walk_shot:
 		var destination: String = VOTE_TABLES[state["side_table"]["game"]]
@@ -881,7 +918,7 @@ func _select(now: int) -> void:
 	_present_caption(talk.speaker, talk.line)
 	_update_lounge_panel(now, fresh)
 	if native_audio != null:
-		native_audio.observe(state, fresh, side if not orbit_walk_shot else "")
+		native_audio.observe(state, fresh, side if not orbit_walk_shot and not orbit_control_shot else "")
 	if audit_feed:
 		var active := 0
 		for other in cameras.values():
@@ -2114,8 +2151,21 @@ func _orbit_walk_smoke() -> void:
 	_select(9500)
 	assert(atlas.position.distance_to(orbit_home.origin)>5.0 and atlas.chair.global_transform.is_equal_approx(chair))
 	assert(cameras["orbit_walk"].current and not pockets[0][0].visible and orbit_contact.visible)
-	sample["side_table"].merge({"note":"spin","reels":[]},true)
+	sample["side_table"].merge({"note":"activate","activate_started_ms":2,"activate_ms":2400},true)
 	_apply(sample,16000)
+	_select(17100)
+	assert(cameras["orbit_control"].current and orbit_control_shot and not pockets[0][0].visible)
+	assert(atlas.control_fingertip().distance_to(casino_floor.orbit_control_surface()) < 0.012)
+	assert(is_equal_approx(casino_floor.orbit_control_button.position.y,CasinoFloor.ORBIT_CONTROL_LOCAL.y-CasinoFloor.ORBIT_CONTROL_TRAVEL))
+	assert(atlas.chair.global_transform.is_equal_approx(chair))
+	var arm: Dictionary = atlas.arms[1]
+	var upper: MeshInstance3D = arm["upper"]
+	var lower: MeshInstance3D = arm["lower"]
+	assert(absf(upper.scale.y-1.0) < 0.01 and absf(lower.scale.y-1.0) < 0.01)
+	_select(18300)
+	assert(is_equal_approx(casino_floor.orbit_control_button.position.y,CasinoFloor.ORBIT_CONTROL_LOCAL.y))
+	sample["side_table"].merge({"note":"spin","reels":[]},true)
+	_apply(sample,18500)
 	assert(atlas.position.is_equal_approx(OrbitWalk.PARK) and cameras["side_slots"].current)
 	sample["side_table"].merge({"note":"walk_back","walk_started_ms":2},true)
 	_apply(sample,20000)
@@ -2365,7 +2415,12 @@ func _capture(spec: String) -> void:
 		get_tree().quit(2)
 		return
 	var game := _fixture()
-	if target == "orbit_walk":
+	if target == "orbit_control":
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		game["side_table"] = {"hand":1,"game":"slots","seat":0,"note":"activate",
+			"orbit_travel":true,"activate_started_ms":1,"activate_ms":2400}
+	elif target == "orbit_walk":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
 		if "--nova-walk" in OS.get_cmdline_user_args():
@@ -2502,6 +2557,8 @@ func _capture(spec: String) -> void:
 		shot_line.text = "HAND DETAIL   /   FIXTURE"
 		_start_chip_move(glove)
 		cast_players[glove].transfer = 0.7
+	elif target == "orbit_control":
+		_select(1100)
 	elif target == "orbit_walk":
 		var duration: int = int(game["side_table"]["walk_ms"])
 		var entry := "--orbit-walk-entry" in OS.get_cmdline_user_args()

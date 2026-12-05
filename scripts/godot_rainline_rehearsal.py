@@ -113,6 +113,9 @@ def main():
                     expect("4 / 4 FOR THE MOVE   /   APPROVED")
                     if hand <= 4:
                         expect(f"orbit_walk hand={hand} fresh=true ranks=0", forbidden="AI CHOSE TO SPIN")
+                    if key == "slots":
+                        expect("orbit_control hand=1 fresh=true ranks=0", timeout=32)
+                        # The activation shot is not a result or a spin reveal.
                     expect(f"side_{key} hand={hand} fresh=true", timeout=32 if hand <= 4 else 15)
                     expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=35 if key == "craps" else 15)
                     if hand <= 4:
@@ -129,6 +132,7 @@ def main():
             report = summarize(telemetry, min_seconds=20)
             assert report["duration_sufficient"] and report["target_fps"] == 30, report
             assert report["camera_frames"].get("orbit_walk", 0) > 0, report
+            assert report["camera_frames"].get("orbit_control", 0) > 0, report
             assert all(report["camera_frames"].get(f"side_{key}", 0) > 0 for key in GAMES), report
             print("PASS: actual live telemetry file parsed; all seven game cameras observed", flush=True)
     finally:

@@ -15,6 +15,9 @@ const AISLE := Rect2(3.12,-0.46,0.37,4.57)
 var solids: Array[Rect2] = []
 var tables: Array[Node3D] = []
 var cabinets: Array[Node3D] = []
+var orbit_control_button: MeshInstance3D
+const ORBIT_CONTROL_LOCAL := Vector3(-0.45,1.151,0.66)
+const ORBIT_CONTROL_TRAVEL := 0.009
 var lighting: Array[OmniLight3D] = []
 var iron: StandardMaterial3D
 var coal: StandardMaterial3D
@@ -208,6 +211,7 @@ func _slot_gallery() -> void:
 		if i == 0:
 			_build_orbit_crest(cab, anodized, gasket)
 			_build_orbit_lights(cab, anodized, gasket)
+			_build_orbit_access_control(cab,frost,gasket,anodized)
 		for reel in range(3):
 			var pos := -0.16+reel*0.16
 			_box(cab,Vector3(pos,1.64,0.187),Vector3(0.142,0.225,0.011),gasket,0.011)
@@ -241,6 +245,23 @@ func _slot_gallery() -> void:
 		_stool(cab,Vector3(0,0,0.74),true)
 		solids.append(Rect2(Vector2(x-0.39,SLOT_Z-0.32),Vector2(0.78,1.27)))
 	_local_light(Vector3(-5.8,2.63,11.36),Color("#f2b3de"),1.20,3.1)
+
+func _build_orbit_access_control(cab: Node3D, frost: Material, gasket: Material, metal: Material) -> void:
+	# Side-mounted auxiliary spin switch: accessible without walking through
+	# the fixed front stool. These are cabinet-local props, not bake receivers.
+	_box(cab,Vector3(-0.39,1.043,0.41),Vector3(0.16,0.12,0.48),metal,0.018)
+	_box(cab,Vector3(-0.45,1.10,0.64),Vector3(0.20,0.076,0.24),gasket,0.014)
+	orbit_control_button = _mesh(cab,Shell.chamfered(Vector3(0.104,0.026,0.084),0.009),
+		ORBIT_CONTROL_LOCAL,frost)
+	var caption := _label(cab,"SPIN",Vector3(-0.45,1.144,0.57),0.00044,Color("#eefbff"))
+	caption.rotation_degrees.x = -90.0
+	solids.append(Rect2(-8.25,10.57,0.24,0.59))
+
+func set_orbit_control(pressure: float) -> void:
+	orbit_control_button.position.y = ORBIT_CONTROL_LOCAL.y-ORBIT_CONTROL_TRAVEL*clampf(pressure,0.0,1.0)
+
+func orbit_control_surface() -> Vector3:
+	return orbit_control_button.to_global(Vector3(0,0.013,0))
 
 func _build_orbit_crest(cab: Node3D, bezel: Material, dark: Material) -> void:
 	var orbit := TorusMesh.new()

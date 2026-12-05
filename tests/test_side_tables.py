@@ -263,7 +263,9 @@ def test_three_approvals_move_atlas_only_after_the_model_accepts_a_spin():
             return next(picks) if phase == "table_vote" else ("slots" if phase == "choose_table" else "spin")
         assert run_side_table(game, frames.append, waits.append, decide)
         assert frames[0]["passed"] and frames[0]["move"] == 3
-        assert [f["note"] for f in frames[2:-1]][:2] == ["walk_out", "spin"]
+        assert [f["note"] for f in frames[2:-1]][:3] == ["walk_out", "activate", "spin"]
+        assert frames[3]["activate_ms"] == 2400 and 2.4 in waits
+        assert "reels" not in frames[3] and "delta" not in frames[3]
         assert frames[-3]["settled"] and frames[-2]["note"] == "walk_back"
         assert len([t for t in waits if t == 14.0]) == 2
         assert frames[-1] is None
@@ -439,3 +441,20 @@ def test_rear_seats_have_independent_measured_travel_and_preserve_poker():
             assert [p.chips for p in game.players] == before
         finally:
             game.close()
+
+
+def test_atlas_activation_aborts_before_reels_if_context_changes():
+    game = cast()
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        frames = []
+        def decide(_model, _persona, phase, _context, _allowed):
+            return {"choose_table":"slots", "table_vote":"move", "slots":"spin"}[phase]
+        def wait(seconds):
+            if seconds == 2.4:
+                game.stage = "Pre-Flop"
+        assert not run_side_table(game, frames.append, wait, decide)
+        assert [f.get("note") for f in frames if f and f["game"] == "slots"] == ["walk_out", "activate"]
+        assert frames[-1] is None
+    finally:
+        game.close()

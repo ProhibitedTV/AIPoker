@@ -296,6 +296,14 @@ def run_side_table(game, publish, wait, provider=request_choice):
     try:
         if travel:
             walk("walk_out")
+            if not still_settled():
+                return False
+            if game_name == "slots":
+                # Present the accepted action before revealing any reel motion.
+                publish({"hand": hand, "game": game_name, "seat": player.seat,
+                         "note": "activate", "orbit_travel": True,
+                         "activate_started_ms": time_ns() // 1_000_000, "activate_ms": 2400})
+                wait(2.4)
         for seq, beat in enumerate(beats, 1):
             if not still_settled():
                 return False
