@@ -35,6 +35,7 @@ EXTRA = (
     ("wide-leds-off", "wide", ("--cast-leds-off",)),
     ("service-in-flight", "service1", ("--service-in-flight",)),
 )
+VENUE = tuple((key, key, ()) for key in ("venue_concourse", "venue_pit", "venue_arcade", "venue_ghost"))
 ALL_EXTRA = ("pocket1", "pocket2", "pocket3", "board", "showdown",
              "grip0", "grip1", "grip2", "grip3", "service0", "service2",
              "service3", "servicewide", "casino", "east", "lounge",
@@ -47,8 +48,12 @@ def plan(suite, extras=False):
         selected = base
     elif suite == "side-games":
         selected = SIDE_GAMES
+    elif suite == "venue":
+        selected = VENUE
+    elif suite == "lighting":
+        selected = (VENUE[1], ("side_craps", "side_craps", ()), VENUE[2], VENUE[3])
     elif suite == "all":
-        selected = base + tuple((shot, shot, ()) for shot in ALL_EXTRA) + SIDE_GAMES
+        selected = base + tuple((shot, shot, ()) for shot in ALL_EXTRA) + SIDE_GAMES + VENUE
     else:
         raise ValueError(f"Unknown suite: {suite}")
     return selected + (EXTRA if extras else ())
@@ -67,15 +72,19 @@ def png_evidence(path):
             "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def capture(godot, project, output, shot):
+def capture(godot, project, output, shot, *, rtx=False):
     name, angle, flags = shot
     # A new temp directory prevents yesterday's file satisfying today's gate.
     with TemporaryDirectory(prefix=".capture-", dir=output) as scratch:
         fresh = Path(scratch) / (name + ".png")
         command = [godot, "--audio-driver", "Dummy", "--path", str(project.resolve()), "--resolution",
-                   "1920x1080", "--fullscreen", "--",
-                   f"--capture={angle}:{fresh.resolve().as_posix()}", *flags]
-        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                   "1920x1080", "--fullscreen"]
+        if rtx:
+            command += ["--rendering-method", "forward_plus", "--rendering-driver", "vulkan"]
+        command += ["--", f"--capture={angle}:{fresh.resolve().as_posix()}", *flags]
+        if rtx:
+            command.append("--rtx-effects")
+        result = subprocess.run(command, capture_output=True, text=True, timeout=120 if rtx else 60)
         print(result.stdout, end="")
         combined = result.stdout + "\n" + result.stderr
         marker = re.search(r"^CAPTURE\s+" + re.escape(angle) +
@@ -83,6 +92,8 @@ def capture(godot, project, output, shot):
         if (result.returncode or not marker or re.search(
                 r"SCRIPT ERROR|Assertion failed|^ERROR:", combined, re.MULTILINE)):
             raise RuntimeError(f"{name}: {combined}")
+        if rtx and "RAINLINE RENDER: Forward+ cinematic effects active" not in result.stdout:
+            raise RuntimeError(f"{name}: Forward+ cinematic profile did not activate")
         if not fresh.is_file():
             raise RuntimeError(f"{name}: Godot reported success but produced no new PNG")
         evidence = png_evidence(fresh)
@@ -127,8 +138,9 @@ def main(argv=None):
     parser.add_argument("--godot", required=True)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--suite", choices=("classic", "side-games", "all"), default="classic")
+    parser.add_argument("--suite", choices=("classic", "side-games", "venue", "lighting", "all"), default="classic")
     parser.add_argument("--extras", action="store_true")
+    parser.add_argument("--rtx-effects", action="store_true", help="Require the Forward+ cinematic profile")
     parser.add_argument("--contact-sheet", action="store_true",
                         help="Make a stream-size overview of this capture run (requires Pillow)")
     parser.add_argument("--sheet", type=Path, help="Review directory containing before and after")
@@ -139,7 +151,7 @@ def main(argv=None):
     manifest.unlink(missing_ok=True)
     version = subprocess.check_output([args.godot, "--version"], text=True, timeout=10).strip()
     shots = plan(args.suite, args.extras)
-    frames = [capture(args.godot, args.project, args.output, shot) for shot in shots]
+    frames = [capture(args.godot, args.project, args.output, shot, rtx=args.rtx_effects) for shot in shots]
     if args.contact_sheet:
         contact_sheet(args.output, shots, args.output / "contact-sheet.jpg")
     if args.sheet:
@@ -147,7 +159,7 @@ def main(argv=None):
         contact_sheet(args.sheet, plan(args.suite), args.sheet / "thumbnails.jpg",
                       phases=("before", "after"))
     manifest.write_text(json.dumps({"schema": 1, "suite": args.suite, "godot_version": version,
-                                    **identity, "fixture_only": True, "frames": frames}, indent=2)
+                                    **identity, "fixture_only": True, "rtx_effects": args.rtx_effects, "frames": frames}, indent=2)
                         + "\n", encoding="utf-8")
     print(f"CAPTURE PACK PASS: {len(frames)} native frames; {manifest}")
     return 0

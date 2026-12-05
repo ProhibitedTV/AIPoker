@@ -3,12 +3,12 @@ extends Node3D
 
 const Shell = preload("res://machined_shell.gd")
 const SideFelt = preload("res://side_felt.gdshader")
-const BLACKJACK := Vector3(4.85,0,0.15)
-const BACCARAT := Vector3(5.85,0,3.37)
+const BLACKJACK := Vector3(4.85,0,11.0)
+const BACCARAT := Vector3(5.85,0,14.8)
 const ORBIT_GLYPHS := ["◇", "◈", "✦", "◆"]
 const ORBIT_SYMBOLS := ["diamond", "circuit", "star", "prism"]
-const SLOT_Z := -2.58
-const SLOT_X := [5.37, 6.38, 7.39, 8.40]
+const SLOT_Z := 10.4
+const SLOT_X := [-7.7, -6.45, -5.2, -3.95]
 const PLAYER_ROW_Z := 0.115
 const HOUSE_ROW_Z := -0.105
 const AISLE := Rect2(3.12,-0.46,0.37,4.57)
@@ -38,8 +38,8 @@ func _ready() -> void:
 	_table("BACCARAT", BACCARAT, "#593c57", honey, true)
 	_slot_gallery()
 	_bar_extension()
-	_fixture(Vector3(4.90,2.93,0.30),3.0,teal,Color("#c6f1dc"),1.55)
-	_fixture(Vector3(5.90,2.94,3.47),3.13,honey,Color("#ffe1b8"),1.65)
+	_fixture(Vector3(4.90,2.93,11.15),3.0,teal,Color("#c6f1dc"),1.55)
+	_fixture(Vector3(5.90,2.94,14.9),3.13,honey,Color("#ffe1b8"),1.65)
 	_fixture(Vector3(-4.52,2.83,-0.62),2.80,honey,Color("#ffd3ac"),1.00)
 
 func _architecture() -> void:
@@ -68,7 +68,7 @@ func _architecture() -> void:
 		for k in range(6):
 			_box(self,Vector3(x-0.80+k*0.32,1.66,-3.58),Vector3(0.065,2.25,0.11),iron)
 	_box(self,Vector3(6.84,2.95,-3.53),Vector3(4.05,0.43,0.16),iron,0.035)
-	_label(self,"NEON ARCADE   /   SIMULATION",Vector3(6.84,2.96,-3.431),0.0032,Color("#ffc5df"))
+	_label(self,"TABLE GAMES   /   VIA CONCOURSE",Vector3(6.84,2.96,-3.431),0.0032,Color("#ffc5df"))
 	_box(self,Vector3(6.84,2.70,-3.423),Vector3(3.90,0.021,0.019),wine)
 	_box(self,Vector3(-7.78,1.83,-3.53),Vector3(1.47,0.76,0.10),iron,0.025)
 	_label(self,"LOUNGE",Vector3(-7.78,1.87,-3.465),0.0031,Color("#acd8dc"))
@@ -236,7 +236,7 @@ func _slot_gallery() -> void:
 			lighting.append(orbit_spill)
 		_stool(cab,Vector3(0,0,0.74),true)
 		solids.append(Rect2(Vector2(x-0.39,SLOT_Z-0.32),Vector2(0.78,1.27)))
-	_local_light(Vector3(7.0,2.63,-1.62),Color("#f2b3de"),1.20,3.1)
+	_local_light(Vector3(-5.8,2.63,11.36),Color("#f2b3de"),1.20,3.1)
 
 func _build_orbit_crest(cab: Node3D, bezel: Material, dark: Material) -> void:
 	var orbit := TorusMesh.new()
@@ -450,5 +450,6 @@ func smoke() -> void:
 		assert(not light.shadow_enabled and light.omni_range <= 3.1)
 	for rect in solids:
 		assert(not rect.intersects(AISLE))
-		assert(rect.position.x > 3.48 and rect.end.x < 9.0)
-	print("CASINO FLOOR SMOKE PASS: 2 side tables, 4 scenic cabinets, clear central aisle, and 5 bounded lights")
+		assert(rect.position.y > 8.6 and rect.end.y < 23.0)
+		assert((rect.position.x > 1.6 and rect.end.x < 9.0) or (rect.position.x > -9.0 and rect.end.x < -1.6))
+	print("CASINO FLOOR SMOKE PASS: 2 side tables and 4 cabinets in separate rooms, clear central aisle, and 5 bounded lights")
