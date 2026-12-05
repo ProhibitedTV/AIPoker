@@ -10,6 +10,8 @@ var result: Label3D
 var pick_label: Label3D
 var active := false
 var spin_at := -1
+var spin_offset_ms := 0.0
+var spin_anchored := false
 var landed := -1
 var spin_identity := ""
 var settling_number := -1
@@ -139,6 +141,24 @@ func clear() -> void:
 	result.text = ""
 	pick_label.text = "SINGLE ZERO"
 
+func _elapsed(now: int) -> float:
+	return maxf(0.0, (float(now - spin_at) + spin_offset_ms) / 1000.0)
+
+func _anchor_spin(frame: Dictionary, now: int) -> void:
+	spin_at = now
+	spin_anchored = false
+	spin_offset_ms = 0.0
+	var stamp: Variant = frame.get("spin_started_ms")
+	if not (stamp is int or stamp is float) or not is_finite(float(stamp)) or stamp <= 0:
+		return
+	var age := Time.get_unix_time_from_system() * 1000.0 - float(stamp)
+	if age < -250.0 or age > (Motion.SPIN_SECONDS + 2.0) * 1000.0:
+		return
+	# Wall time only anchors the first observed snapshot. Later NTP adjustments
+	# must not make the ball jump backward or re-start on a repeated poll.
+	spin_offset_ms = maxf(0.0, age)
+	spin_anchored = true
+
 func present(frame: Dictionary, now: int) -> String:
 	active = true
 	var identity := "%d:%d" % [int(frame.get("hand", -1)), int(frame.get("seat", -1))]
@@ -173,10 +193,11 @@ func present(frame: Dictionary, now: int) -> String:
 			return "RESULT UNAVAILABLE"
 		var target := float(WHEEL.find(number)) * TAU / WHEEL.size()
 		if spin_at >= 0:
-			var elapsed := maxf(0.0, float(now - spin_at) / 1000.0)
+			var elapsed := _elapsed(now)
 			if motion.capture_start < 0.0:
 				settling_number = number
-				motion.begin_capture(elapsed, target)
+				# Anchor to the wheel phase, not the HTTP response arrival.
+				motion.begin_capture(minf(elapsed, Motion.SPIN_SECONDS) if spin_anchored else elapsed, target)
 			rotor.rotation.y = motion.rotor_angle(elapsed)
 			ball.position = motion.position_at(elapsed)
 			ball.show()
@@ -194,10 +215,12 @@ func present(frame: Dictionary, now: int) -> String:
 	result.text = ""
 	if frame.get("note") == "spin":
 		if spin_at < 0:
-			spin_at = now
+			_anchor_spin(frame, now)
 			settling_number = -1
 			motion.reset(absi(identity.hash() % 10007))
-		var t := maxf(0.0, float(now - spin_at) / 1000.0)
+		var t := _elapsed(now)
+		if spin_anchored:
+			t = minf(t, Motion.SPIN_SECONDS)
 		motion.advance(t)
 		rotor.rotation.y = motion.rotor_angle(t)
 		ball.position = motion.position_at(t)
