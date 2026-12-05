@@ -327,3 +327,7 @@ material response, and story-specific surface detail as separate review
 passes. Repeat any pass that fails in the actual native camera; a Blender
 viewport or a pass count alone does not qualify an asset. The existing
 Rainline bodies are built in Godot, and use the same native visual review.
+
+### Native spatial audio (opt-in)
+
+Add `--native-audio` to the Python launcher or the live Godot user arguments. The viewer adds positional ambience at the bar, Pit and Orbit and one reusable game cue. These are synthesized sounds, not music or voices. Repeated polls, sequence gaps and reconnects do not replay old cues. Audio is off by default, including in static capture suites. The headless tests verify event handling and synthesis, not sound balance or OBS audio capture. See the [local recording checklist](OBS-REHEARSAL.md#opt-in-native-timing-evidence).

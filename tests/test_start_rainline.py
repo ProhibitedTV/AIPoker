@@ -74,3 +74,17 @@ def test_recording_telemetry_only_changes_viewer(tmp_path):
     cmd = start_rainline.viewer_command("godot", enabled)
     assert f"--recording-telemetry={target.resolve()}" in cmd[cmd.index("--")+1:]
     assert not target.exists()
+
+
+def test_native_audio_can_run_with_recording_telemetry(tmp_path):
+    target = tmp_path / "rehearsal.jsonl"
+    normal = start_rainline.parse_args([])
+    baseline = start_rainline.parse_args(["--recording-telemetry", str(target)])
+    enabled = start_rainline.parse_args(["--recording-telemetry", str(target), "--native-audio"])
+    assert start_rainline.engine_command(normal) == start_rainline.engine_command(enabled)
+    assert "--native-audio" not in start_rainline.viewer_command("godot", normal)
+    base_viewer = start_rainline.viewer_command("godot", baseline)
+    viewer = start_rainline.viewer_command("godot", enabled)
+    assert viewer.index("--native-audio") > viewer.index("--")
+    viewer.remove("--native-audio")
+    assert viewer == base_viewer

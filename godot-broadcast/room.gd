@@ -1,6 +1,8 @@
 extends Node3D
 
 const OrbitWalk = preload("res://orbit_walk.gd")
+const NativeCasinoAudio = preload("res://native_casino_audio.gd")
+var native_audio: Node3D
 const RecordingTelemetry = preload("res://recording_telemetry.gd")
 var recording_telemetry: RefCounted
 var recording_shot := "wide"
@@ -172,6 +174,14 @@ func _ready() -> void:
 					push_error("Cannot create new recording telemetry file")
 					get_tree().quit(2)
 					return
+		if "--native-audio" in args:
+			native_audio = NativeCasinoAudio.new()
+			add_child(native_audio)
+			native_audio.setup({"holdem":Vector3.ZERO,"blackjack":CasinoFloor.BLACKJACK,
+				"baccarat":CasinoFloor.BACCARAT,"roulette":roulette.position,
+				"craps":dice_pit.position,"sic_bo":dice_pit.position,
+				"slots":Vector3(CasinoFloor.SLOT_X[0],0,CasinoFloor.SLOT_Z),
+				"liars_dice":dice_booth.position})
 		print("RAINLINE RENDER CAP: ", Engine.max_fps, " fps (0 = uncapped)")
 	audit_feed = live and "--audit-feed" in args
 	if live:
@@ -818,6 +828,8 @@ func _select(now: int) -> void:
 		_display_count(state.get("hand_number")), phase, talk_seat)
 	_present_caption(talk.speaker, talk.line)
 	_update_lounge_panel(now, fresh)
+	if native_audio != null:
+		native_audio.observe(state, fresh, side if not orbit_walk_shot else "")
 	if audit_feed:
 		var active := 0
 		for other in cameras.values():
@@ -1512,6 +1524,7 @@ func _fixture() -> Dictionary:
 
 func _smoke() -> void:
 	RecordingTelemetry.smoke()
+	NativeCasinoAudio.smoke()
 	var profile := Environment.new()
 	_apply_rtx_effects(profile)
 	assert(profile.glow_enabled and profile.glow_hdr_threshold > 1.0 and profile.glow_bloom == 0.0)
