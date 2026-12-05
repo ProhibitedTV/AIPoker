@@ -3,6 +3,7 @@ extends Node3D
 const OrbitWalk = preload("res://orbit_walk.gd")
 const VOTE_TABLES := {"slots":"ORBIT ARCADE", "blackjack":"BLACKJACK", "baccarat":"BACCARAT",
 	"liars_dice":"LIAR’S DICE", "roulette":"ROULETTE", "craps":"CRAPS", "sic_bo":"SIC BO"}
+const VenueLightBake = preload("res://venue_light_bake.gd")
 const Curator = preload("res://venue_art_curator.gd")
 const DealTimeline = preload("res://deal_timeline.gd")
 const DEAL_ORIGIN := Vector3(0, 1.113, -1.065)
@@ -142,6 +143,18 @@ func _ready() -> void:
 	cameras["wide"].make_current()
 	_build_scorebug()
 	var args := OS.get_cmdline_user_args()
+	for arg in args:
+		if arg.begins_with("--stage-light-bake=") or arg.begins_with("--preview-light-bake="):
+			var receivers := VenueLightBake.candidates([self,casino_floor,venue,venue.masterplan])
+			if arg.begins_with("--stage-light-bake="):
+				var result := VenueLightBake.author(self,receivers,arg.trim_prefix("--stage-light-bake="))
+				get_tree().quit(0 if result == OK else 2)
+				return
+			var result := VenueLightBake.activate(self,receivers,arg.trim_prefix("--preview-light-bake="))
+			if result != OK:
+				push_error("Rainline light bake rejected (renderer, stale layout, or missing data): "+str(result))
+				get_tree().quit(2)
+				return
 	captions_enabled = "--quiet-cast" not in args
 	for arg in args:
 		if arg in ["--splash-demo=0","--splash-demo=1","--splash-demo=2","--splash-demo=3"]:

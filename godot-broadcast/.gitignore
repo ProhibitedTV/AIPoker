@@ -1,1 +1,4 @@
 .godot/
+
+# Offline light-bake preview data
+/local-bake/
