@@ -1,0 +1,277 @@
+{
+  "schema": 1,
+  "reviewed": true,
+  "rights_checked": true,
+  "assets": {
+    "bed": {
+      "id": "bed",
+      "seed": 47100,
+      "prompt": "Quiet upscale nighttime casino room tone, soft indistinct crowd murmur, gentle ventilation, distant occasional ceramic chips, no intelligible speech, no music, no beeps, natural spacious recording",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "bd424ac6433199c9ac3341c94207df46a6487d82f6ff20d039d52bac88669b35",
+      "raw_sha256": "4badb214bf51ebb5a437971d9dd20696a3d551203674cdacbc599ac855b4e96e",
+      "metrics": {
+        "seconds": 23.6667,
+        "peak": 23197,
+        "rms": 2262.802,
+        "channels": 2
+      },
+      "reviewed": false
+    },
+    "air": {
+      "id": "air",
+      "seed": 47101,
+      "prompt": "Quiet lounge interior ventilation with subtle distant glassware, soft warm room tone, no voices, music or electrical tones",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "058b81175855fc449d0ce1586af496a78f082c47e5b54c3dd608bb83ad2fe2c2",
+      "raw_sha256": "233d398793887fb7d1413a87495551a4966f04deb43bf746e0a832ea8e37e13a",
+      "metrics": {
+        "seconds": 15.6667,
+        "peak": 9472,
+        "rms": 2319.726,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "motor": {
+      "id": "motor",
+      "seed": 47102,
+      "prompt": "Soft low mechanical ventilation of a modern arcade cabinet, smooth fan air and subtle motor texture, no alarm, melody or electronic beep",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "80e1517e87535192d7ecb99879a32283f789e6cd7112442e919c629afb4b45a0",
+      "raw_sha256": "d4bbe3a2b1e3cdf155bfa46b92572a20f9e1e37340773d220f5e4d44119e6097",
+      "metrics": {
+        "seconds": 11.6667,
+        "peak": 11853,
+        "rms": 2319.726,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "card": {
+      "id": "card",
+      "seed": 47103,
+      "prompt": "One playing card sliding onto soft poker felt, natural close recorded paper friction, brief isolated event near start, no speech or music",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "f21f766694e991c0eda5b972c950e35c356c1a773164715968431640099326a5",
+      "raw_sha256": "8fbf668dd71c72cbc2bdee89fb84cacae5a1784779a9b19be5f545c260ad789d",
+      "metrics": {
+        "seconds": 0.55,
+        "peak": 23197,
+        "rms": 1952.163,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "dice": {
+      "id": "dice",
+      "seed": 47104,
+      "prompt": "Small hard casino dice rolling and settling on a padded craps table, realistic irregular clatter, one isolated event near start, no speech or music",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "13fe3681f04fbff6d45343872028350e37cc4278e34b80e387943dbe37b1028c",
+      "raw_sha256": "9cbde6bec3fcde81e8fbfb0a755738107ac28aecb3003083be31fe9426798045",
+      "metrics": {
+        "seconds": 1.2,
+        "peak": 23197,
+        "rms": 1424.559,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "machine": {
+      "id": "machine",
+      "seed": 47105,
+      "prompt": "One satisfying tactile arcade mechanical switch click and brief physical reel movement, quiet mechanical sound, no electronic beep, music or voice",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "fcef9d8075aee83df198fc0ddd7a9368b93f2e29307129610724bf5ec2e0b176",
+      "raw_sha256": "ff7195c27a5f394e28b5d721cbb8de17734f19fa93684d8e4b31009970232d3a",
+      "metrics": {
+        "seconds": 1.3,
+        "peak": 23197,
+        "rms": 814.947,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "step_left": {
+      "id": "step_left",
+      "seed": 47106,
+      "prompt": "One weighted boot heel-to-toe contact on polished stone tile, restrained metallic armor movement, isolated natural Foley near start",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "b873485d7f64bfd12c05098ece1fd80d943886679aecf79630d889ea75ebd745",
+      "raw_sha256": "9addbd477879661e24b5901ee567db2a2373bcf7f88beaffec5540e3c43e0a06",
+      "metrics": {
+        "seconds": 0.45,
+        "peak": 23197,
+        "rms": 1424.292,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "step_right": {
+      "id": "step_right",
+      "seed": 47107,
+      "prompt": "One weighted boot step on polished stone tile, slightly different sole contact and soft mechanical joint movement, isolated natural Foley near start",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "f8bb96b9efea2c4d16d2985320e5e76923fe8ab6aec004273f22f72f8150b0ab",
+      "raw_sha256": "2a752b46ef31b1e39a86efb1f52564d63beecd12987ba613f451fe633b115c0c",
+      "metrics": {
+        "seconds": 0.45,
+        "peak": 23197,
+        "rms": 1870.042,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "chips": {
+      "id": "chips",
+      "seed": 47108,
+      "prompt": "Small stack of authentic ceramic poker chips set onto felt, three irregular hard ceramic clacks, close realistic Foley near start, no coins or music",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "f775512fc533c7e3452a8fbe118d599973c6d93df85288a095a0d9dd29f428f3",
+      "raw_sha256": "1575bb6ca39bf8990cc6f78a4085aa52aeaba49fab990b0490bfcf240951f078",
+      "metrics": {
+        "seconds": 0.8,
+        "peak": 23197,
+        "rms": 907.744,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "check": {
+      "id": "check",
+      "seed": 47109,
+      "prompt": "Two soft fingertip knocks on padded poker table felt, restrained dry natural Foley near start, no voice or music",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "6bf90e4313af8706fac44ee0abdd1d5ef5c89b9cd8a146bac312603d558e73c7",
+      "raw_sha256": "579bb17007a0e8c7b23530ba6681db5e2147afef66d6691ef2788dd29559acb8",
+      "metrics": {
+        "seconds": 0.35,
+        "peak": 23197,
+        "rms": 3057.576,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "fold": {
+      "id": "fold",
+      "seed": 47110,
+      "prompt": "Two playing cards pushed across felt, brief soft paper swish, isolated natural Foley near start, no speech or music",
+      "provenance": {
+        "model": "stabilityai/stable-audio-3-small-sfx",
+        "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+        "upstream": "4007b6f2987bcb760626c2b4ae3e3541753984e9",
+        "auxiliary_encoder": "cached upstream-managed"
+      },
+      "sha256": "ef9ee53eec48d41eb32697269f83190da8ee8e3cc05827026a2d6d51d2bacbc7",
+      "raw_sha256": "c85884429f35db9d70ca685464bceecb7b22ea72d5d4ce82a22ac2209c269ce1",
+      "metrics": {
+        "seconds": 0.5,
+        "peak": 23197,
+        "rms": 1668.116,
+        "channels": 1
+      },
+      "reviewed": false
+    },
+    "music": {
+      "id": "music",
+      "seed": 47111,
+      "prompt": "Sophisticated nocturnal cyberpunk lounge, dark jazz and slow trip-hop instrumental, brushed drums, warm Rhodes chords, round bass, sparse muted trumpet, spacious noir atmosphere, subtle progression, no vocals, no harsh synth leads, no abrupt climax",
+      "provenance": {
+        "model": "ACE-Step 1.5",
+        "factory_commit": "e8b286155b3154a753258f71a8a6b71d952b5018",
+        "checkpoints": {
+          "source_commit": "ca1e85fe9430179831e6bc6be790c332190a3866",
+          "dit": "acestep-v15-turbo",
+          "lm": "acestep-5Hz-lm-0.6B",
+          "files_sha256": {
+            "acestep-v15-turbo/config.json": "74745ff704ea49164c3d2d1c99fc0670f3fc635a869f0aec2d1311e6a52d400a",
+            "acestep-v15-turbo/configuration_acestep_v15.py": "5f15aa79fe793bba3c00b6992dd193a269954950603d5031ecd7703b0fa69da1",
+            "acestep-v15-turbo/model.safetensors": "3f6e0797fad420a39bd33979eb6e840e30989e34a3794e843d23b60ec6e422d7",
+            "acestep-v15-turbo/modeling_acestep_v15_turbo.py": "71b22e01b490bd9e149e4c0c5da2e1f512126f3ab3316e0ae97779af84d19512",
+            "acestep-v15-turbo/silence_latent.pt": "a778e9dd942f5e8b2c09c55370782d318834432b03dabbcdf70e6ed49ad6358b",
+            "acestep-5Hz-lm-0.6B/added_tokens.json": "db08b66a515fb5d6acca0b3492d25bb44e0deda6241fc1113ac0679d40558c48",
+            "acestep-5Hz-lm-0.6B/chat_template.jinja": "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8",
+            "acestep-5Hz-lm-0.6B/config.json": "873ca63808b74e1e008ab950114765553b898b489b9e077e80db83348a118384",
+            "acestep-5Hz-lm-0.6B/merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+            "acestep-5Hz-lm-0.6B/model.safetensors": "5d92a60806e2e88c04de58ddc6dde93f2bc8f1336162b3ad5853886c9bcc6b82",
+            "acestep-5Hz-lm-0.6B/special_tokens_map.json": "76e233bfc357b0b03d7b6e6ba8e799244f358552575a7cdadb78d3d19106b298",
+            "acestep-5Hz-lm-0.6B/tokenizer.json": "35af56c3f5cb3ea2cc578aa28a8937770981d504f183ac5c8c38baf4bbd4af4d",
+            "acestep-5Hz-lm-0.6B/tokenizer_config.json": "6cd70cdd89425971794f5235562edcc608b0629a6c4686ae51a8b8c8b8ba5e95",
+            "acestep-5Hz-lm-0.6B/vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+            "vae/config.json": "14e019904df567f26df750317a70e2bd08f9f8f3c40ff4a24c97d1cd3f20ccd2",
+            "vae/diffusion_pytorch_model.safetensors": "da17edb604c40deaf09e9b24974e590d1ca83a374070e5d0884cfa4bed9a99b0",
+            "Qwen3-Embedding-0.6B/added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+            "Qwen3-Embedding-0.6B/chat_template.jinja": "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+            "Qwen3-Embedding-0.6B/config.json": "bb23c1607cfe059a58d8f0196cf1cebb52082b1056b8e358a579da80a5759420",
+            "Qwen3-Embedding-0.6B/merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+            "Qwen3-Embedding-0.6B/model.safetensors": "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd",
+            "Qwen3-Embedding-0.6B/special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+            "Qwen3-Embedding-0.6B/tokenizer.json": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+            "Qwen3-Embedding-0.6B/tokenizer_config.json": "443bfa629eb16387a12edbf92a76f6a6f10b2af3b53d87ba1550adfcf45f7fa0",
+            "Qwen3-Embedding-0.6B/vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+          }
+        }
+      },
+      "sha256": "2efa46fe31c638fc62dad329f5ec5113f2b726711b72a4e1c3e03844c6b3fb44",
+      "raw_sha256": "67e1723861d58d7f52fde3f0ee22a9bb59707c2be6ec4a7f8aa41f7343e0d965",
+      "metrics": {
+        "seconds": 119.0,
+        "peak": 11633,
+        "rms": 2319.717,
+        "channels": 2
+      },
+      "reviewed": false
+    }
+  }
+}
