@@ -65,6 +65,7 @@ var orbit_walk_first := -1
 var orbit_walk_key := ""
 var pose_elapsed := 0.0
 var talk := TableTalk.new()
+var voice_mix_ms := -1
 var chip_cues := ChipCues.new()
 var seen_transfer := -1
 var splash: ChipSplash
@@ -921,6 +922,9 @@ func _select(now: int) -> void:
 	_update_lounge_panel(now, fresh)
 	if native_audio != null:
 		native_audio.observe(state, fresh, side if not orbit_walk_shot and not orbit_control_shot else "")
+		var mix_delta := 0.0 if voice_mix_ms < 0 else maxf(0.0,float(now-voice_mix_ms)/1000.0)
+		voice_mix_ms = now
+		native_audio.observe_voice(talk.speaker,talk.line,fresh and captions_enabled and phase in Director.LIVE_STAGES and side.is_empty(),mix_delta)
 	if audit_feed:
 		var active := 0
 		for other in cameras.values():

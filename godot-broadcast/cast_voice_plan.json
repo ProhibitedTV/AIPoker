@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "design": {
+    "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+    "revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3"
+  },
+  "base": {
+    "repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "revision": "fd4b254389122332181a7c3db7f27e918eec64e3"
+  },
+  "cast": [
+    {
+      "id": "atlas",
+      "seat": 0,
+      "direction": "Original mature low male voice, gravelly but clear, calm veteran, understated American English.",
+      "reference": "Good evening. The rain has settled over the city. We have time for one more hand."
+    },
+    {
+      "id": "vega",
+      "seat": 1,
+      "direction": "Original adult female voice, mid register, precise analytical delivery, natural American English.",
+      "reference": "Good evening. The rain has settled over the city. We have time for one more hand."
+    },
+    {
+      "id": "nova",
+      "seat": 2,
+      "direction": "Original adult androgynous voice, warm low-mid register, poetic dry wit, restrained conversational English.",
+      "reference": "Good evening. The rain has settled over the city. We have time for one more hand."
+    },
+    {
+      "id": "echo",
+      "seat": 3,
+      "direction": "Original adult male voice, slightly brighter mid register, composed radio operator, clear conversational English.",
+      "reference": "Good evening. The rain has settled over the city. We have time for one more hand."
+    }
+  ],
+  "lines": [
+    {
+      "id": "atlas_0",
+      "seat": 0,
+      "text": "I've worked longer nights."
+    },
+    {
+      "id": "atlas_1",
+      "seat": 0,
+      "text": "Let the table breathe."
+    },
+    {
+      "id": "atlas_2",
+      "seat": 0,
+      "text": "No rush. The rain can wait."
+    },
+    {
+      "id": "atlas_3",
+      "seat": 0,
+      "text": "Seen worse odds than this weather."
+    },
+    {
+      "id": "vega_0",
+      "seat": 1,
+      "text": "Give me one clean signal."
+    },
+    {
+      "id": "vega_1",
+      "seat": 1,
+      "text": "Noise is not a pattern."
+    },
+    {
+      "id": "vega_2",
+      "seat": 1,
+      "text": "One variable at a time."
+    },
+    {
+      "id": "vega_3",
+      "seat": 1,
+      "text": "The room is louder than the table."
+    },
+    {
+      "id": "nova_0",
+      "seat": 2,
+      "text": "Even the rain has a tell."
+    },
+    {
+      "id": "nova_1",
+      "seat": 2,
+      "text": "This city dreams in static."
+    },
+    {
+      "id": "nova_2",
+      "seat": 2,
+      "text": "Let the silence play."
+    },
+    {
+      "id": "nova_3",
+      "seat": 2,
+      "text": "The skyline looks hungry tonight."
+    },
+    {
+      "id": "echo_0",
+      "seat": 3,
+      "text": "Rainline, signal clear."
+    },
+    {
+      "id": "echo_1",
+      "seat": 3,
+      "text": "Packet received. Stand by."
+    },
+    {
+      "id": "echo_2",
+      "seat": 3,
+      "text": "No dropouts on my watch."
+    },
+    {
+      "id": "echo_3",
+      "seat": 3,
+      "text": "Still on this frequency."
+    }
+  ]
+}

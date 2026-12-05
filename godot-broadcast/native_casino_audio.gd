@@ -1,6 +1,10 @@
 extends Node3D
 ## Offline mastered and reviewed audio assets. No runtime synthesis or fallback tones.
 const FootstepClock = preload("res://footstep_clock.gd")
+const CastVoice = preload("res://cast_voice.gd")
+var cast_voice: Node
+const MUSIC_DB := -9.0
+const DUCK_DB := -18.0
 var step_clock := FootstepClock.new()
 var step_player: AudioStreamPlayer3D
 var step_samples: Array[AudioStreamWAV] = []
@@ -76,10 +80,13 @@ func setup(game_anchors: Dictionary) -> void:
 		bed_player.play()
 	music_player = AudioStreamPlayer.new()
 	music_player.stream = bank.get("music")
-	music_player.volume_db = -9.0
+	music_player.volume_db = MUSIC_DB
 	add_child(music_player)
 	if music_player.stream != null:
 		music_player.play()
+	cast_voice = CastVoice.new()
+	add_child(cast_voice)
+	cast_voice.setup()
 	action_player = AudioStreamPlayer.new()
 	action_player.volume_db = -4.0
 	add_child(action_player)
@@ -115,6 +122,13 @@ func setup(game_anchors: Dictionary) -> void:
 	step_player.volume_db = -8.0
 	step_player.max_db = -8.0
 	add_child(step_player)
+
+func observe_voice(seat: int, line: String, fresh: bool, delta: float) -> void:
+	if cast_voice == null:
+		return
+	cast_voice.observe(seat,line,fresh)
+	var target := DUCK_DB if cast_voice.speaking() else MUSIC_DB
+	music_player.volume_db = move_toward(music_player.volume_db,target,60.0*clampf(delta,0.0,0.1))
 
 func walk_idle() -> void:
 	step_clock.disarm()
@@ -276,6 +290,7 @@ static func _bank_smoke() -> void:
 
 static func smoke() -> void:
 	_bank_smoke()
+	CastVoice.smoke()
 	var shipped := load_bank(ProjectSettings.globalize_path("res://audio-local"))
 	assert(shipped.size() == ASSET_IDS.size(), "Shipped audio bank missing or invalid")
 	for ident in ASSET_IDS:

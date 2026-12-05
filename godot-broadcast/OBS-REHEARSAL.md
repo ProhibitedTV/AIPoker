@@ -121,3 +121,7 @@ python3 scripts/rainline_audio.py approve --listened --rights-checked
 ```
 
 Only reviewed hash-matched assets play. To regenerate a rejected take, use --take 2 and --candidates artifacts/audio-candidates/take-2 (for both generation and approval). Approval refuses existing bank directories; choose a new --bank and set RAINLINE_AUDIO_DIR to its absolute Windows path before launch. Set RAINLINE_AUDIO_DIR to the production bank when using the isolated rehearsal checkout. Missing cues stay silent. No voices are included in this pass.
+
+### Offline cast voice pass
+
+The four cast voices use fixed caption text and a separate reviewed voice bank (`RAINLINE_VOICE_DIR`, default `godot-broadcast/voice-local`). Missing or rejected clips remain caption-only. Speech stops when captions clear or the feed becomes stale; music ducks while a voice plays. No live synthesis or private model text enters the audio path. The accepted 12-asset soundtrack/Foley bank is unchanged.
