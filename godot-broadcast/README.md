@@ -165,7 +165,11 @@ At Orbit the AI chooses one spin or leaves. Three reels stop in sequence and
 the result uses a fixed 10 fictional chips per round, with no persistent slot
 balance, viewer input, or real-money functionality. The other three cabinets
 remain scenery. Only a confirmed win lights Orbit’s cabinet gold with two
-soft, local pulses and a readable payout amount. A missed or stale result
+soft, local pulses and a readable payout amount. Numbered reel windows,
+individual lock lamps, and a longer result hold make each stop readable.
+The cabinet refuses to display an award when a reported result conflicts
+with the three symbols. To review the live-reel fixture, use
+`--capture=side_slots:/absolute/file.png --orbit-lock`. A missed or stale result
 never lights the payout cue. The cast does not walk to these games yet.
 Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
 `--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers

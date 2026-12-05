@@ -512,18 +512,22 @@ func _render_side(shot: String, now: int) -> void:
 	if shot == "side_slots":
 		var frame: Dictionary = state["side_table"]
 		var raw: Variant = frame.get("reels")
+		var reels: Array = raw if raw is Array else []
 		var settled: bool = frame.get("settled") == true
-		var delta := 0
-		if settled and (frame.get("delta") is int or frame.get("delta") is float):
-			delta = clampi(int(frame["delta"]), -10, 60)
+		var outcome: String = casino_floor.orbit_result(reels, frame.get("note"), frame.get("delta")) if settled else ""
+		var delta := int(frame["delta"]) if not outcome.is_empty() else 0
 		var win_key := ""
-		if delta > 0 and frame.get("note") == "win":
+		if outcome == "win":
 			win_key = "%s/%s/%s" % [state.get("spectator_session"), frame.get("hand"), frame.get("seq", 0)]
-		casino_floor.show_orbit(true, raw if raw is Array else [], settled, now, win_key, delta)
+		casino_floor.show_orbit(true, reels, settled, now, win_key, delta, not outcome.is_empty())
 		score_line.text = "ORBIT SLOTS   /   " + NAMES[int(frame["seat"])]
-		shot_line.text = "AI CHOSE TO SPIN" if frame.get("note") == "spin" else "REELS STOPPING"
-		if settled and (frame.get("delta") is int or frame.get("delta") is float):
-			shot_line.text = ("TRIPLE MATCH" if delta > 0 else ("PAIR / BREAK EVEN" if delta == 0 else "NO MATCH")) + " / %+d CHIPS" % delta
+		shot_line.text = "AI CHOSE TO SPIN" if frame.get("note") == "spin" else "REELS LOCKED %d / 3" % casino_floor.orbit_locks
+		if settled:
+			if outcome.is_empty():
+				shot_line.text = "RESULT UNAVAILABLE"
+			else:
+				var label: String = {"win":"TRIPLE MATCH","push":"PAIR / BREAK EVEN","loss":"NO MATCH"}[outcome]
+				shot_line.text = label + " / %+d CHIPS" % delta
 		action_line.hide()
 		captions.hide()
 		return
@@ -1570,6 +1574,12 @@ func _side_smoke() -> void:
 	sample["side_table"]["reels"] = ["star"]
 	_apply(sample, 1000)
 	assert(casino_floor.orbit_reels[0].text == "✦")
+	assert(casino_floor.orbit_locks == 1)
+	sample["side_table"].merge({"note":"reel_stop","reels":["star","diamond"]}, true)
+	_apply(sample, 1040)
+	assert(shot_line.text == "REELS LOCKED 2 / 3")
+	assert(casino_floor.orbit_lock_lamps[1].emission_energy_multiplier > 0.8)
+	assert(casino_floor.orbit_lock_lamps[2].emission_energy_multiplier < 0.1)
 	sample["side_table"].merge({"reels":["star","star","star"],"note":"win","seq":4,"settled":true,"delta":60}, true)
 	_apply(sample, 1100)
 	assert(shot_line.text == "TRIPLE MATCH / +60 CHIPS")
@@ -1582,17 +1592,21 @@ func _side_smoke() -> void:
 	assert(casino_floor.orbit_pulse > 0.9)
 	_select(2541)
 	assert(casino_floor.orbit_pulse == 0.0)
-	sample["side_table"].merge({"note":"loss", "delta":-10}, true)
+	sample["side_table"].merge({"note":"loss", "delta":-10, "reels":["star","diamond","prism"]}, true)
 	_apply(sample, 2600)
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_status.text == "RESULT")
-	assert(not casino_floor.orbit_award.text.begins_with("+"))
+	assert(casino_floor.orbit_award.text == "-10 CHIPS")
+	sample["side_table"].merge({"note":"win","delta":60}, true)
+	_apply(sample, 2700)
+	assert(shot_line.text == "RESULT UNAVAILABLE" and casino_floor.orbit_pulse == 0.0)
+	assert(casino_floor.orbit_award.text == "OR-01   •   RAINLINE")
 	live = true
 	_select(5200)
 	assert(cameras["wide"].current and not baccarat_totals[0].visible)
 	assert(casino_floor.orbit_status.text == "STANDBY" and casino_floor.orbit_reels[0].text == "◇")
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_spill.light_energy < 0.2)
 	live = false
-	sample["side_table"].merge({"note":"win","delta":60}, true)
+	sample["side_table"].merge({"note":"win","delta":60,"reels":["star","star","star"]}, true)
 	_apply(sample, 5400)
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_flash_since < 0)
 	sample["side_table"] = {"hand":1, "seat":0, "opponent":1, "actor":1, "game":"liars_dice",
@@ -1767,6 +1781,9 @@ func _capture(spec: String) -> void:
 		game["next_to_act"] = null
 		game["side_table"] = {"hand":game["hand_number"], "seat":0, "game":"slots",
 			"note":"win", "settled":true, "reels":["star","star","star"], "delta":60}
+		if "--orbit-lock" in OS.get_cmdline_user_args():
+			game["side_table"].merge({"note":"reel_stop","settled":false,"reels":["star","star"]}, true)
+			game["side_table"].erase("delta")
 	elif target.begins_with("pocket"):
 		game["next_to_act"] = int(target.trim_prefix("pocket"))
 	_apply(game, 0)

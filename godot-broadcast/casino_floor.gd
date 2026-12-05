@@ -6,6 +6,7 @@ const SideFelt = preload("res://side_felt.gdshader")
 const BLACKJACK := Vector3(4.85,0,0.15)
 const BACCARAT := Vector3(5.85,0,3.37)
 const ORBIT_GLYPHS := ["◇", "◈", "✦", "◆"]
+const ORBIT_SYMBOLS := ["diamond", "circuit", "star", "prism"]
 const SLOT_Z := -2.58
 const SLOT_X := [5.37, 6.38, 7.39, 8.40]
 const PLAYER_ROW_Z := 0.115
@@ -161,6 +162,8 @@ var orbit_spill: OmniLight3D
 var orbit_seen_win := ""
 var orbit_flash_since := -10000
 var orbit_pulse := 0.0
+var orbit_lock_lamps: Array[StandardMaterial3D] = []
+var orbit_locks := 0
 
 func _slot_gallery() -> void:
 	var screen := _mat("#243049",0.14,0.47,0.22)
@@ -193,6 +196,8 @@ func _slot_gallery() -> void:
 			_box(cab,Vector3(side*0.359,1.59,0.174),Vector3(0.027,0.66,0.019),orbit_glow if i == 0 else accent)
 			for y in [1.31,1.89]:
 				_box(cab,Vector3(side*0.302,y,0.178),Vector3(0.017,0.017,0.007),anodized,0.003)
+		if i == 0:
+			_build_orbit_crest(cab, anodized, gasket)
 		for reel in range(3):
 			var pos := -0.16+reel*0.16
 			_box(cab,Vector3(pos,1.64,0.187),Vector3(0.142,0.225,0.011),gasket,0.011)
@@ -202,6 +207,10 @@ func _slot_gallery() -> void:
 			var glyph := _label(cab,ORBIT_GLYPHS[(i+reel)%4],Vector3(pos,1.64,0.204),0.0018,Color("#f2d7e9"))
 			if i == 0:
 				orbit_reels.append(glyph)
+				var lamp := _mat("#357581",0.20,0.44,0.08)
+				orbit_lock_lamps.append(lamp)
+				_box(cab,Vector3(pos,1.537,0.207),Vector3(0.051,0.010,0.011),lamp,0.004)
+				_label(cab, "%02d" % (reel + 1), Vector3(pos,1.769,0.199), 0.00054, Color("#a3c2ca"))
 			_box(cab,Vector3(pos,1.055,0.315),Vector3(0.124,0.026,0.084),gasket,0.013)
 			_box(cab,Vector3(pos,1.072,0.315),Vector3(0.104,0.026,0.067),frost if i == 0 and reel == 1 else accent,0.009)
 			var control := _label(cab,["INFO","SPIN","EXIT"][reel],Vector3(pos,1.088,0.315),0.00037,Color("#eefbff"))
@@ -223,7 +232,39 @@ func _slot_gallery() -> void:
 		solids.append(Rect2(Vector2(x-0.39,SLOT_Z-0.32),Vector2(0.78,1.27)))
 	_local_light(Vector3(7.0,2.63,-1.62),Color("#f2b3de"),1.20,3.1)
 
-func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := "", award := 0) -> void:
+func _build_orbit_crest(cab: Node3D, bezel: Material, dark: Material) -> void:
+	var orbit := TorusMesh.new()
+	orbit.inner_radius = 0.022
+	orbit.outer_radius = 0.027
+	orbit.rings = 20
+	orbit.ring_segments = 8
+	_box(cab,Vector3(0,1.87,0.185),Vector3(0.56,0.094,0.021),dark,0.016)
+	for side in [-1.0,1.0]:
+		var badge := _mesh(cab,orbit,Vector3(side*0.229,1.866,0.206),bezel)
+		badge.rotation_degrees = Vector3(90,0,24*side)
+		badge.scale = Vector3(1.15,1,0.70)
+		_box(cab,Vector3(side*0.229,1.866,0.210),Vector3(0.011,0.011,0.009),orbit_glow,0.002)
+		# Segmented decorative ticks, separate from the three result lamps.
+		for tick in range(3):
+			_box(cab,Vector3(side*(0.25+0.018*tick),1.492,0.206),Vector3(0.009,0.017,0.007),bezel,0.002)
+
+func orbit_result(reels: Array, note: Variant, delta: Variant) -> String:
+	if reels.size() != 3 or not (delta is int or delta is float):
+		return ""
+	if not is_finite(float(delta)) or absf(float(delta)) > 99999 or delta != floor(float(delta)):
+		return ""
+	var distinct := {}
+	for reel in reels:
+		if reel not in ORBIT_SYMBOLS:
+			return ""
+		distinct[reel] = true
+	var expected: String = ["", "win", "push", "loss"][distinct.size()]
+	# The engine owns payout amounts, not this cabinet. Reject only
+	# category/sign conflicts rather than reimplementing its pay table.
+	var direction: int = [0, 1, 0, -1][distinct.size()]
+	return expected if note == expected and signi(int(delta)) == direction else ""
+
+func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := "", award := 0, verified := true) -> void:
 	var won := active and settled and not win_key.is_empty() and award > 0
 	if won and orbit_seen_win != win_key:
 		orbit_seen_win = win_key
@@ -237,20 +278,29 @@ func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := 
 	orbit_glow.emission_energy_multiplier = (0.58 if won else 0.36) + orbit_pulse * 0.62
 	orbit_spill.light_color = Color("#ffc272") if won else Color("#95efff")
 	orbit_spill.light_energy = 0.19 + orbit_pulse * 0.45
-	var plate := "+%d CHIPS" % award if won else "OR-01   •   RAINLINE"
+	var plate := "OR-01   •   RAINLINE"
+	if active and settled and verified:
+		plate = "BREAK EVEN" if award == 0 else "%+d CHIPS" % award
 	if orbit_award.text != plate:
 		orbit_award.text = plate
-	var status := ("PAYOUT" if won else "RESULT") if settled else "REELS LIVE"
+	var status := ("PAYOUT" if won else ("RESULT" if verified else "CHECK RESULT")) if settled else "REELS LIVE"
 	if not active:
 		status = "STANDBY"
 	if orbit_status.text != status:
 		orbit_status.text = status
+	orbit_locks = 0
 	for i in range(orbit_reels.size()):
+		var locked: bool = active and i < reels.size() and reels[i] in ORBIT_SYMBOLS
+		orbit_locks += int(locked)
+		var lamp := orbit_lock_lamps[i]
+		lamp.emission = Color("#ffd394") if won and locked else Color("#9fffe6")
+		lamp.emission_energy_multiplier = 0.84 if locked else 0.08
+		orbit_reels[i].modulate = Color("#fff1ce") if locked else Color("#a6c9da")
 		var glyph: String = ORBIT_GLYPHS[i]
 		if active:
 			var index := -1
 			if i < reels.size() and reels[i] is String:
-				index = ["diamond", "circuit", "star", "prism"].find(reels[i])
+				index = ORBIT_SYMBOLS.find(reels[i])
 			elif not settled:
 				index = posmod(floori(float(now + i * 39) / 95.0) + i, ORBIT_GLYPHS.size())
 			glyph = ORBIT_GLYPHS[index] if index >= 0 else "?"
