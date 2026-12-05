@@ -1,48 +1,149 @@
-"""Matched native scene captures, plus stream-size contact sheet. No models or OBS.
+"""Native 1080p review packs for Rainline's 3D-only presentation.
 
-Run separately for baseline and revised project directories with the same Godot.
-Pillow is needed only to assemble the thumbnail sheet.
+No live server, OBS, Ollama, or streaming. Pillow is optional for contact sheets.
+Run with a real display (or a software-rendered virtual display for CI); this
+checks capture evidence, not artistic quality or target-GPU frame rate.
 """
 import argparse
+import hashlib
+import json
 from pathlib import Path
+import re
+import struct
 import subprocess
+from tempfile import TemporaryDirectory
 
 SHOTS = ("wide", "pocket0", "cast0", "cast1", "cast2", "cast3", "bar", "service1")
+SIDE_GAMES = (
+    ("side_blackjack", "side_blackjack", ()),
+    ("blackjack-reveal", "side_blackjack", ("--blackjack-reveal",)),
+    ("side_baccarat", "side_baccarat", ()),
+    ("baccarat-third", "side_baccarat", ("--baccarat-third",)),
+    ("side_slots", "side_slots", ()),
+    ("side_liars_dice", "side_liars_dice", ()),
+    ("dice-call", "side_liars_dice", ("--dice-call",)),
+)
+EXTRA = (
+    ("wide-leds-off", "wide", ("--cast-leds-off",)),
+    ("service-in-flight", "service1", ("--service-in-flight",)),
+)
+ALL_EXTRA = ("pocket1", "pocket2", "pocket3", "board", "showdown",
+             "grip0", "grip1", "grip2", "grip3", "service0", "service2",
+             "service3", "servicewide", "casino", "east", "lounge",
+             "felt_blackjack", "felt_baccarat")
 
 
-def main():
+def plan(suite, extras=False):
+    base = tuple((shot, shot, ()) for shot in SHOTS)
+    if suite == "classic":
+        selected = base
+    elif suite == "side-games":
+        selected = SIDE_GAMES
+    elif suite == "all":
+        selected = base + tuple((shot, shot, ()) for shot in ALL_EXTRA) + SIDE_GAMES
+    else:
+        raise ValueError(f"Unknown suite: {suite}")
+    return selected + (EXTRA if extras else ())
+
+
+def png_evidence(path):
+    # Check actual newly-created file, not just a Godot stdout message.
+    data = path.read_bytes()
+    if len(data) < 45 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
+        raise RuntimeError(f"Invalid PNG header: {path.name}")
+    if struct.unpack(">II", data[16:24]) != (1920, 1080):
+        raise RuntimeError(f"Not a 1920x1080 native frame: {path.name}")
+    if data[-12:] != b"\x00\x00\x00\x00IEND\xaeB\x60\x82":
+        raise RuntimeError(f"Incomplete PNG: {path.name}")
+    return {"width": 1920, "height": 1080, "bytes": len(data),
+            "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def capture(godot, project, output, shot):
+    name, angle, flags = shot
+    # A new temp directory prevents yesterday's file satisfying today's gate.
+    with TemporaryDirectory(prefix=".capture-", dir=output) as scratch:
+        fresh = Path(scratch) / (name + ".png")
+        command = [godot, "--audio-driver", "Dummy", "--path", str(project.resolve()), "--resolution",
+                   "1920x1080", "--fullscreen", "--",
+                   f"--capture={angle}:{fresh.resolve().as_posix()}", *flags]
+        result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        print(result.stdout, end="")
+        combined = result.stdout + "\n" + result.stderr
+        marker = re.search(r"^CAPTURE\s+" + re.escape(angle) +
+                           r"\s+1920x1080\s+error=\s*0\s*$", result.stdout, re.MULTILINE)
+        if (result.returncode or not marker or re.search(
+                r"SCRIPT ERROR|Assertion failed|^ERROR:", combined, re.MULTILINE)):
+            raise RuntimeError(f"{name}: {combined}")
+        if not fresh.is_file():
+            raise RuntimeError(f"{name}: Godot reported success but produced no new PNG")
+        evidence = png_evidence(fresh)
+        fresh.replace(output / (name + ".png"))
+    return {"name": name, "angle": angle, "flags": list(flags),
+            "file": name + ".png", **evidence}
+
+
+def git_identity(project):
+    try:
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(project), *args],
+                                           text=True, stderr=subprocess.DEVNULL, timeout=10).strip()
+        return {"commit": git("rev-parse", "HEAD"),
+                "working_tree_dirty": bool(git("status", "--porcelain"))}
+    except (OSError, subprocess.SubprocessError):
+        return {"commit": None, "working_tree_dirty": None}
+
+
+def contact_sheet(output, shots, destination, phases=None):
+    from PIL import Image, ImageDraw
+    columns = 2 if phases else 3
+    rows = len(shots) if phases else (len(shots) + columns - 1) // columns
+    canvas = Image.new("RGB", (320 * columns, rows * 202), "#101725")
+    draw = ImageDraw.Draw(canvas)
+    entries = [(row, col, f"{phase} / {shot[0]}", output / phase / (shot[0] + ".png"))
+               for row, shot in enumerate(shots) for col, phase in enumerate(phases)] if phases else [
+                   (i // columns, i % columns, shot[0], output / (shot[0] + ".png"))
+                   for i, shot in enumerate(shots)]
+    for row, col, label, path in entries:
+        with Image.open(path) as frame:
+            if frame.size != (1920, 1080):
+                raise RuntimeError(f"{path}: expected 1920x1080, got {frame.size}")
+            canvas.paste(frame.convert("RGB").resize((320, 180), Image.Resampling.LANCZOS),
+                         (col * 320, row * 202 + 22))
+        draw.text((col * 320 + 8, row * 202 + 5), label, fill="white")
+    canvas.save(destination, quality=92)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--suite", choices=("classic", "side-games", "all"), default="classic")
     parser.add_argument("--extras", action="store_true")
+    parser.add_argument("--contact-sheet", action="store_true",
+                        help="Make a stream-size overview of this capture run (requires Pillow)")
     parser.add_argument("--sheet", type=Path, help="Review directory containing before and after")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    identity = git_identity(args.project)
     args.output.mkdir(parents=True, exist_ok=True)
-    shots = [(shot, shot, []) for shot in SHOTS]
-    if args.extras:
-        shots += [("wide-leds-off", "wide", ["--cast-leds-off"]),
-                  ("service-in-flight", "service1", ["--service-in-flight"])]
-    for name, shot, extra in shots:
-        result = subprocess.run([args.godot, "--path", str(args.project.resolve()),
-            "--resolution", "1920x1080", "--fullscreen", "--",
-            f"--capture={shot}:{(args.output / (name + '.png')).resolve().as_posix()}", *extra],
-            capture_output=True, text=True, timeout=60)
-        print(result.stdout, end="")
-        if result.returncode or "1920x1080 error=0" not in result.stdout or "SCRIPT ERROR" in result.stderr:
-            raise RuntimeError(result.stderr or result.stdout)
+    manifest = args.output / "capture-manifest.json"
+    manifest.unlink(missing_ok=True)
+    version = subprocess.check_output([args.godot, "--version"], text=True, timeout=10).strip()
+    shots = plan(args.suite, args.extras)
+    frames = [capture(args.godot, args.project, args.output, shot) for shot in shots]
+    if args.contact_sheet:
+        contact_sheet(args.output, shots, args.output / "contact-sheet.jpg")
     if args.sheet:
-        from PIL import Image, ImageDraw
-        canvas = Image.new("RGB", (640, len(SHOTS)*202), "#101725")
-        draw = ImageDraw.Draw(canvas)
-        for row, shot in enumerate(SHOTS):
-            for col, phase in enumerate(("before", "after")):
-                with Image.open(args.sheet / phase / (shot + ".png")) as frame:
-                    assert frame.size == (1920,1080), (phase, shot, frame.size)
-                    canvas.paste(frame.resize((320,180), Image.Resampling.LANCZOS),(col*320,row*202+22))
-                draw.text((col*320+8,row*202+5),f"{phase} / {shot}",fill="white")
-        canvas.save(args.sheet / "thumbnails.jpg", quality=92)
+        # Historically --extras did not alter the matched sheet's shot list.
+        contact_sheet(args.sheet, plan(args.suite), args.sheet / "thumbnails.jpg",
+                      phases=("before", "after"))
+    manifest.write_text(json.dumps({"schema": 1, "suite": args.suite, "godot_version": version,
+                                    **identity, "fixture_only": True, "frames": frames}, indent=2)
+                        + "\n", encoding="utf-8")
+    print(f"CAPTURE PACK PASS: {len(frames)} native frames; {manifest}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
