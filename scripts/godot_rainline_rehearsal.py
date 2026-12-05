@@ -51,6 +51,8 @@ def main():
         def decision(_model, _persona, phase, context, _allowed):
             if phase == "choose_table":
                 return key
+            if phase == "table_vote":
+                return "move"
             if phase == "dice_invite":
                 return "join"
             if phase == "dice":
@@ -102,12 +104,17 @@ def main():
                 for hand, key in enumerate(GAMES, 1):
                     expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}")
                     expect("LOUNGE CLEAR", forbidden=f"side_{key} hand={hand}")
-                    expect(f"side_{key} hand={hand} fresh=true")
+                    expect("4 / 4 FOR THE MOVE   /   APPROVED")
+                    if key == "slots":
+                        expect("orbit_walk hand=1 fresh=true ranks=0", forbidden="AI CHOSE TO SPIN")
+                    expect(f"side_{key} hand={hand} fresh=true", timeout=20 if key == "slots" else 15)
                     expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=35 if key == "craps" else 15)
+                    if key == "slots":
+                        expect("RETURNING TO HOLD’EM")
                 expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}")
                 worker.join(7)
                 assert not worker.is_alive() and not issues, issues
-                print("PASS: seven real Godot handoffs, one camera, resumed poker; decisions were fixtures")
+                print("PASS: seven voted Godot handoffs, Orbit out and back, one camera, resumed poker; decisions were fixtures")
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)

@@ -52,21 +52,26 @@ def test_dice_invite_is_required_and_win_never_changes_holdem_stacks():
         chips = [p.chips for p in game.players]
         frames = []
         def decline(_model, _persona, phase, context, _allowed):
+            if phase == "table_vote":
+                return "move"
             assert context == {}
             return "liars_dice" if phase == "choose_table" else "pass"
         assert not run_side_table(game, frames.append, lambda _: None, decline)
-        assert not frames
+        assert [f["game"] if f else None for f in frames] == ["vote", None]
+        frames.clear()
         game.play_hand()
         chips = [p.chips for p in game.players]
         actions = iter(("bid_2_2", "call"))
         def join(_model, _persona, phase, context, _allowed):
+            if phase == "table_vote":
+                return "move"
             if phase == "dice":
                 return next(actions)
             assert context == {}
             return "liars_dice" if phase == "choose_table" else "join"
         assert run_side_table(game, frames.append, lambda _: None, join)
         assert frames[-2]["note"] == "reveal" and frames[-1] is None
-        assert frames[0]["seat"] != frames[0]["opponent"]
+        assert frames[2]["seat"] != frames[2]["opponent"]
         assert [p.chips for p in game.players] == chips
         assert not run_side_table(game, frames.append, lambda _: None, join)
     finally:

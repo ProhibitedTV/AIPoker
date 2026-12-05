@@ -1,0 +1,29 @@
+extends RefCounted
+## A measured presentation route for Atlas, not a general navigation system.
+const DEPARTURE := [Vector3(-2.50,0,2.23), Vector3(-2.50,0,3.10), Vector3(0,0,4.30)]
+const PARK := Vector3(-8.48,0,12.5)
+var road := PackedVector3Array()
+var lengths := PackedFloat32Array()
+var length := 0.0
+
+func build(home: Vector3, concourse: PackedVector3Array) -> void:
+	road.append(home)
+	for point in DEPARTURE:
+		road.append(point)
+	road.append_array(concourse)
+	road.append(PARK)
+	lengths.append(0.0)
+	for i in range(1,road.size()):
+		length += road[i-1].distance_to(road[i])
+		lengths.append(length)
+
+func point(distance: float) -> Vector3:
+	var d := clampf(distance,0,length)
+	for i in range(1,lengths.size()):
+		if d <= lengths[i]:
+			return road[i-1].lerp(road[i], inverse_lerp(lengths[i-1],lengths[i],d))
+	return road[-1]
+
+func heading(distance: float, returning: bool) -> Vector3:
+	var tangent := point(distance+0.60)-point(distance-0.60)
+	return tangent.normalized() * (-1.0 if returning else 1.0)

@@ -240,7 +240,7 @@ The physical set, character travel and full audiovisual review remain subject
 to native visual acceptance.
 
 ### Connected multi-room venue
-The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested but not actor locomotion; no AI travel or new games are implied. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
+The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested for all venues. Atlas-to-Orbit is the first animated trip. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
 
 The venue also defines static routes to every currently playable side game, tested against the modeled wall and table footprints with a 0.30 m clearance envelope. These are approach points, not collision bodies, navigation meshes or walking animation. The roulette result and dice-pit captions were repositioned after inspecting the earlier native side-game contact sheet; verify again in the new venue captures.
 
@@ -268,3 +268,26 @@ On Anubis, use a recording-only 1920×1080 OBS rehearsal with your normal
 local models, compare render/encoder drops for both profiles and check
 dice, card edges and result graphics. Keep the faster profile if it avoids
 dropped frames under the actual combined workload.
+
+
+### Table voting and Atlas’s first venue walk
+
+After a settled Hold’em hand, the nominated side table goes to a vote. Each
+non-eliminated model gets one private choice, with no card values or other
+models’ votes in its prompt. A strict majority of eligible seats must vote
+to move; ties and offline abstentions do not lower the threshold. A winning
+vote does not override a model’s separate decision to decline the game.
+The vote tally appears on the 3D broadcast before the selected game's first
+action. Rejecting the proposal keeps Hold’em running.
+
+When Atlas (seat 0) is the Orbit participant and chooses to spin, the room
+follows that same android out of the poker chair, through the concourse and
+into the arcade, then back after the result. The engine holds these two
+short beats only between hands. Each walk is timed from the feed so a
+reconnection cannot replay the entire route; a stale feed restores the
+seated cast. The other seats and side games still use their existing
+camera cuts. Side games remain single-round breaks returning to Hold’em;
+voting across consecutive side-game rounds and full-cast travel are follow-ups.
+
+Use `--capture=orbit_walk:/absolute/file.png` and optionally
+`--orbit-walk-entry` to inspect separate phases without a model service.

@@ -1,12 +1,15 @@
 """Opt-in, locally directed side games for the 3D spectator feed."""
 import json
 import random
-from time import monotonic
+from time import monotonic, time_ns
 
 from casino_program import baccarat_value, blackjack_value, play_baccarat_round, play_blackjack_round
 from liars_dice import dice_beats
 from roulette import PICKS as ROULETTE_PICKS, STAKE as ROULETTE_STAKE, roulette_beats
 from dice_games import CRAPS_PICKS, SIC_BO_PICKS, STAKE as DICE_STAKE, craps_beats, sic_bo_beats
+
+
+ORBIT_TRAVEL_SECONDS = 14.0
 
 
 def _single_action(pairs):
@@ -28,7 +31,7 @@ def request_choice(model, persona, phase, information, allowed):
         "messages": [
             {"role": "system", "content": (
                 "You are a character in a fictional casino show. Consider your persona. "
-                "Make one choice using only the allowed options. For baccarat choose a side before the draw. "
+                "Make one choice using only the allowed options. For table_vote, move switches to the proposed table and stay keeps Hold’em. For baccarat choose a side before the draw. "
                 "For blackjack choose hit or stand based on your own cards and the dealer upcard. "
                 "For dice_invite choose join or pass; for dice, bid_N_F claims N dice of face F "
                 "across both cups; call challenges the last bid. Ones are not wild. "
@@ -157,6 +160,23 @@ def beat_seconds(game_name, beat):
     return 3.3 if beat["settled"] else (1.15 if beat["note"] == "spin" else 0.79)
 
 
+def _player_model(player):
+    model = player.resolved_model
+    return player.profile.model if not model or model == "auto" else model
+
+
+def _table_vote(players, target, provider):
+    """An offline/invalid vote abstains but does not lower the quorum."""
+    eligible = [player for player in players if not player.eliminated]
+    votes = {"move": 0, "stay": 0, "abstain": 0}
+    deadline = monotonic() + 36.0
+    for player in eligible:
+        vote = provider(_player_model(player), player.profile.persona, "table_vote",
+                        {"current": "holdem", "proposed": target}, ("move", "stay")) if monotonic() < deadline else None
+        votes[vote if vote in ("move", "stay") else "abstain"] += 1
+    return dict(votes, eligible=len(eligible), passed=votes["move"] * 2 > len(eligible))
+
+
 def run_side_table(game, publish, wait, provider=request_choice):
     """Offer one seat per settled Hold'em hand; keep side chips separate."""
     if game.hand_in_progress or game.stage != "Showdown" or game.next_to_act is not None or game.hand_number <= 0:
@@ -165,18 +185,27 @@ def run_side_table(game, publish, wait, provider=request_choice):
     if game.side_table_attempted_hand == hand:
         return False
     game.side_table_attempted_hand = hand
-    deadline = monotonic() + 18.0
     player = game.players[(hand - 1) % len(game.players)]
     if player.eliminated:
         return False
-    model = player.resolved_model
-    if not model or model == "auto":
-        model = player.profile.model
+    model = _player_model(player)
     opponent = next((p for p in game.players if p.seat != player.seat and not p.eliminated), None)
     tables = ("blackjack", "baccarat", "slots", "roulette", "craps", "sic_bo") + (("liars_dice",) if opponent is not None else ())
     game_name = provider(model, player.profile.persona, "choose_table", {}, ("poker_break", *tables))
     if game_name not in tables:
         return False
+
+    totals = _table_vote(game.players, game_name, provider)
+    if game.hand_in_progress or game.hand_number != hand:
+        return False
+    try:
+        publish({"game": "vote", "hand": hand, "target": game_name, **totals})
+        wait(1.8)
+    finally:
+        publish(None)
+    if not totals["passed"] or game.hand_in_progress or game.hand_number != hand:
+        return False
+    deadline = monotonic() + 18.0
 
     def choose(_player_id, context, actions):
         if monotonic() >= deadline:
@@ -226,15 +255,31 @@ def run_side_table(game, publish, wait, provider=request_choice):
         beats = beats_for(result)
     if game.hand_in_progress or game.hand_number != hand:
         return False
+    # The first authored travel route is Atlas to Orbit and back. Other seats
+    # and tables retain their existing cuts until they have verified paths.
+    travel = game_name == "slots" and player.seat == 0 and len(game.players) == 4
+
+    def walk(note):
+        publish({"hand": hand, "game": "slots", "seat": player.seat, "note": note,
+                 "orbit_travel": True, "walk_started_ms": time_ns() // 1_000_000,
+                 "walk_ms": round(ORBIT_TRAVEL_SECONDS * 1000)})
+        wait(ORBIT_TRAVEL_SECONDS)
+
     try:
+        if travel:
+            walk("walk_out")
         for seq, beat in enumerate(beats, 1):
             if game.hand_in_progress or game.hand_number != hand:
                 return False
             frame = {"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat}
             if seats is not None:
                 frame["opponent"] = seats[1]
+            if travel:
+                frame["orbit_travel"] = True
             publish(frame)
             wait(beat_seconds(game_name, beat))
+        if travel and not game.hand_in_progress and game.hand_number == hand:
+            walk("walk_back")
     finally:
         publish(None)
     return True

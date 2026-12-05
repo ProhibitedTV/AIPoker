@@ -10,6 +10,10 @@ const WIDTHS := [1.12, 0.91, 0.96, 1.04]
 const LEAN := [0.17, 0.12, 0.21, 0.15]
 var profile := 0
 var pose_amount := 0.0
+var chair: Node3D
+var pelvis: MeshInstance3D
+var legs: Dictionary = {}
+var traveling := false
 var torso: Node3D
 var helmet: Node3D
 var right_forearm: Node3D
@@ -64,6 +68,8 @@ func build(index: int) -> void:
 	_build_chip()
 
 func update_pose(active: bool, elapsed: float, delta: float) -> void:
+	if traveling:
+		return
 	var blend := 1.0 - exp(-7.0 * clampf(delta,0,0.25))
 	pose_amount = lerpf(pose_amount, 1.0 if active else 0.0, blend)
 	if transfer >= 0.0:
@@ -106,6 +112,54 @@ func apply_pose(elapsed: float) -> void:
 			helmet.rotation.y += 0.31 * beat
 			torso.rotation.x += 0.12 * beat
 	_pose_hands(elapsed)
+
+func pose_orbit_stride(distance: float, stand: float, moving: float) -> void:
+	traveling = true
+	cancel_transfer()
+	var cycle := distance / 1.15
+	var bounce := (1.0-cos(cycle*TAU*2.0))*0.012*moving
+	torso.position.y = lerpf(0.64,0.91,stand) + bounce
+	pelvis.position.y = torso.position.y-0.07
+	torso.rotation = Vector3(lerpf(-0.15,-0.01,stand), sin(cycle*TAU)*0.09*moving, 0)
+	helmet.rotation = Vector3(-0.05,0,0)
+	for side in [-1,1]:
+		var leg: Dictionary = legs[side]
+		var phase := fposmod(cycle + (0.5 if side == 1 else 0.0), 1.0)
+		var swing := clampf((phase-0.58)/0.42,0,1)
+		var fore := lerpf(-0.33, 0.33, phase/0.58) if phase < 0.58 else lerpf(0.33,-0.33,swing)
+		var lift := sin(PI*swing)*0.115*moving
+		var hip: Vector3 = leg["hip"].lerp(Vector3(0.14*side,torso.position.y-0.072,0),stand)
+		var knee: Vector3 = leg["knee"].lerp(Vector3(0.16*side,0.48+lift*0.35,-0.10+fore*0.39*moving),stand)
+		var ankle: Vector3 = leg["ankle"].lerp(Vector3(0.17*side,0.14+lift,fore*moving),stand)
+		var boot: Vector3 = leg["boot"].lerp(Vector3(0.17*side,0.075+lift,fore*moving-0.05),stand)
+		_set_segment(leg["thigh"], hip, knee)
+		_set_segment(leg["shin"], knee, ankle)
+		leg["cap"].position = knee
+		leg["foot"].position = boot
+		var arm: Dictionary = arms[side]
+		var rig := left_forearm if side < 0 else right_forearm
+		var elbow: Vector3 = arm["elbow"].lerp(Vector3(side*0.29,0.13, -fore*0.51*moving),stand)
+		rig.position = elbow
+		rig.rotation = Vector3(0.08*stand,0,0)
+		var hand: Node3D = arm["hand"]
+		hand.position = Vector3(arm["palm"]).lerp(Vector3(0,-0.23,-0.072),stand)
+		_set_segment(arm["upper"],arm["shoulder"],elbow)
+		_set_segment(arm["lower"],Vector3.ZERO,hand.position)
+		arm["elbow_ball"].position = elbow
+
+func _set_segment(node: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var axis := b-a
+	node.position = (a+b)*0.5
+	node.quaternion = Quaternion(Vector3.UP,axis.normalized())
+	node.scale.y = axis.length()/node.mesh.height
+
+func reset_orbit_stride() -> void:
+	if not traveling:
+		return
+	pose_orbit_stride(0,0,0)
+	traveling = false
+	pose_amount = 0.0
+	apply_pose(0)
 
 func react(verb: String) -> void:
 	reaction = verb
@@ -255,23 +309,26 @@ func _table_gap(point: Vector3, radius: float) -> float:
 	return 10.0
 
 func _build_chair() -> void:
+	chair = Node3D.new()
+	chair.name = "PokerChair"
+	add_child(chair)
 	var cushion := Finish.apply(_material("#24222e", 0.91, 0.0),"cloth")
 	var frame := _material("#383645", 0.43, 0.42)
-	var plinth := _taper(self,Vector3(0,0.15,0.13),0.21,0.25,0.29,frame)
+	var plinth := _taper(chair,Vector3(0,0.15,0.13),0.21,0.25,0.29,frame)
 	plinth.scale.z = 0.82
-	_box(self,Vector3(0,0.37,0.06),Vector3(0.64,0.12,0.59),frame)
-	_oval(self,Vector3(0,0.45,0.012),Vector3(0.33,0.075,0.30),cushion)
-	var back := _box(self,Vector3(0,0.68,0.31),Vector3(0.61,0.39,0.115),frame)
+	_box(chair,Vector3(0,0.37,0.06),Vector3(0.64,0.12,0.59),frame)
+	_oval(chair,Vector3(0,0.45,0.012),Vector3(0.33,0.075,0.30),cushion)
+	var back := _box(chair,Vector3(0,0.68,0.31),Vector3(0.61,0.39,0.115),frame)
 	back.rotation.x = 0.155
-	_oval(self,Vector3(0,0.70,0.24),Vector3(0.29,0.23,0.10),cushion)
-	_box(self,Vector3(0,0.59,0.379),Vector3(0.41,0.018,0.011),signal_ink)
+	_oval(chair,Vector3(0,0.70,0.24),Vector3(0.29,0.23,0.10),cushion)
+	_box(chair,Vector3(0,0.59,0.379),Vector3(0.41,0.018,0.011),signal_ink)
 	for side in [-1.0,1.0]:
-		_segment(self,Vector3(0.255*side,0.42,0.12),Vector3(0.305*side,0.65,-0.08),0.033,0.038,frame)
-		_box(self,Vector3(0.306*side,0.645,-0.045),Vector3(0.068,0.058,0.23),cushion)
+		_segment(chair,Vector3(0.255*side,0.42,0.12),Vector3(0.305*side,0.65,-0.08),0.033,0.038,frame)
+		_box(chair,Vector3(0.306*side,0.645,-0.045),Vector3(0.068,0.058,0.23),cushion)
 
 func _build_body() -> void:
 	var broad: float = WIDTHS[profile]
-	_oval(self,Vector3(0,0.57,-0.026),Vector3(0.228*broad,0.14,0.179),joint)
+	pelvis = _oval(self,Vector3(0,0.57,-0.026),Vector3(0.228*broad,0.14,0.179),joint)
 	var core := _taper(torso,Vector3(0,0.22,0),0.247*broad,0.167*broad,0.37,shell)
 	core.scale.z = 0.68
 	_oval(torso,Vector3(0,0.395,-0.012),Vector3(0.252*broad,0.15,0.158),shell)
@@ -283,10 +340,13 @@ func _build_body() -> void:
 	for side in [-1.0,1.0]:
 		var hip := Vector3(0.13*side,0.55,-0.07)
 		var knee := Vector3(0.203*side,0.47,-0.39)
-		_segment(self,hip,knee,0.109,0.094,shell)
-		_oval(self,knee,Vector3(0.101,0.108,0.105),inlay)
-		_segment(self,knee,Vector3(0.211*side,0.14,-0.345),0.088,0.058,joint)
-		_oval(self,Vector3(0.219*side,0.075,-0.400),Vector3(0.073,0.069,0.118),shell)
+		var ankle := Vector3(0.211*side,0.14,-0.345)
+		var boot := Vector3(0.219*side,0.075,-0.400)
+		legs[int(side)] = {"hip":hip, "knee":knee, "ankle":ankle, "boot":boot,
+			"thigh":_segment(self,hip,knee,0.109,0.094,shell),
+			"cap":_oval(self,knee,Vector3(0.101,0.108,0.105),inlay),
+			"shin":_segment(self,knee,ankle,0.088,0.058,joint),
+			"foot":_oval(self,boot,Vector3(0.073,0.069,0.118),shell)}
 		var shoulder := Vector3(0.224*broad*side,0.396,0.005)
 		var elbow := Vector3(0.310*side,0.205,-0.138)
 		var wrist := Vector3(0.222*side,0.291,-0.438)

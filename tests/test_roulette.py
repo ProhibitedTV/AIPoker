@@ -45,16 +45,18 @@ def test_side_offer_respects_model_and_poker_stacks(choice):
             if phase == "choose_table":
                 assert "roulette" in allowed
                 return "roulette"
+            if phase == "table_vote":
+                return "move"
             assert phase == "roulette" and tuple(allowed) == PICKS
             assert context == {"fictional_stake": 10, "wheel": "single_zero"}
             return choice
         played = run_side_table(game, frames.append, lambda _: None, provider)
         assert played == (choice == "number_0")
         if played:
-            assert [f["seq"] for f in frames[:-1]] == [1, 2, 3]
+            assert [f["seq"] for f in frames[2:-1]] == [1, 2, 3]
             assert frames[-1] is None and frames[-2]["settled"]
         else:
-            assert not frames
+            assert [f["game"] if f else None for f in frames] == ["vote", None]
         assert not run_side_table(game, frames.append, lambda _: None, provider)
         assert [p.chips for p in game.players] == before
     finally:
