@@ -1,6 +1,7 @@
 extends Node3D
 ## World-space rooms, shared concourse and future cast approach routes.
 ## Geometry is static; no teleporting or duplicating AI actors.
+const WallGallery = preload("res://wall_gallery.gd")
 const Finish = preload("res://surface_finish.gd")
 const CasinoFloor = preload("res://casino_floor.gd")
 const DicePit = preload("res://dice_pit.gd")
@@ -15,6 +16,7 @@ const WALKER_RADIUS := 0.30
 var walls: Array[Rect2] = []
 var fixtures: Array[OmniLight3D] = []
 var keys: Array[SpotLight3D] = []
+var gallery: Node3D
 var acoustic: StandardMaterial3D
 var graphite: StandardMaterial3D
 var bronze: StandardMaterial3D
@@ -155,6 +157,9 @@ func _ready() -> void:
 	for table in [CasinoFloor.BLACKJACK, CasinoFloor.BACCARAT, RouletteSet.LOCATION, DicePit.LOCATION]:
 		_table_key(table, "#fff0df", 0.89)
 	_table_key(GHOST_TABLE, "#edf4ff", 0.55)
+	gallery = WallGallery.new()
+	gallery.name = "WallGallery"
+	add_child(gallery)
 
 func _sconce(at: Vector3, accent: Material) -> void:
 	var inset := -signf(at.x)
@@ -184,6 +189,7 @@ func route(room: String) -> PackedVector3Array:
 	return PackedVector3Array([Vector3(0,0,7.2),Vector3(0,0,z),Vector3(x,0,z)])
 
 func smoke() -> void:
+	gallery.smoke()
 	assert(ROOM_BOUNDS.size() == 3 and fixtures.size() == 8 and keys.size() == 5)
 	for key in ROOM_BOUNDS:
 		var points := route(key)

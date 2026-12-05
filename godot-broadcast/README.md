@@ -310,3 +310,9 @@ material response, and story-specific surface detail as separate review
 passes. Repeat any pass that fails in the actual native camera; a Blender
 viewport or a pass count alone does not qualify an asset. The existing
 Rainline bodies are built in Godot, and use the same native visual review.
+
+### Wall gallery
+
+The Pit, Orbit Arcade and Ghost Lounge each carry a framed original print.
+See [art provenance and capture instructions](art/README.md). The gallery
+does not change the broadcast camera timings, light budget, or pathing.
