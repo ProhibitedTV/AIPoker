@@ -1050,6 +1050,21 @@ func _present_card(rank: Label3D, show_card: bool, show_face: bool) -> void:
 	if card.material_override != material:
 		card.material_override = material
 
+func _apply_rtx_effects(environment: Environment) -> void:
+	# Keep bloom on overbright fixtures and leave the table graphics and canvas crisp.
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.44
+	environment.glow_strength = 0.72
+	environment.glow_bloom = 0.0
+	environment.glow_hdr_threshold = 1.16
+	environment.glow_hdr_scale = 1.0
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	environment.ssao_enabled = true
+	environment.ssao_radius = 0.78
+	environment.ssao_intensity = 1.13
+	environment.ssao_power = 1.40
+	# No SSR, volumetric fog, SDFGI or additional shadow maps in this preset.
+
 func _build_room() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
@@ -1057,6 +1072,12 @@ func _build_room() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#a7bddc")
 	environment.ambient_light_energy = 0.72
+	if "--rtx-effects" in OS.get_cmdline_user_args():
+		if RenderingServer.get_current_rendering_method() == "forward_plus":
+			_apply_rtx_effects(environment)
+			print("RAINLINE RENDER: Forward+ cinematic effects active")
+		else:
+			print("RAINLINE RENDER: cinematic effects off (Forward+ unavailable)")
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
@@ -1304,6 +1325,10 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	var profile := Environment.new()
+	_apply_rtx_effects(profile)
+	assert(profile.glow_enabled and profile.glow_hdr_threshold > 1.0 and profile.glow_bloom == 0.0)
+	assert(profile.ssao_enabled and not profile.ssr_enabled and not profile.volumetric_fog_enabled)
 	var sign_mesh := get_node("RainlineWordmark") as MeshInstance3D
 	var sign_texture := (sign_mesh.material_override as StandardMaterial3D).albedo_texture
 	assert(sign_texture.get_size() == Vector2(1200, 200) and sign_texture.get_image().has_mipmaps())

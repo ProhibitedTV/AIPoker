@@ -1,6 +1,10 @@
 extends Node3D
 ## World-space rooms, shared concourse and future cast approach routes.
 ## Geometry is static; no teleporting or duplicating AI actors.
+const Finish = preload("res://surface_finish.gd")
+const CasinoFloor = preload("res://casino_floor.gd")
+const DicePit = preload("res://dice_pit.gd")
+const RouletteSet = preload("res://roulette_set.gd")
 const GHOST_TABLE := Vector3(-5.3,0,19.2)
 const CONCOURSE := Rect2(-1.35,8.4,2.70,14.6)
 const ROOM_BOUNDS := {
@@ -10,6 +14,7 @@ const ROOM_BOUNDS := {
 const WALKER_RADIUS := 0.30
 var walls: Array[Rect2] = []
 var fixtures: Array[OmniLight3D] = []
+var keys: Array[SpotLight3D] = []
 var graphite: StandardMaterial3D
 var bronze: StandardMaterial3D
 var cyan: StandardMaterial3D
@@ -74,14 +79,14 @@ func _portal(x: float, z: float, words: String, tint: StandardMaterial3D) -> voi
 
 func _ready() -> void:
 	graphite = _mat("#202633",0.32)
-	bronze = _mat("#9d7556",0.62)
+	bronze = Finish.apply(_mat("#b68d66",0.58), "metal")
 	cyan = _mat("#55cee3",0.18,0.65)
 	violet = _mat("#b96de6",0.15,0.70)
 	amber = _mat("#e5b77b",0.28,0.60)
-	var carpet := _mat("#332a40")
-	var pit_felt := _mat("#243c3b")
-	var lounge := _mat("#30253d")
-	var deck := _mat("#1b2430")
+	var carpet := Finish.apply(_mat("#403550"), "cloth")
+	var pit_felt := Finish.apply(_mat("#344d49"), "cloth")
+	var lounge := Finish.apply(_mat("#43334e"), "cloth")
+	var deck := Finish.apply(_mat("#273144"), "rubber")
 	_box(Vector3(0,-0.105,15.9),Vector3(18.4,0.21,15.0),deck)
 	for key in ROOM_BOUNDS:
 		var rect: Rect2 = ROOM_BOUNDS[key]
@@ -129,11 +134,30 @@ func _ready() -> void:
 		_box(GHOST_TABLE+Vector3(x,0.25,0),Vector3(0.58,0.50,0.60),graphite)
 		_box(GHOST_TABLE+Vector3(x,0.53,0),Vector3(0.53,0.10,0.55),lounge)
 		_box(GHOST_TABLE+Vector3(x+signf(x)*0.27,0.77,0),Vector3(0.09,0.40,0.58),lounge)
-	_light(Vector3(-5.3,2.9,19.2),Color("#e2c7ff"),1.6,3.4)
+	_light(Vector3(-5.3,2.54,19.2),Color("#c38cff"),1.46,3.4)
+	_light(Vector3(-6.45,2.72,11.42),Color("#6ce2ff"),1.30,3.5)
+	_light(Vector3(-3.80,2.68,12.81),Color("#ed82bf"),1.12,3.2)
 	_light(Vector3(7.0,2.7,18.0),Color("#ffe1b8"),1.45,3.2)
 	_light(Vector3(5.0,2.7,21.0),Color("#c7f2dd"),1.45,3.2)
 	_light(Vector3(0,2.9,13.1),Color("#a9d8ef"),0.8,3.8)
 	_light(Vector3(0,2.9,19.0),Color("#dcc4f6"),0.8,3.8)
+	_light(Vector3(0,2.86,9.72),Color("#a9d8ef"),1.05,3.65)
+	for table in [CasinoFloor.BLACKJACK, CasinoFloor.BACCARAT, RouletteSet.LOCATION, DicePit.LOCATION]:
+		_table_key(table, "#fff0df", 0.89)
+	_table_key(GHOST_TABLE, "#edf4ff", 0.55)
+
+func _table_key(at: Vector3, tint: String, height: float) -> void:
+	var lamp := SpotLight3D.new()
+	lamp.position = at + Vector3(-0.50, 2.73, 1.04)
+	lamp.light_color = Color(tint)
+	lamp.light_energy = 2.15
+	lamp.spot_range = 3.70
+	lamp.spot_angle = 37.0
+	lamp.spot_angle_attenuation = 1.40
+	lamp.shadow_enabled = false
+	add_child(lamp)
+	lamp.look_at(to_global(at + Vector3(0,height,0)))
+	keys.append(lamp)
 
 func route(room: String) -> PackedVector3Array:
 	# Shared centerline ending in each room's clear threshold, not a seat.
@@ -142,7 +166,7 @@ func route(room: String) -> PackedVector3Array:
 	return PackedVector3Array([Vector3(0,0,7.2),Vector3(0,0,z),Vector3(x,0,z)])
 
 func smoke() -> void:
-	assert(ROOM_BOUNDS.size() == 3 and fixtures.size() == 5)
+	assert(ROOM_BOUNDS.size() == 3 and fixtures.size() == 8 and keys.size() == 5)
 	for key in ROOM_BOUNDS:
 		var points := route(key)
 		var bounds: Rect2 = ROOM_BOUNDS[key]
@@ -156,6 +180,8 @@ func smoke() -> void:
 					assert(not wall.grow(WALKER_RADIUS).has_point(Vector2(p.x,p.z)))
 	for lamp in fixtures:
 		assert(not lamp.shadow_enabled and lamp.omni_range <= 3.8)
+	for lamp in keys:
+		assert(not lamp.shadow_enabled and lamp.spot_range <= 3.8)
 	print("VENUE SMOKE PASS: three enclosed rooms, clear concourse and thresholds, bounded local lights")
 
 # Explicit display destinations; no actor movement yet.
