@@ -185,32 +185,45 @@ def run_side_table(game, publish, wait, provider=request_choice):
     if game.side_table_attempted_hand == hand:
         return False
     game.side_table_attempted_hand = hand
+    if not game.players:
+        return False
     player = game.players[(hand - 1) % len(game.players)]
     if player.eliminated:
         return False
+
+    def still_settled():
+        return (not game.hand_in_progress and game.hand_number == hand
+                and game.stage == "Showdown" and game.next_to_act is None
+                and not player.eliminated and any(p is player for p in game.players))
+
+    def guarded_provider(*args):
+        if not still_settled():
+            return None
+        reply = provider(*args)
+        return reply if still_settled() else None
     model = _player_model(player)
     opponent = next((p for p in game.players if p.seat != player.seat and not p.eliminated), None)
     tables = ("blackjack", "baccarat", "slots", "roulette", "craps", "sic_bo") + (("liars_dice",) if opponent is not None else ())
-    game_name = provider(model, player.profile.persona, "choose_table", {}, ("poker_break", *tables))
+    game_name = guarded_provider(model, player.profile.persona, "choose_table", {}, ("poker_break", *tables))
     if game_name not in tables:
         return False
 
-    totals = _table_vote(game.players, game_name, provider)
-    if game.hand_in_progress or game.hand_number != hand:
+    totals = _table_vote(game.players, game_name, guarded_provider)
+    if not still_settled():
         return False
     try:
         publish({"game": "vote", "hand": hand, "target": game_name, **totals})
         wait(1.8)
     finally:
         publish(None)
-    if not totals["passed"] or game.hand_in_progress or game.hand_number != hand:
+    if not totals["passed"] or not still_settled():
         return False
     deadline = monotonic() + 18.0
 
     def choose(_player_id, context, actions):
         if monotonic() >= deadline:
             return None
-        return provider(model, player.profile.persona, game_name, context, actions)
+        return guarded_provider(model, player.profile.persona, game_name, context, actions)
 
     rng = random.Random(f"{game.rng_seed}:rainline-side-table:{hand}:{game_name}")
     seats = None
@@ -218,7 +231,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
         rival_model = opponent.resolved_model
         if not rival_model or rival_model == "auto":
             rival_model = opponent.profile.model
-        if monotonic() >= deadline or provider(rival_model, opponent.profile.persona,
+        if monotonic() >= deadline or guarded_provider(rival_model, opponent.profile.persona,
                 "dice_invite", {}, ("join", "pass")) != "join":
             return False
         seats = (player.seat, opponent.seat)
@@ -228,7 +241,9 @@ def run_side_table(game, publish, wait, provider=request_choice):
                 return None
             ready_model, persona = ((model, player.profile.persona) if seat == player.seat
                                     else (rival_model, opponent.profile.persona))
-            return provider(ready_model, persona, "dice", context, actions)
+            if opponent.eliminated or not any(p is opponent for p in game.players):
+                return None
+            return guarded_provider(ready_model, persona, "dice", context, actions)
 
         beats = dice_beats(rng, seats, choose_dice)
     elif game_name == "slots":
@@ -253,7 +268,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
         if not result:
             return False
         beats = beats_for(result)
-    if game.hand_in_progress or game.hand_number != hand:
+    if not still_settled():
         return False
     # The first authored travel route is Atlas to Orbit and back. Other seats
     # and tables retain their existing cuts until they have verified paths.
@@ -269,7 +284,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
         if travel:
             walk("walk_out")
         for seq, beat in enumerate(beats, 1):
-            if game.hand_in_progress or game.hand_number != hand:
+            if not still_settled():
                 return False
             frame = {"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat}
             if seats is not None:
@@ -278,8 +293,12 @@ def run_side_table(game, publish, wait, provider=request_choice):
                 frame["orbit_travel"] = True
             publish(frame)
             wait(beat_seconds(game_name, beat))
-        if travel and not game.hand_in_progress and game.hand_number == hand:
+        if not still_settled():
+            return False
+        if travel:
             walk("walk_back")
+            if not still_settled():
+                return False
     finally:
         publish(None)
     return True

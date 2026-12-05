@@ -131,7 +131,7 @@ def parse_args(argv=None):
     parser.add_argument("--config", default="config.json", help="JSON settings file")
     parser.add_argument("--broadcast-3d", action="store_true",
                         help="Run the four-seat Rainline engine and local Godot feed (no legacy viewer)")
-    parser.add_argument("--3d-side-tables", dest="side_tables_3d", action="store_true", help="Offer AI-only fictional blackjack, baccarat or slots between Hold’em hands")
+    parser.add_argument("--3d-side-tables", dest="side_tables_3d", action="store_true", help="Offer seven AI-only fictional side games between settled Hold’em hands")
     parser.add_argument("--model-lounge-orders", action="store_true", help="Let one local AI per settled four-seat headless hand order a fictional drink or pass")
     parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
     parser.add_argument("--stage-delay", type=float, help="Seconds between game stages")
@@ -386,7 +386,14 @@ def run_headless(game, settings):
             # Finish Mira-7’s delivery before a side-room cut can take the camera.
             if ordered:
                 _sleep_ms(4100)
-            run_side_table(game, publish_side_table, time.sleep)
+            try:
+                run_side_table(game, publish_side_table, time.sleep)
+            except KeyboardInterrupt:
+                raise
+            except Exception as exc:
+                # Optional presentation must not terminate a settled poker session.
+                publish_side_table(None)
+                safe_print(f"Rainline side-game skipped: {type(exc).__name__}", file=sys.stderr)
         _sleep_ms(max(delay, 4100) if ordered and not settings.side_tables_3d else delay)
 
 

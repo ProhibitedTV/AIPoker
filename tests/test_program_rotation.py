@@ -140,3 +140,20 @@ def test_checkpoint_restores_active_rotation_segment():
 
         assert restored.variety_snapshot()["segment_id"] == "cash_ante"
         assert (restored.small_blind, restored.big_blind, restored.ante) == (15, 30, 5)
+
+
+def test_malformed_rotation_numbers_and_container_use_safe_defaults():
+    from program_rotation import normalize_variety_segments
+
+    for malformed in (42, "invalid", {"id": "wrong shape"}, None):
+        assert normalize_variety_segments(malformed)[0]["id"] == "championship_sng"
+    segments = normalize_variety_segments([
+        {"id": "bad", "mode": "cash", "ante": "not a number", "small_blind": float("inf"),
+         "duration_hands": float("inf"), "starting_chips": None},
+        {"id": "bad", "mode": "cash", "ante": -9},
+        {"id": "bad", "mode": "cash", "ante": "5"},
+    ])
+    assert segments[0]["ante"] == 0 and segments[0]["small_blind"] == 10
+    assert segments[0]["duration_hands"] == 24 and segments[0]["starting_chips"] == 2000
+    assert [s["ante"] for s in segments] == [0, 0, 5]
+    assert len({s["id"] for s in segments}) == 3
