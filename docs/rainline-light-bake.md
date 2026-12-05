@@ -1,35 +1,39 @@
-# Rainline architectural light-bake rehearsal
+# Rainline architectural light bake
 
-The native Godot bake covers the foyer, original game rooms, and Grand
-Concourse extension. It reuses the running room's floors, walls, and
-ceilings rather than making a second layout. Art faces, signs, reels, hands,
-gaming surfaces and characters stay on their existing live paths. The
-15 warm/cool wash lights only exist in the workshop; there are no new
-runtime lamps. The normal launch stays unchanged.
+Forward+ (`python scripts/start_rainline.py --rtx`) applies the bundled
+Godot LightmapGI data to 56 static floors, walls, and ceilings. The placed
+art, signs, slots, cards, tables, cast and their dynamic lights keep their
+existing paths. The extra 20 wash sources exist only in the offline
+workshop. The broadcast does not create these lights or enable real-time
+GI. The lighter corridor uses localized fill rather than raising the
+whole venue's exposure.
 
-## Generate and preview independently of a stream
+The Compatibility renderer is unchanged. Use `--rtx --no-baked-venue`
+to compare against live-only architectural lighting without changing
+other Forward+ effects. If the shipped bake is missing or does not match
+the layout, the normal Forward+ launch warns and continues with live
+lighting; native CI demands that the bundle load successfully.
 
-1. Copy `scripts/rainline_bake_workshop` to a temporary directory outside the
-   checkout. Never open the template in-place.
-2. Stage the bake-only scene and layout fingerprint using Godot 4.7.2:
+## Rebuild away from a live stream
+
+1. Copy `scripts/rainline_bake_workshop` to a temporary directory outside
+   the checkout. Never open the template in-place.
+2. Generate the bake-only scene and layout fingerprint with Godot 4.7.2:
    `godot --headless --path godot-broadcast -- --stage-light-bake=/absolute/workshop/venue.tscn`.
-3. Run the editor workshop with Vulkan:
+3. Run the editor workshop using Vulkan:
    `godot --editor --disable-render-loop --rendering-method mobile --language en --path /absolute/workshop venue.tscn`.
-   The workshop uses Godot's Bake Lightmaps command and also writes a
-   self-contained `venue.res`; success logs `LIGHTMAP_BUNDLE: 0`.
-4. Copy the resulting `venue.res` and `venue.sha256` to
-   `godot-broadcast/local-bake/` (ignored by Git).
-5. Use Forward+ to capture the same fixture twice, with and without
-   `--preview-light-bake=res://local-bake/venue.res`. For example:
+   The workshop activates Godot's Bake Lightmaps tool. Success prints
+   `LIGHTMAP_BUNDLE: 0`, and `venue.res` is a self-contained bundle.
+4. Put `venue.res` and `venue.sha256` in `godot-broadcast/local-bake/`
+   (ignored). Preview it with
+   `--preview-light-bake=res://local-bake/venue.res` after Godot's `--`.
+5. Compare Grand Concourse, the Pit and the art rooms from identical
+   cameras. Inspect floor exposure, seams, dark-room thresholds, table
+   readability and unchanged animated signs. Once accepted, copy those
+   same two files as `godot-broadcast/lighting/rainline.res` and
+   `godot-broadcast/lighting/rainline.sha256`.
 
-   ```text
-   godot --path godot-broadcast --rendering-method forward_plus -- --rtx-effects --preview-light-bake=res://local-bake/venue.res --capture=art_salon:/absolute/after.png
-   ```
-
-The preview checks the layout fingerprint and receiver list before applying
-a bake. Compatibility mode is unchanged and does not apply bake data.
-Rebake after moving surfaces or changing the light palette. Review wall
-edges, light leaks, art legibility and the table exposure before broadening.
-Software Vulkan images verify visual behavior, not RTX 3060 throughput.
-Measure OBS rendering/encoding drops and Ollama latency together before
-considering the bake for a long broadcast.
+Software Vulkan validates visual behavior, not RTX 3060 performance.
+Anubis qualification remains a recording-only OBS run with a resident
+Ollama model. Compare the 30 FPS capped presets, render/encode drops and
+model responsiveness before considering 60 FPS.

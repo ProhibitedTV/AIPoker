@@ -61,7 +61,8 @@ def plan(suite, extras=False):
     elif suite == "cast-fit":
         selected = tuple((f"cast{i}", f"cast{i}", ()) for i in range(4)) + (("orbit_walk", "orbit_walk", ()),)
     elif suite == "lighting":
-        selected = (VENUE[1], ("side_craps", "side_craps", ()), VENUE[2], VENUE[3])
+        selected = (VENUE[1], ("side_craps", "side_craps", ()), VENUE[2], VENUE[3],
+                    ("plan_spine", "plan_spine", ()), ("art_salon", "art_salon", ()))
     elif suite == "all":
         selected = base + tuple((shot, shot, ()) for shot in ALL_EXTRA) + SIDE_GAMES + VENUE
     else:
@@ -93,7 +94,7 @@ def capture(godot, project, output, shot, *, rtx=False):
             command += ["--rendering-method", "forward_plus", "--rendering-driver", "vulkan"]
         command += ["--", f"--capture={angle}:{fresh.resolve().as_posix()}", *flags]
         if rtx:
-            command.append("--rtx-effects")
+            command.extend(("--rtx-effects", "--require-venue-bake"))
         result = subprocess.run(command, capture_output=True, text=True, timeout=120 if rtx else 60)
         print(result.stdout, end="")
         combined = result.stdout + "\n" + result.stderr
@@ -104,6 +105,9 @@ def capture(godot, project, output, shot, *, rtx=False):
             raise RuntimeError(f"{name}: {combined}")
         if rtx and "RAINLINE RENDER: Forward+ cinematic effects active" not in result.stdout:
             raise RuntimeError(f"{name}: Forward+ cinematic profile did not activate")
+        if rtx and not re.search(r"^RAINLINE BAKE ACTIVE: [1-9][0-9]* mapped static receivers",
+                                 result.stdout, re.MULTILINE):
+            raise RuntimeError(f"{name}: bundled architectural light bake did not activate")
         if not fresh.is_file():
             raise RuntimeError(f"{name}: Godot reported success but produced no new PNG")
         evidence = png_evidence(fresh)

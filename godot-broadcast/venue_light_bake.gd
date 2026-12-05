@@ -1,5 +1,6 @@
 extends RefCounted
-## Offline venue experiment. Only the animated show uses its normal live paths.
+## Offline architectural lighting with a bounded, Forward+ runtime path.
+const SHIPPED_DATA := "res://lighting/rainline.res"
 const SET_NAME := "BakedArchitecture"
 const LIGHTS := [
 	[Vector3(-7.0,3.18,3.68),"#fed1a2",2.9,4.5],
@@ -17,6 +18,12 @@ const LIGHTS := [
 	[Vector3(-6.28,2.74,38.73),"#bbc8f0",2.2,4.8],
 	[Vector3(4.52,2.86,43.14),"#a7deed",2.45,4.65],
 	[Vector3(-5.97,2.83,43.2),"#9bcbd6",1.5,4.4],
+	# Dedicated floor washes follow the ceiling rhythm; they are not live lamps.
+	[Vector3(0,2.45,24.0),Color(0.77,0.85,1.0),1.25,5.8],
+	[Vector3(0,2.45,28.2),Color(0.79,0.88,1.0),1.17,5.8],
+	[Vector3(0,2.45,32.0),Color(0.83,0.87,1.0),1.14,5.8],
+	[Vector3(0,2.45,36.1),Color(0.85,0.83,0.99),1.14,5.8],
+	[Vector3(0,2.45,39.8),Color(0.81,0.88,1.0),1.22,5.8],
 ]
 
 static func candidates(roots: Array) -> Array[MeshInstance3D]:
@@ -72,7 +79,7 @@ static func author(scene: Node3D, nodes: Array[MeshInstance3D], filename: String
 		var lamp := OmniLight3D.new()
 		lamp.name = "ArchitecturalWash%02d" % i
 		lamp.position = spec[0]
-		lamp.light_color = Color(spec[1])
+		lamp.light_color = spec[1] if spec[1] is Color else Color(spec[1])
 		lamp.light_energy = spec[2]
 		lamp.omni_range = spec[3]
 		lamp.light_bake_mode = Light3D.BAKE_STATIC
@@ -80,14 +87,15 @@ static func author(scene: Node3D, nodes: Array[MeshInstance3D], filename: String
 		lamp.owner = staged
 	var gi := LightmapGI.new()
 	gi.name = "LightmapGI"
-	gi.quality = LightmapGI.BAKE_QUALITY_LOW
+	gi.quality = LightmapGI.BAKE_QUALITY_MEDIUM
 	gi.bounces = 2
-	gi.use_denoiser = false
+	gi.use_denoiser = true
+	gi.denoiser_strength = 0.18
 	gi.max_texture_size = 2048
 	gi.generate_probes_subdiv = LightmapGI.GENERATE_PROBES_DISABLED
 	gi.environment_mode = LightmapGI.ENVIRONMENT_MODE_CUSTOM_COLOR
 	gi.environment_custom_color = Color("#a7bddc")
-	gi.environment_custom_energy = 0.48
+	gi.environment_custom_energy = 0.66
 	staged.add_child(gi)
 	gi.owner = staged
 	var pack := PackedScene.new()
@@ -104,6 +112,8 @@ static func author(scene: Node3D, nodes: Array[MeshInstance3D], filename: String
 	return result
 
 static func activate(scene: Node3D, nodes: Array[MeshInstance3D], filename: String) -> int:
+	if filename.is_empty() or not ResourceLoader.exists(filename):
+		return ERR_FILE_NOT_FOUND
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		return ERR_UNAVAILABLE
 	var witness := filename.get_basename()+".sha256"
@@ -114,6 +124,9 @@ static func activate(scene: Node3D, nodes: Array[MeshInstance3D], filename: Stri
 		return ERR_INVALID_DATA
 	# LightmapGIData stores receiver paths relative to the GI node, not
 	# the containing scene. Compare the complete set regardless of order.
+	for texture in data.lightmap_textures:
+		if not texture or texture.get_width() <= 0 or texture.get_height() <= 0 or texture.get_layers() <= 0:
+			return ERR_INVALID_DATA
 	var expected: Dictionary = {}
 	for i in range(nodes.size()):
 		expected[NodePath("../"+receiver_name(i))] = true

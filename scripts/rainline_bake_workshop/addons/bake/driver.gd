@@ -51,9 +51,9 @@ func _run() -> void:
 				baked_texture.create_from_images(layers)
 				inline_textures.append(baked_texture)
 			data.lightmap_textures = inline_textures
-			print("LIGHTMAP_BUNDLE: ",ResourceSaver.save(data,"res://venue.res")," receivers=",data.get_user_count())
-			EditorInterface.save_scene()
-			get_tree().quit()
+			var saved := ResourceSaver.save(data,"res://venue.res")
+			print("LIGHTMAP_BUNDLE: ",saved," receivers=",data.get_user_count())
+			get_tree().quit(0 if saved == OK else 4)
 			return
 		await get_tree().create_timer(0.1).timeout
 	push_error("No baked data")
