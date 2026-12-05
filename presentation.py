@@ -68,6 +68,7 @@ def build_presentation_snapshot(
     voice_cues_enabled=True,
     lounge=None,
     casino=None,
+    separate_pot_awards=False,
 ):
     """Return non-authoritative visual direction for the stream overlay.
 
@@ -146,7 +147,7 @@ def build_presentation_snapshot(
         spotlights = [chip_leader.get("id")] if chip_leader else []
         intensity = 28
 
-    recap = _recap_payload(players, winners, tournament, commentary, action_history)
+    recap = _recap_payload(players, winners, tournament, commentary, action_history, separate_pot_awards)
     bumper = _bumper_payload(
         players=players,
         winners=winners,
@@ -516,7 +517,7 @@ def _compact_venue_text(value, fallback, limit):
     return text[: max(1, int(limit))]
 
 
-def _recap_payload(players, winners, tournament, commentary, action_history):
+def _recap_payload(players, winners, tournament, commentary, action_history, separate_pot_awards):
     amount = sum(_won_amount(player.get("action")) for player in winners)
     hand = ""
     if winners:
@@ -550,6 +551,7 @@ def _recap_payload(players, winners, tournament, commentary, action_history):
         "hand": hand,
         "amount": amount,
         "detail": detail,
+        "separate_pot_awards": bool(separate_pot_awards),
         "next": next_label,
         "standings": standings,
     }
@@ -594,7 +596,7 @@ def _bumper_payload(
         return disabled
 
     amount = int(recap.get("amount", 0) or 0)
-    split = len(winners) > 1
+    split = len(winners) > 1 and not recap.get("separate_pot_awards")
     all_in_hand = any(str(record.get("action", "")).lower() == "all_in" for record in (action_history or []))
     winner = winners[0] if winners else None
     leader = max(
@@ -1088,6 +1090,9 @@ def _retention_payload(
         hand = recap.get("hand") or "the winning hand"
         retention_headline = f"{names} cashes the pot" if len(winners) == 1 else f"{names} split the pot"
         viewer_hook = f"{hand}; {amount:,} fictional chips awarded." if amount else f"{hand}; the table is resetting."
+        if recap.get("separate_pot_awards"):
+            retention_headline = "Main and side pots awarded"
+            viewer_hook = recap.get("detail") or viewer_hook
         priority = 90
     elif all_ins:
         beat_type = "all_in_race"
@@ -1262,6 +1267,8 @@ def _lower_third_payload(
     elif display_mode == "winner" and recap.get("winners"):
         names = " + ".join(item.get("name", "Winner") for item in recap.get("winners", []))
         headline = f"{names} wins the hand" if len(recap.get("winners", [])) == 1 else f"{names} split the pot"
+        if recap.get("separate_pot_awards"):
+            headline = "Main and side pots awarded"
         explainer = recap.get("detail") or explainer
     elif display_mode == "table" and retention.get("beat_type") in {"new_viewer_primer", "follow_prompt", "rivalry_heat", "room_transition"}:
         headline = retention.get("headline") or headline
@@ -1607,7 +1614,8 @@ def _spectator_ticker_events(
         amount = int(recap.get("amount", 0) or 0)
         hand = recap.get("hand") or "the winning hand"
         verb = "split" if len(winners) > 1 else "wins"
-        add("WINNER", f"{names} {verb} {amount:,} with {hand}.", "showdown", "winner", 98)
+        copy = recap.get("detail") if recap.get("separate_pot_awards") else None
+        add("WINNER", copy or f"{names} {verb} {amount:,} with {hand}.", "showdown", "winner", 98)
     elif stage_key == "showdown":
         add("SHOWDOWN", "Cards are exposed; best five-card hand takes each eligible pot.", "showdown", "street", 86)
 
