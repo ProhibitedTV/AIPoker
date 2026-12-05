@@ -19,7 +19,7 @@ from settings import default_profiles
 from side_tables import run_side_table
 from scripts.summarize_rainline_telemetry import summarize
 
-GAMES = ("slots", "blackjack", "baccarat", "liars_dice", "roulette", "craps", "sic_bo")
+GAMES = ("slots", "blackjack", "baccarat", "roulette", "liars_dice", "craps", "sic_bo")
 
 
 def main():
@@ -104,19 +104,19 @@ def main():
                 worker = Thread(target=drive)
                 worker.start()
                 for hand, key in enumerate(GAMES, 1):
-                    expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}", timeout=22)
+                    expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}", timeout=32)
                     expect("LOUNGE CLEAR", forbidden=f"side_{key} hand={hand}")
                     expect("4 / 4 FOR THE MOVE   /   APPROVED")
-                    if key in ("slots", "blackjack"):
+                    if hand <= 4:
                         expect(f"orbit_walk hand={hand} fresh=true ranks=0", forbidden="AI CHOSE TO SPIN")
-                    expect(f"side_{key} hand={hand} fresh=true", timeout=20 if key in ("slots", "blackjack") else 15)
+                    expect(f"side_{key} hand={hand} fresh=true", timeout=32 if hand <= 4 else 15)
                     expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=35 if key == "craps" else 15)
-                    if key in ("slots", "blackjack"):
+                    if hand <= 4:
                         expect("RETURNING TO HOLD’EM")
                 expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}")
                 worker.join(7)
                 assert not worker.is_alive() and not issues, issues
-                print("PASS: seven voted Godot handoffs, Atlas and Vega out and back, one camera, resumed poker; decisions were fixtures")
+                print("PASS: seven voted Godot handoffs, all four characters out and back, one camera, resumed poker; decisions were fixtures")
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
