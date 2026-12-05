@@ -50,11 +50,11 @@ def request_choice(model, persona, phase, information, allowed):
             if result.status_code != 200:
                 return None
             raw = result.json()["message"]["content"]
-            if len(raw) <= 256:
+            if isinstance(raw, str) and len(raw) <= 256:
                 action = json.loads(raw, object_pairs_hook=_single_action).get("action")
                 if isinstance(action, str) and action in allowed:
                     return action
-    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError):
+    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError, RecursionError):
         return None
     return None
 
@@ -173,6 +173,8 @@ def _table_vote(players, target, provider):
     for player in eligible:
         vote = provider(_player_model(player), player.profile.persona, "table_vote",
                         {"current": "holdem", "proposed": target}, ("move", "stay")) if monotonic() < deadline else None
+        if monotonic() >= deadline:
+            vote = None
         votes[vote if vote in ("move", "stay") else "abstain"] += 1
     return dict(votes, eligible=len(eligible), passed=votes["move"] * 2 > len(eligible))
 
@@ -196,11 +198,13 @@ def run_side_table(game, publish, wait, provider=request_choice):
                 and game.stage == "Showdown" and game.next_to_act is None
                 and not player.eliminated and any(p is player for p in game.players))
 
-    def guarded_provider(*args):
-        if not still_settled():
+    def guarded_provider(*args, deadline=None):
+        if not still_settled() or (deadline is not None and monotonic() >= deadline):
             return None
         reply = provider(*args)
-        return reply if still_settled() else None
+        if not still_settled() or (deadline is not None and monotonic() >= deadline):
+            return None
+        return reply
     model = _player_model(player)
     opponent = next((p for p in game.players if p.seat != player.seat and not p.eliminated), None)
     tables = ("blackjack", "baccarat", "slots", "roulette", "craps", "sic_bo") + (("liars_dice",) if opponent is not None else ())
@@ -223,7 +227,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
     def choose(_player_id, context, actions):
         if monotonic() >= deadline:
             return None
-        return guarded_provider(model, player.profile.persona, game_name, context, actions)
+        return guarded_provider(model, player.profile.persona, game_name, context, actions, deadline=deadline)
 
     rng = random.Random(f"{game.rng_seed}:rainline-side-table:{hand}:{game_name}")
     seats = None
@@ -231,8 +235,12 @@ def run_side_table(game, publish, wait, provider=request_choice):
         rival_model = opponent.resolved_model
         if not rival_model or rival_model == "auto":
             rival_model = opponent.profile.model
-        if monotonic() >= deadline or guarded_provider(rival_model, opponent.profile.persona,
-                "dice_invite", {}, ("join", "pass")) != "join":
+        def opponent_available():
+            return not opponent.eliminated and any(p is opponent for p in game.players)
+
+        if (not opponent_available() or guarded_provider(rival_model, opponent.profile.persona,
+                "dice_invite", {}, ("join", "pass"), deadline=deadline) != "join"
+                or not opponent_available()):
             return False
         seats = (player.seat, opponent.seat)
 
@@ -241,9 +249,10 @@ def run_side_table(game, publish, wait, provider=request_choice):
                 return None
             ready_model, persona = ((model, player.profile.persona) if seat == player.seat
                                     else (rival_model, opponent.profile.persona))
-            if opponent.eliminated or not any(p is opponent for p in game.players):
+            if not opponent_available():
                 return None
-            return guarded_provider(ready_model, persona, "dice", context, actions)
+            reply = guarded_provider(ready_model, persona, "dice", context, actions, deadline=deadline)
+            return reply if opponent_available() else None
 
         beats = dice_beats(rng, seats, choose_dice)
     elif game_name == "slots":

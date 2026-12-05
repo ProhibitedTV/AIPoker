@@ -331,3 +331,70 @@ def test_optional_side_game_failure_clears_feed_and_keeps_poker_running(monkeypa
     assert game.side_table is None
     assert game.play_pre_flop.call_count == 2
     game.recover_from_error.assert_not_called()
+
+
+def test_late_vote_cannot_create_majority(monkeypatch):
+    import side_tables
+    game = cast()
+    clock = [0.0]
+    monkeypatch.setattr(side_tables, "monotonic", lambda: clock[0])
+    try:
+        game.hand_number, game.stage = 2, "Showdown"
+        frames, voters = [], []
+        def provider(model, _persona, phase, _context, _options):
+            if phase == "choose_table":
+                return "slots"
+            assert phase == "table_vote"
+            voters.append(model)
+            if len(voters) == 3:
+                clock[0] = 36.0
+            return "move"
+        assert not run_side_table(game, frames.append, lambda _: None, provider)
+        assert len(voters) == 3
+        assert frames == [{"game": "vote", "hand": 2, "target": "slots", "move": 2,
+                           "stay": 0, "abstain": 2, "eligible": 4, "passed": False}, None]
+    finally:
+        game.close()
+
+
+def test_late_side_game_choice_is_rejected(monkeypatch):
+    import side_tables
+    game = cast()
+    clock = [0.0]
+    monkeypatch.setattr(side_tables, "monotonic", lambda: clock[0])
+    try:
+        game.hand_number, game.stage = 2, "Showdown"
+        frames = []
+        def provider(_model, _persona, phase, _context, _options):
+            if phase == "choose_table":
+                return "slots"
+            if phase == "table_vote":
+                return "move"
+            clock[0] = 18.0
+            return "spin"
+        assert not run_side_table(game, frames.append, lambda _: None, provider)
+        assert [f["game"] if f else None for f in frames] == ["vote", None]
+    finally:
+        game.close()
+
+
+def test_late_dice_invite_does_not_start_round(monkeypatch):
+    import side_tables
+    game = cast()
+    clock = [0.0]
+    monkeypatch.setattr(side_tables, "monotonic", lambda: clock[0])
+    try:
+        game.hand_number, game.stage = 2, "Showdown"
+        frames = []
+        def provider(_model, _persona, phase, _context, _options):
+            if phase == "choose_table":
+                return "liars_dice"
+            if phase == "table_vote":
+                return "move"
+            assert phase == "dice_invite"
+            clock[0] = 19.0
+            return "join"
+        assert not run_side_table(game, frames.append, lambda _: None, provider)
+        assert [f["game"] if f else None for f in frames] == ["vote", None]
+    finally:
+        game.close()
