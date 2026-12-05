@@ -1,7 +1,7 @@
 extends RefCounted
 ## Measured presentation paths, not a general navigation system.
 const DEPARTURE := [Vector3(-2.50,0,2.23), Vector3(-2.50,0,3.10), Vector3(0,0,4.30)]
-const PARK := Vector3(-8.48,0,12.5)
+const PARK := Vector3(-8.48,0,11.49)
 var road := PackedVector3Array()
 var lengths := PackedFloat32Array()
 var length := 0.0

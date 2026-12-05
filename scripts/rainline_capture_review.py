@@ -37,6 +37,7 @@ EXTRA = (
 )
 VENUE = tuple((key, key, ()) for key in ("venue_concourse", "venue_pit", "venue_arcade", "venue_ghost")) + (
     ("orbit_walk", "orbit_walk", ()), ("orbit_walk_entry", "orbit_walk", ("--orbit-walk-entry",)),
+    ("orbit_control", "orbit_control", ()),
     ("vega_walk", "orbit_walk", ("--vega-walk",)), ("vega_walk_entry", "orbit_walk", ("--vega-walk", "--orbit-walk-entry")),
     ("nova_walk", "orbit_walk", ("--nova-walk",)), ("nova_walk_entry", "orbit_walk", ("--nova-walk", "--orbit-walk-entry")),
     ("echo_walk", "orbit_walk", ("--echo-walk",)), ("echo_walk_entry", "orbit_walk", ("--echo-walk", "--orbit-walk-entry")),

@@ -150,9 +150,53 @@ func pose_orbit_stride(distance: float, stand: float, moving: float) -> void:
 		rig.rotation = Vector3(0.08*stand,0,0)
 		var hand: Node3D = arm["hand"]
 		hand.position = Vector3(arm["palm"]).lerp(Vector3(0,-0.23,-0.072),stand)
+		hand.rotation = Vector3.ZERO
 		_set_segment(arm["upper"],arm["shoulder"],elbow)
 		_set_segment(arm["lower"],Vector3.ZERO,hand.position)
 		arm["elbow_ball"].position = elbow
+
+func pose_control_press(surface: Vector3, amount: float) -> float:
+	# Solve a two-link reach in torso space, preserving the authored arm
+	# lengths. The extended index fingertip (not the wrist) meets the switch.
+	var arm: Dictionary = arms[1]
+	var rig := right_forearm
+	var hand: Node3D = arm["hand"]
+	var reach := clampf(amount,0.0,1.0)
+	var shoulder: Vector3 = arm["shoulder"]
+	var rest_elbow: Vector3 = arm["elbow"]
+	var upper_span := shoulder.distance_to(rest_elbow)
+	var lower_span := Vector3(arm["palm"]).length()
+	var fingertip_offset := Vector3(-0.011,-0.020,-0.112)
+	var desired := surface-global_basis*fingertip_offset
+	var wrist := torso.to_local(hand.global_position.lerp(desired,reach))
+	var axis := wrist-shoulder
+	var distance := clampf(axis.length(),absf(upper_span-lower_span)+0.005,upper_span+lower_span-0.004)
+	axis = axis.normalized()
+	wrist = shoulder+axis*distance
+	var pole := Vector3(0.55,-1.0,0.10)
+	var bend := (pole-axis*pole.dot(axis)).normalized()
+	var along := (upper_span*upper_span-lower_span*lower_span+distance*distance)/(2.0*distance)
+	var elbow := shoulder+axis*along+bend*sqrt(maxf(0.0,upper_span*upper_span-along*along))
+	rig.position = elbow
+	rig.rotation = Vector3.ZERO
+	hand.position = wrist-elbow
+	hand.basis = torso.global_basis.inverse()*global_basis
+	var digits: Array[Node3D] = arm["digits"]
+	var tips: Array[Node3D] = arm["tips"]
+	for i in range(digits.size()):
+		# Index stays extended. The remaining fingers lift away from the
+		# switch enclosure instead of passing through its face.
+		digits[i].rotation = Vector3(0.0 if i == 1 else 0.38,0,0)
+		tips[i].rotation = Vector3.ZERO
+	_set_segment(arm["upper"],shoulder,elbow)
+	_set_segment(arm["lower"],Vector3.ZERO,hand.position)
+	arm["elbow_ball"].position = elbow
+	helmet.rotation.x = -0.05+0.16*reach
+	return control_fingertip().distance_to(surface)
+
+func control_fingertip() -> Vector3:
+	var tip: Node3D = arms[1]["tips"][1]
+	return tip.to_global(Vector3(0,-0.009,-0.011))
 
 func boot_world_position(side: int) -> Vector3:
 	var boot: Node3D = legs[side]["foot"]
