@@ -1,18 +1,17 @@
 extends Node3D
 ## World-space rooms, shared concourse and future cast approach routes.
 ## Geometry is static; no teleporting or duplicating AI actors.
+const Masterplan = preload("res://venue_masterplan.gd")
 const WallGallery = preload("res://wall_gallery.gd")
 const Finish = preload("res://surface_finish.gd")
 const CasinoFloor = preload("res://casino_floor.gd")
 const DicePit = preload("res://dice_pit.gd")
 const RouletteSet = preload("res://roulette_set.gd")
 const GHOST_TABLE := Vector3(-5.3,0,19.2)
-const CONCOURSE := Rect2(-1.35,8.4,2.70,14.6)
-const ROOM_BOUNDS := {
-	"pit": Rect2(1.6,8.6,7.5,14.4),
-	"arcade": Rect2(-9.1,8.6,7.5,6.8),
-	"ghost": Rect2(-9.1,15.6,7.5,7.4)}
+const CONCOURSE := Masterplan.FULL_SPINE
+const ROOM_BOUNDS := Masterplan.ACTIVE_ROOMS
 const WALKER_RADIUS := 0.30
+var masterplan: Node3D
 var gallery: Node3D
 var gallery_sconces: Array[Vector3] = []
 var walls: Array[Rect2] = []
@@ -106,7 +105,12 @@ func _ready() -> void:
 	_wall(Rect2(1.5,8.45,7.7,0.18))
 	_wall(Rect2(-9.2,8.45,0.18,14.75))
 	_wall(Rect2(9.02,8.45,0.18,14.75))
-	_wall(Rect2(-9.2,23.0,18.4,0.20))
+	# Keep the existing wall wings; the central opening continues into the masterplan.
+	_wall(Rect2(-9.2,23.0,7.85,0.20))
+	_wall(Rect2(1.35,23.0,7.85,0.20))
+	masterplan = Masterplan.new()
+	masterplan.name = "VenueMasterplan"
+	add_child(masterplan)
 	_wall(Rect2(-9.1,15.4,7.6,0.20))
 	# Pit doorway at z=13.2; arcade at 12.5; Ghost at 19.0.
 	for span in [Vector2(8.6,12.0),Vector2(14.4,23.0)]:
@@ -123,7 +127,7 @@ func _ready() -> void:
 	for z in [10.2,14.2,18.2,21.6]:
 		_box(Vector3(0,3.35,z),Vector3(2.50,0.12,0.19),graphite)
 		_box(Vector3(0,3.27,z),Vector3(2.10,0.025,0.08),cyan)
-	_sign("RAINLINE / CONCOURSE",Vector3(0,2.55,22.87),180,Color("#d4eefa"))
+	_box(Vector3(0,3.38,23.10),Vector3(2.70,0.44,0.23),graphite)
 	_sign("TABLE GAMES",Vector3(5.3,2.76,8.66),0,Color("#ffdc9a"))
 	_sign("ORBIT / ARCADE",Vector3(-5.5,2.76,8.66),0,Color("#a2efff"))
 	_sign("GHOST / STRATEGY LOUNGE",Vector3(-5.3,2.76,15.63),0,Color("#ecd2ff"))

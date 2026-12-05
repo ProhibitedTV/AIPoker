@@ -252,6 +252,13 @@ See [art provenance and capture instructions](art/README.md). The gallery
 does not change the broadcast camera timings, light budget, or pathing.
 
 
+### Canonical floor plan
+
+[The Rainline masterplan](../docs/rainline-floor-plan.md) is the single venue
+layout for future games and services. The Grand Concourse extension reserves
+five connected spaces with ten verified static staging approaches. Existing
+scenes, art, live game tables and the Atlas-to-Orbit walk remain in place.
+
 ### RTX 3060 lighting profile
 
 Use `python scripts/start_rainline.py --3d-side-tables --rtx` for the
