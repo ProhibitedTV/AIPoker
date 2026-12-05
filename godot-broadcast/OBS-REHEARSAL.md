@@ -81,10 +81,14 @@ Create a fresh local output directory and start the private viewer with, for exa
 python scripts/start_rainline.py --rtx --fps 30 --3d-side-tables --model-lounge-orders --recording-telemetry artifacts/rainline-30.jsonl
 ```
 
-The directory must already exist and the log must not exist. Record locally in OBS for at least 30 minutes. The viewer flushes aggregated monotonic process-frame intervals approximately once per second, including camera coverage, frames slower than 1.5 times the target interval, and stale-feed time. There are no cards, model prompts, or player messages in the log. The last partial interval is intentionally omitted. This is not a GPU timer or a count of OBS frames. Review it with:
+The directory must already exist and the log must not exist. For a full run, record locally in OBS for 31 minutes so the log contains at least 30 minutes of complete samples. The viewer flushes aggregated monotonic process-frame intervals approximately once per second, including camera coverage, frames slower than 1.5 times the target interval, and stale-feed time. There are no cards, model prompts, or player messages in the log. The last partial interval is intentionally omitted. This is not a GPU timer or a count of OBS frames. Review it with:
 
 ```sh
 python scripts/summarize_rainline_telemetry.py artifacts/rainline-30.jsonl
 ```
 
 The analyzer rejects malformed logs and exits nonzero if the measured duration is insufficient. Separately retain OBS rendering/encoding loss counters, actual recording resolution and duration, GPU memory/utilization (including Ollama), and feed restart observations. Do not infer a production pass from timing alone. Repeat with a new log at 60 FPS only after the 30 FPS baseline is stable.
+
+If you close and relaunch Godot for a recovery check, choose a new log filename. The analyzer checks a single viewer process, so a short restart clip is separate from the continuous 30-minute timing baseline.
+
+For an audio rehearsal, add `--native-audio` to the same launch command and use a fresh telemetry path. Check the actual OBS file for ambience and game cues, watch for clipping or doubled desktop/application audio, and review whether the mix is audible on both the wide shot and side-game cuts. This option does not enable voices or music.
