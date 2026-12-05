@@ -46,9 +46,26 @@ python scripts/stream_rainline.py --unattended
 This launches a fresh 3D Hold’em session with real local Ollama decisions, native
 sound effects, and authored Godot captions. It does not inherit a personal
 profile or publish free-text model chatter. Side games and model drink orders
-are off in this profile. The flag does not start OBS, monitor the capture, or
-stop a live stream when the feed fails. Rehearse offline and verify a fail-safe
-stop separately before leaving a public stream running.
+are off in this profile. The flag does not start OBS or arm the broadcast guard.
+
+### Test the OBS guard before going live
+
+1. In a dedicated OBS profile and scene collection, capture only Rainline.
+   Disable global desktop audio and microphone inputs.
+2. In **Tools → Scripts**, add `scripts/rainline_obs_guard.lua`. Set the exact
+   profile, scene collection, and capture scene. Choose the **new** telemetry
+   file printed by the launcher and leave **Recording guard** selected.
+3. Arm the guard, wait for gameplay to advance, and start a local recording.
+   Close the Godot viewer. Confirm that OBS stops and finalizes the recording.
+   Also test the session time limit with the feed still healthy.
+4. For a bounded public session, select streaming mode in the guard instead,
+   choose a time limit, and independently verify capture and the destination.
+   The guard will stop on stale viewer samples, sustained loss of live model
+   decisions, stalled gameplay, an unexpected scene, or the session time limit.
+
+The guard does not detect a black OBS source, verify delivery to Twitch, or
+restart a session. Check those separately. Do not use the guard in a shared
+profile used by other productions.
 
 ## Troubleshooting
 

@@ -60,11 +60,13 @@ func observe(now_us: int, shot: String, fresh: bool) -> Dictionary:
 	shots.clear()
 	return result
 
-func tick(now_us: int, shot: String, fresh: bool) -> void:
+func tick(now_us: int, shot: String, fresh: bool, event_sequence: int, model_source: String) -> void:
 	if file == null:
 		return
 	var sample := observe(now_us,shot,fresh)
 	if not sample.is_empty():
+		sample["event_sequence"] = event_sequence
+		sample["model_source"] = model_source
 		file.store_line(JSON.stringify(sample))
 		file.flush()
 

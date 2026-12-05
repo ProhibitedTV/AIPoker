@@ -276,7 +276,9 @@ func _process(delta: float) -> void:
 		if seen_transfer >= 0 and cast_players[seen_transfer].transfer < 0:
 			seen_transfer = -1
 		if recording_telemetry != null:
-			recording_telemetry.tick(Time.get_ticks_usec(),recording_shot,recording_fresh)
+			var activity: Variant = state.get("model_activity", {})
+			recording_telemetry.tick(Time.get_ticks_usec(), recording_shot, recording_fresh,
+				int(state.get("event_sequence", -1)), str(activity.get("source", "")) if activity is Dictionary else "")
 
 func _physics_process(delta: float) -> void:
 	splash.tick(delta)
