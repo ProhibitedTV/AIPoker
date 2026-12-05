@@ -269,3 +269,65 @@ def test_three_approvals_move_atlas_only_after_the_model_accepts_a_spin():
         assert frames[-1] is None
     finally:
         game.close()
+
+
+def test_side_game_stops_if_hand_changes_during_model_vote():
+    game = cast()
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        frames, phases = [], []
+        def choose(_model, _persona, phase, _context, _options):
+            phases.append(phase)
+            if phase == "choose_table":
+                return "slots"
+            game.stage = "Pre-Flop"
+            return "move"
+        assert not run_side_table(game, frames.append, lambda _: None, choose)
+        assert phases == ["choose_table", "table_vote"]
+        assert not frames
+    finally:
+        game.close()
+
+
+def test_side_game_stops_when_settled_context_changes_during_choice():
+    game = cast()
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        frames = []
+        def choose(_model, _persona, phase, _context, _options):
+            if phase == "choose_table":
+                return "slots"
+            if phase == "table_vote":
+                return "move"
+            game.players[0].eliminated = True
+            return "spin"
+        assert not run_side_table(game, frames.append, lambda _: None, choose)
+        assert [f["game"] if f else None for f in frames] == ["vote", None]
+    finally:
+        game.close()
+
+
+def test_optional_side_game_failure_clears_feed_and_keeps_poker_running(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    import pytest
+    import main
+    import side_tables
+
+    game = Mock()
+    game.players = [SimpleNamespace(is_active=True, folded=False)]
+    game.model_lounge_orders = False
+    game.tournament_complete = False
+    game.play_pre_flop.side_effect = [None, KeyboardInterrupt]
+    settings = SimpleNamespace(continuous_play=True, side_tables_3d=True, table_size=4,
+                               stage_delay_ms=0, between_hands_delay_ms=0)
+    monkeypatch.setattr(main, "_sleep_ms", lambda _: None)
+    def fail(_game, publish, _wait):
+        publish({"game": "slots"})
+        raise RuntimeError("fixture")
+    monkeypatch.setattr(side_tables, "run_side_table", fail)
+    with pytest.raises(KeyboardInterrupt):
+        main.run_headless(game, settings)
+    assert game.side_table is None
+    assert game.play_pre_flop.call_count == 2
+    game.recover_from_error.assert_not_called()
