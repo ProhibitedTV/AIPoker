@@ -296,6 +296,8 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		_clear_chip_moves()
 		_clear_action()
 	var wager_seat := chip_cues.observe(snapshot)
+	if native_audio != null:
+		native_audio.observe_action(snapshot,chip_cues.action_verb,chip_cues.action_seat)
 	var phase := str(snapshot.get("stage","")).to_lower()
 	if chip_cues.action_seat >= 0 and phase in Director.LIVE_STAGES:
 		action_actor = chip_cues.action_seat

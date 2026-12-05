@@ -6,6 +6,13 @@ var step_clock := FootstepClock.new()
 var step_player: AudioStreamPlayer3D
 var step_samples: Array[AudioStreamWAV] = []
 var audit_steps := false
+var bed_player: AudioStreamPlayer
+var action_player: AudioStreamPlayer
+var action_streams: Dictionary = {}
+var action_epoch := ""
+var action_hand := -1
+var action_sequence := -1
+const BED_SECONDS := 16
 const GAMES := ["blackjack","baccarat","slots","roulette","craps","sic_bo","liars_dice"]
 const STREETS := ["pre-flop","flop","turn","river"]
 var sources: Array[AudioStreamPlayer3D] = []
@@ -21,7 +28,7 @@ var primed := false
 
 static func synth(kind: String) -> AudioStreamWAV:
 	var loop := kind == "air" or kind == "motor"
-	var seconds := 2.0 if loop else (0.24 if kind == "dice" else 0.14)
+	var seconds := 2.0 if loop else (0.24 if kind in ["dice","chips"] else 0.14)
 	var count := roundi(seconds*RATE)
 	var pcm := PackedByteArray()
 	pcm.resize(count*2)
@@ -46,10 +53,20 @@ static func synth(kind: String) -> AudioStreamWAV:
 				var sole := noise*0.12*exp(-t*65.0)
 				var casing := sin(TAU*510.0*t)*0.024*exp(-t*75.0)
 				value = attack*(heel+sole+casing)*maxf(0.0,1.0-t/seconds)
+			elif kind == "chips":
+				for delay: float in [0.0,0.036,0.089]:
+					var age := t-delay
+					if age >= 0.0:
+						value += minf(age/0.002,1.0)*exp(-age*65.0)*(noise*0.22+sin(TAU*1430.0*age)*0.15+sin(TAU*2360.0*age)*0.07)
+				value *= maxf(0.0,1.0-t/seconds)
+			elif kind == "check":
+				value = attack*(sin(TAU*225.0*t)*0.27+noise*0.13)*exp(-t*48.0)
+			elif kind == "fold":
+				value = attack*(noise*0.19+sin(TAU*340.0*t)*0.04)*envelope
 			elif kind == "machine":
 				value = (sin(TAU*660.0*t)+0.45*sin(TAU*990.0*t))*0.09*envelope
 			else:
-				value = (noise*0.10+sin(TAU*880.0*t)*0.025)*envelope
+				value = (noise*0.23+sin(TAU*880.0*t)*0.055)*envelope
 		pcm.encode_s16(i*2,clampi(roundi(value*32767),-32767,32767))
 	var sample := AudioStreamWAV.new()
 	sample.format = AudioStreamWAV.FORMAT_16_BITS
@@ -62,9 +79,47 @@ static func synth(kind: String) -> AudioStreamWAV:
 		sample.loop_end = count
 	return sample
 
+static func synth_bed() -> AudioStreamWAV:
+	# All oscillators complete integer cycles over the loop. Generate once.
+	var count := RATE*BED_SECONDS
+	var pcm := PackedByteArray()
+	pcm.resize(count*4)
+	for i in range(count):
+		var p := TAU*float(i)/float(count)
+		var swell := 0.79+0.21*cos(p)
+		var bass := sin(p*1175.0)*0.095 + sin(p*587.0)*0.045
+		var d := sin(p*2349.0+0.28*sin(p))*0.065
+		var f := sin(p*2794.0+0.23*sin(p*2.0))*0.045
+		var fifth := sin(p*3520.0+0.32*cos(p))*0.038
+		var texture := (sin(p*8191.0)*0.009+sin(p*10133.0)*0.006)*(0.7+0.3*cos(p*3.0))
+		var left := bass+swell*(d+f+fifth)+texture+sin(p*4700.0)*0.016
+		var right := bass+swell*(d+f+fifth)+texture+sin(p*4701.0+0.5)*0.016
+		pcm.encode_s16(i*4,clampi(roundi(left*32767.0),-32767,32767))
+		pcm.encode_s16(i*4+2,clampi(roundi(right*32767.0),-32767,32767))
+	var sample := AudioStreamWAV.new()
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	sample.mix_rate = RATE
+	sample.stereo = true
+	sample.data = pcm
+	sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	sample.loop_begin = 0
+	sample.loop_end = count
+	return sample
+
 func setup(game_anchors: Dictionary) -> void:
 	audit_steps = "--audit-feed" in OS.get_cmdline_user_args()
 	anchors = game_anchors.duplicate()
+	bed_player = AudioStreamPlayer.new()
+	bed_player.stream = synth_bed()
+	bed_player.volume_db = -2.0
+	add_child(bed_player)
+	bed_player.play()
+	action_player = AudioStreamPlayer.new()
+	action_player.volume_db = -4.0
+	add_child(action_player)
+	for kind in ["chips","check","fold"]:
+		action_streams[kind] = synth(kind)
+	print("RAINLINE AUDIO: stereo atmosphere, action Foley and spatial cues active")
 	var air := synth("air")
 	var motor := synth("motor")
 	for spec in [[Vector3(-3.82,1.0,-2.54),air],[Vector3(5.45,1.1,16.5),air],[Vector3(-6.0,1.1,10.4),motor]]:
@@ -73,7 +128,7 @@ func setup(game_anchors: Dictionary) -> void:
 		player.stream = spec[1]
 		player.unit_size = 2.0
 		player.max_distance = 7.0
-		player.volume_db = -19.0
+		player.volume_db = -14.0
 		player.max_db = -12.0
 		add_child(player)
 		sources.append(player)
@@ -82,16 +137,16 @@ func setup(game_anchors: Dictionary) -> void:
 		cue_streams[kind] = synth(kind)
 	cue = AudioStreamPlayer3D.new()
 	cue.unit_size = 2.0
-	cue.max_distance = 8.0
-	cue.volume_db = -10.0
-	cue.max_db = -8.0
+	cue.max_distance = 12.0
+	cue.volume_db = -5.0
+	cue.max_db = -5.0
 	add_child(cue)
 	step_samples = [synth("step_left"),synth("step_right")]
 	step_player = AudioStreamPlayer3D.new()
 	step_player.unit_size = 2.0
 	step_player.max_distance = 8.0
-	step_player.volume_db = -13.0
-	step_player.max_db = -10.0
+	step_player.volume_db = -8.0
+	step_player.max_db = -8.0
 	add_child(step_player)
 
 func walk_idle() -> void:
@@ -110,7 +165,37 @@ func walk_step(key: String, distance: float, moving: float, walker: Node3D, now:
 	if audit_steps:
 		print("FOLEY STEP %s %d" % [walker.name,side])
 
+func action_transition(snapshot: Dictionary, verb: String, seat: int) -> String:
+	var session: Variant = snapshot.get("spectator_session")
+	var number := _whole(snapshot.get("hand_number"))
+	var seq := _whole(snapshot.get("event_sequence"))
+	if not session is String or session.is_empty() or number < 1 or seq < 0:
+		return ""
+	var same: bool = session == action_epoch and number == action_hand
+	if session == action_epoch and (number < action_hand or (same and seq <= action_sequence)):
+		return ""
+	action_epoch = session
+	action_hand = number
+	action_sequence = seq
+	if not same or seat not in [0,1,2,3] or str(snapshot.get("stage","")).to_lower() not in STREETS:
+		return ""
+	if verb in ["call","bet","raise","all_in","small_blind","big_blind"]:
+		return "chips"
+	return verb if verb in ["check","fold"] else ""
+
+func observe_action(snapshot: Dictionary, verb: String, seat: int) -> void:
+	var kind := action_transition(snapshot,verb,seat)
+	if kind.is_empty() or action_player == null:
+		return
+	action_player.stream = action_streams[kind]
+	action_player.play()
+	if audit_steps:
+		print("FOLEY ACTION %s %d" % [kind,seat])
+
 func reset() -> void:
+	action_epoch = ""
+	action_hand = -1
+	action_sequence = -1
 	primed = false
 	epoch = ""
 	hand = -1
@@ -179,6 +264,8 @@ func observe(snapshot: Dictionary, fresh: bool, side: String) -> void:
 	if not fresh:
 		if cue.playing:
 			cue.stop()
+		if action_player != null and action_player.playing:
+			action_player.stop()
 		return
 	if event.is_empty() or not anchors.has(event["game"]):
 		return
@@ -245,5 +332,36 @@ static func smoke() -> void:
 	var loop := synth("air")
 	assert(loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and loop.data.size() == RATE*4)
 	assert(synth("card").data.size() == roundi(0.14*RATE)*2)
+	var bed := synth_bed()
+	assert(bed.stereo and bed.loop_mode == AudioStreamWAV.LOOP_FORWARD and bed.data.size() == RATE*BED_SECONDS*4)
+	var pcm := bed.data
+	var sum_sq := 0.0
+	var peak := 0.0
+	var count := 0
+	for i in range(0,pcm.size(),32):
+		var value := float(pcm.decode_s16(i))/32767.0
+		sum_sq += value*value
+		peak = maxf(peak,absf(value))
+		count += 1
+	var rms := sqrt(sum_sq/float(count))
+	assert(rms > 0.06 and rms < 0.20 and peak < 0.5)
+	assert(absf(float(pcm.decode_s16(0)-pcm.decode_s16(pcm.size()-4))) < 2000.0)
+	assert(absf(float(pcm.decode_s16(2)-pcm.decode_s16(pcm.size()-2))) < 2000.0)
+	var action := {"spectator_session":"actions","hand_number":1,"stage":"Pre-Flop","event_sequence":1}
+	assert(unit.action_transition(action,"raise",0).is_empty())
+	action["event_sequence"] = 2
+	assert(unit.action_transition(action,"raise",0) == "chips")
+	assert(unit.action_transition(action,"raise",0).is_empty())
+	action["event_sequence"] = 1
+	assert(unit.action_transition(action,"fold",1).is_empty())
+	action["event_sequence"] = 3
+	assert(unit.action_transition(action,"check",1) == "check")
+	action["event_sequence"] = 4
+	assert(unit.action_transition(action,"fold",2) == "fold")
+	action["event_sequence"] = 5
+	action["stage"] = "Showdown"
+	assert(unit.action_transition(action,"raise",0).is_empty())
+	assert(synth("chips").data.size() == roundi(0.24*RATE)*2)
+	print("AUDIO MIX SMOKE PASS: stereo bed RMS %.3f peak %.3f, bounded action cues" % [rms,peak])
 	unit.free()
 	print("NATIVE AUDIO SMOKE PASS: original PCM, deduplication, gap and reconnect suppression")

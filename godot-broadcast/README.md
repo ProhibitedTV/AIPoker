@@ -340,3 +340,7 @@ Native audio also includes a single pooled positional footstep emitter. Alternat
 
 ### Physical Orbit activation
 After Atlas accepts the model-directed spin and arrives, an engine-owned 2.4-second activation beat precedes the reel motion. A side-mounted auxiliary switch is reachable beside the fixed cabinet stool; the measured route extends to this stance. Two-link inverse kinematics preserves the authored right-arm lengths and places the extended index fingertip on the depressed switch. The contact camera, native 1080p fixture, exact fingertip error and rigid arm-length tests cover this first interaction. The game engine still owns the spin and results, and a changed poker context cancels the activation before any reel beat. No new lights or dynamic shadow passes. Other side tables still use standing observation, not simulated hand interaction.
+
+### Broadcast audio mix
+
+With `--native-audio`, an original seamless 16-second stereo tonal atmosphere plays independently of the camera. Distinct chip, check and fold cues follow new validated poker actions; spatial card, machine and footstep cues are stronger. The native smoke checks loop integrity, PCM level and duplicate suppression. Actual OBS loudness still needs a recorded listening test; no speech or licensed soundtrack is included.
