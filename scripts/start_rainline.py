@@ -23,6 +23,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, help="Optional settings file (default: config.json in the repository)")
     parser.add_argument("--godot", help="Godot 4 executable or full path")
+    parser.add_argument("--preview-720p", action="store_true", help="Use a smaller local preview instead of the 1080p capture window")
     parser.add_argument("--3d-side-tables", dest="side_tables", action="store_true")
     parser.add_argument("--model-lounge-orders", action="store_true")
     return parser.parse_args(argv)
@@ -36,6 +37,15 @@ def engine_command(args):
         command.append("--3d-side-tables")
     if args.model_lounge_orders:
         command.append("--model-lounge-orders")
+    return command
+
+
+def viewer_command(godot, args):
+    size = "1280x720" if args.preview_720p else "1920x1080"
+    command = [godot, "--resolution", size, "--path", str(ROOT / "godot-broadcast"),
+               "--", "--live"]
+    if not args.preview_720p:
+        command.append("--capture-1080p")
     return command
 
 
@@ -91,7 +101,7 @@ def main(argv=None):
         engine = subprocess.Popen(engine_command(args), cwd=ROOT, creationflags=flags)
         print_human(wait_for_engine(engine))
         print("Capture the Godot window in OBS. This launcher does not start OBS or stream.", flush=True)
-        viewer = subprocess.Popen([godot, "--path", str(ROOT / "godot-broadcast"), "--", "--live"], cwd=ROOT)
+        viewer = subprocess.Popen(viewer_command(godot, args), cwd=ROOT)
         while engine.poll() is None and viewer.poll() is None:
             time.sleep(0.25)
         return (engine.returncode if engine.returncode is not None else viewer.returncode) or 0

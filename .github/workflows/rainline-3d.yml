@@ -1,0 +1,57 @@
+name: Rainline 3D checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rainline-3d-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  godot:
+    name: Godot smoke and local feed rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libglib2.0-0
+          python -m pip install -r requirements.txt
+      - name: Install checksum-pinned Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          mkdir -p "$RUNNER_TEMP/rainline-godot"
+          cd "$RUNNER_TEMP/rainline-godot"
+          curl --fail --show-error --silent --location --retry 2 --max-time 90 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$archive"
+          printf '%s  %s\n' 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4' "$archive" | sha256sum -c -
+          unzip -q "$archive"
+          mv Godot_v4.7.2-stable_linux.x86_64 godot
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Run Godot room smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/rainline-data" XDG_CACHE_HOME="$RUNNER_TEMP/rainline-cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+          godot --version
+          timeout 90 godot --headless --path godot-broadcast -- --smoke 2>&1 | tee "$RUNNER_TEMP/rainline-smoke.log"
+          if grep -E 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/rainline-smoke.log"; then exit 1; fi
+          grep -F 'ACTION SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
+          grep -F 'SIDE TABLE SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
+      - name: Rehearse rail, slots, blackjack, baccarat and return to poker
+        run: timeout 130 python scripts/godot_rainline_rehearsal.py

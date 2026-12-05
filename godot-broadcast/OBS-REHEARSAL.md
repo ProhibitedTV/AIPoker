@@ -14,7 +14,9 @@ AI player or banter model.
    The launcher checks only the local spectator feed, never OBS or audio.
    For the restart test, use the [two-terminal commands](../README.md#start-the-3d-broadcast)
    to leave Godot running when you stop and restart the engine.
-2. In OBS, create a fresh scene collection. On Windows try **Game Capture →
+2. In OBS, create a fresh scene collection. Check the Godot startup line reports a 1920×1080 client
+   and confirm the captured source itself is 1920×1080 before fitting it to the
+   canvas. A 1080p canvas does not prove the window was captured at 1080p. On Windows try **Game Capture →
    Capture specific window** and target Rainline Room. If that is blank, try
    **Window Capture** for that window. Do not select an entire desktop that
    could expose unrelated windows. See [OBS Game Capture](https://obsproject.com/kb/game-capture-source).
@@ -33,6 +35,11 @@ AI player or banter model.
   camera shows the acting seat, and folded seats do not appear at showdown.
 - Restart just the spectator server. The same Godot window should go wide,
   show **Feed Paused**, and hide the cards before resuming without a new source.
+- For a first supervised check, run one showdown. Compare the increase in
+  OBS's rendering misses and encoding skips from start to end. If you see
+  drops, compare Game Capture and Window Capture with the same scene,
+  viewport, encoder and frame rate, and note other GPU workloads before
+  changing graphics quality.
 - For an unattended run, use a 30-minute local recording, review the first
   and last minute plus the outage, and record the actual frame rate, dropped
   frames, capture method, OBS/Godot versions and hardware. A successful short

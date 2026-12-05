@@ -24,3 +24,12 @@ def test_launcher_keeps_extra_games_opt_in(tmp_path):
         "--config", str(config), "--3d-side-tables", "--model-lounge-orders",
     ]))
     assert extras[-4:] == ["--config", str(config), "--3d-side-tables", "--model-lounge-orders"]
+
+
+def test_viewer_requests_native_1080p_unless_preview_is_explicit():
+    default = start_rainline.viewer_command("godot", start_rainline.parse_args([]))
+    preview = start_rainline.viewer_command("godot", start_rainline.parse_args(["--preview-720p"]))
+    assert default[:3] == ["godot", "--resolution", "1920x1080"]
+    assert preview[:3] == ["godot", "--resolution", "1280x720"]
+    assert default[-3:] == ["--", "--live", "--capture-1080p"]
+    assert preview[-2:] == ["--", "--live"]
