@@ -1,5 +1,9 @@
 # AI Poker / Rainline Room
 
+**English** · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
+
+<!-- Keep README.es.md and README.pt-BR.md in sync when changing this guide. -->
+
 [![Python tests](https://github.com/ProhibitedTV/AIPoker/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/ProhibitedTV/AIPoker/actions)
 
 Rainline is a four-seat Godot casino broadcast. Local Ollama models play
@@ -54,7 +58,7 @@ audio mixer or the optional voice pipeline.
 
 [Godot preview, diagnostics, and capture commands](godot-broadcast/README.md)
 
-For a supervised preview of local-model drink orders and the four side games,
+For a supervised preview of local-model drink orders and the side games,
 start the engine with:
 
 ```sh
