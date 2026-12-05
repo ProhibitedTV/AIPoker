@@ -18,7 +18,7 @@ from overlay_server import OverlayServer
 from settings import default_profiles
 from side_tables import run_side_table
 
-GAMES = ("slots", "blackjack", "baccarat", "liars_dice", "roulette")
+GAMES = ("slots", "blackjack", "baccarat", "liars_dice", "roulette", "craps", "sic_bo")
 
 
 def main():
@@ -47,7 +47,7 @@ def main():
         if game.hand_number > len(GAMES):
             return False
         key = GAMES[game.hand_number - 1]
-        opt = {"slots": "spin", "blackjack": "stand", "baccarat": "player", "roulette": "red"}
+        opt = {"slots": "spin", "blackjack": "stand", "baccarat": "player", "roulette": "red", "craps": "pass_line", "sic_bo": "big"}
         def decision(_model, _persona, phase, context, _allowed):
             if phase == "choose_table":
                 return key
@@ -103,11 +103,11 @@ def main():
                     expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}")
                     expect("LOUNGE CLEAR", forbidden=f"side_{key} hand={hand}")
                     expect(f"side_{key} hand={hand} fresh=true")
-                    expect(" WINS / " if key == "liars_dice" else " CHIPS]")
+                    expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=35 if key == "craps" else 15)
                 expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}")
                 worker.join(7)
                 assert not worker.is_alive() and not issues, issues
-                print("PASS: five real Godot handoffs, one camera, resumed poker; decisions were fixtures")
+                print("PASS: seven real Godot handoffs, one camera, resumed poker; decisions were fixtures")
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
