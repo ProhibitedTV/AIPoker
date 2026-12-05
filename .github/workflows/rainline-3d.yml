@@ -53,5 +53,5 @@ jobs:
           if grep -E 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/rainline-smoke.log"; then exit 1; fi
           grep -F 'ACTION SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
           grep -F 'SIDE TABLE SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
-      - name: Rehearse rail, slots, blackjack, baccarat and return to poker
+      - name: Rehearse rail and all four side games
         run: timeout 130 python scripts/godot_rainline_rehearsal.py

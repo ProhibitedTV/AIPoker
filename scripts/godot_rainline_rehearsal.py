@@ -18,7 +18,7 @@ from overlay_server import OverlayServer
 from settings import default_profiles
 from side_tables import run_side_table
 
-GAMES = ("slots", "blackjack", "baccarat")
+GAMES = ("slots", "blackjack", "baccarat", "liars_dice")
 
 
 def main():
@@ -48,8 +48,15 @@ def main():
             return False
         key = GAMES[game.hand_number - 1]
         opt = {"slots": "spin", "blackjack": "stand", "baccarat": "player"}
-        return run_side_table(game, publish, wait, lambda _, __, phase, ___, ____:
-                              key if phase == "choose_table" else opt[key])
+        def decision(_model, _persona, phase, context, _allowed):
+            if phase == "choose_table":
+                return key
+            if phase == "dice_invite":
+                return "join"
+            if phase == "dice":
+                return "call" if context["bid"] else "bid_2_3"
+            return opt[key]
+        return run_side_table(game, publish, wait, decision)
 
     def drive():
         try:
@@ -96,11 +103,11 @@ def main():
                     expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}")
                     expect("LOUNGE CLEAR", forbidden=f"side_{key} hand={hand}")
                     expect(f"side_{key} hand={hand} fresh=true")
-                    expect(" CHIPS]")
-                expect("hand=4 fresh=true", forbidden="side_baccarat hand=4")
+                    expect(" WINS / " if key == "liars_dice" else " CHIPS]")
+                expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}")
                 worker.join(7)
                 assert not worker.is_alive() and not issues, issues
-                print("PASS: three real Godot handoffs, one camera, resumed poker; decisions were fixtures")
+                print("PASS: four real Godot handoffs, one camera, resumed poker; decisions were fixtures")
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)

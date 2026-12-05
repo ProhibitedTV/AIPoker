@@ -141,9 +141,9 @@ Use `--capture=felt_blackjack:/absolute/file.png` or
 `--capture=felt_baccarat:/absolute/file.png` to review the table print and
 framing. These captures show the felt without live cards.
 
-### Opt-in 3D blackjack, baccarat and Orbit slots
+### Opt-in 3D blackjack, baccarat, Orbit slots and Liar’s Dice
 Add `--3d-side-tables` to `python main.py --broadcast-3d`. Once Hold’em
-settles, one AI is offered a choice of poker break, blackjack, baccarat, or Orbit slots.
+settles, one AI is offered a choice of poker break, blackjack, baccarat, Orbit slots, or Liar’s Dice.
 The same local Ollama backend makes blackjack hit/stand decisions and baccarat
 side picks; the house handles the deck, scoring and fictional result. An
 offline model cannot start a side game; inside blackjack a timed-out choice
@@ -159,18 +159,27 @@ Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
 `--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers
 scripted to cover them.
 
+At the lounge booth, Liar’s Dice is one two-seat round with three dice each.
+The second model has to accept the invitation. A bid names the count of one
+face across both cups; each raise increases the count or the face, and ones
+are not wild. After six bids, the next turn can only call. Models get only
+their own rolls. Both cups are revealed on a valid call; unavailable or
+invalid replies end the round honestly without revealing the dice.
+It has no stake and does not move chips or change seating.
+Use `--capture=side_liars_dice:/absolute/file.png` for a reveal fixture.
+
 ### Combined rehearsal (rail orders and 3D side games)
 
 Run `python scripts/godot_rainline_rehearsal.py` with Godot on PATH and port
 8765 free. The check uses only the local spectator feed and covers Mira-7
-finishing before the cut to Orbit, blackjack and baccarat, then the return to
-Hold'em. It uses fixed choices so all three routes are tested; it is not an
+finishing before the cut to Orbit, blackjack, baccarat and Liar’s Dice, then the return to
+Hold'em. It uses fixed choices so all four routes are tested; it is not an
 inference, OBS, or frame-rate test.
 
 For OBS acceptance, use a separately authorized recording-only setup. Use
 one Game Capture or Window Capture source for Godot at 1920×1080, not a
 scene per camera. Keep streaming disconnected and record locally. Review
-the actual recording for a complete delivery, all three side-game results
+the actual recording for a complete delivery, all four side-game results
 (including a readable slot payout), uninterrupted poker resumption, and
 clean recovery after a feed restart. Check the OBS stats for render and
 encoder lag. A Godot-only pass does not qualify the build for unattended streaming.
