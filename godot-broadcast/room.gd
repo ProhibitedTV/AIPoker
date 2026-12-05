@@ -142,6 +142,8 @@ func _ready() -> void:
 	live = "--live" in args
 	audit_feed = live and "--audit-feed" in args
 	if live:
+		if DisplayServer.get_name() != "headless":
+			_watch_capture_window("--capture-1080p" in args)
 		http = HTTPRequest.new()
 		http.timeout = 1.0
 		http.body_size_limit = 1048576
@@ -155,6 +157,24 @@ func _ready() -> void:
 		_poll()
 	else:
 		_apply(_fixture(), Time.get_ticks_msec())
+
+func _watch_capture_window(wants_1080p: bool) -> void:
+	var window := get_window()
+	# A decorated 1080p window won't fit on a 1080p desktop. Use non-exclusive
+	# fullscreen only on that exact display size; don't force fullscreen on 4K.
+	if wants_1080p and DisplayServer.screen_get_size(window.current_screen) == Vector2i(1920, 1080):
+		window.mode = Window.MODE_FULLSCREEN
+	# Wait for the OS to apply the size, then report what is actually captured.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var report := func() -> void:
+		var client := window.size
+		print("RAINLINE WINDOW %dx%d (client pixels; check source size in OBS)" %
+			[client.x, client.y])
+		if wants_1080p and client != Vector2i(1920, 1080):
+			push_warning("Rainline's client is not 1920x1080. OBS may scale it; check display and source size.")
+	report.call()
+	window.size_changed.connect(report)
 
 func _process(delta: float) -> void:
 	if splash_preview >= 0:

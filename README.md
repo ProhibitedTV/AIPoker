@@ -31,7 +31,9 @@ python scripts/start_rainline.py
 ```
 
 If Godot isn't on PATH, add `--godot "/path/to/Godot"`. The launcher starts the
-engine, checks that its own spectator feed is ready, and opens the Godot window.
+engine, checks that its own spectator feed is ready, and requests a 1920×1080 Godot client window.
+On a 1920×1080 desktop the launcher uses borderless fullscreen so window
+decorations do not shrink the capture. Use `--preview-720p` for a smaller local preview.
 Closing Godot stops the engine it started; it never replaces an existing server.
 To check an already-running feed (including the manual two-terminal setup), run
 `python scripts/production_preflight.py --broadcast-3d --url http://127.0.0.1:8765`.
@@ -40,7 +42,7 @@ The manual engine/viewer commands, in separate terminals, are:
 
 ```sh
 python main.py --broadcast-3d
-godot --path godot-broadcast -- --live
+godot --resolution 1920x1080 --path godot-broadcast -- --live --capture-1080p
 ```
 
 The first command starts four-seat Hold’em on a loopback-only feed at
