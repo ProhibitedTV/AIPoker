@@ -276,6 +276,13 @@ static func _bank_smoke() -> void:
 
 static func smoke() -> void:
 	_bank_smoke()
+	var shipped := load_bank(ProjectSettings.globalize_path("res://audio-local"))
+	assert(shipped.size() == ASSET_IDS.size(), "Shipped audio bank missing or invalid")
+	for ident in ASSET_IDS:
+		var sample: AudioStreamWAV = shipped[ident]
+		assert(sample.stereo == (ident in ["bed","music"]))
+		assert(sample.loop_mode == (AudioStreamWAV.LOOP_FORWARD if ident in ["bed","music","air","motor"] else AudioStreamWAV.LOOP_DISABLED))
+	print("SHIPPED AUDIO BANK SMOKE PASS: all 12 reviewed WAVs loaded")
 	FootstepClock.smoke()
 	assert(load_bank("user://nonexistent-reviewed-bank").is_empty())
 	var unit = load("res://native_casino_audio.gd").new()

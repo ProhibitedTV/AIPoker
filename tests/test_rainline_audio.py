@@ -60,3 +60,18 @@ def test_gpu_idle_rejects_unsafe_or_unavailable_telemetry(monkeypatch,row):
     monkeypatch.setattr(audio.subprocess,"check_output",lambda *a,**kw: row+"\n")
     with pytest.raises(RuntimeError):
         audio.gpu_idle(1800)
+
+
+def test_shipped_bank_matches_approved_manifest():
+    bank = audio.ROOT / "godot-broadcast/audio-local"
+    manifest = json.loads((bank/"bank.json").read_text(encoding="utf-8"))
+    assert manifest["schema"] == 1
+    assert manifest["reviewed"] is True and manifest["rights_checked"] is True
+    assert set(manifest["assets"]) == set(audio.CUES)
+    assert {p.stem for p in bank.glob("*.wav")} == set(audio.CUES)
+    for ident, record in manifest["assets"].items():
+        path = bank / (ident + ".wav")
+        assert record["id"] == ident
+        assert audio.digest(path) == record["sha256"], ident
+        assert audio.inspect_wav(path, ident) == record["metrics"], ident
+        assert record["provenance"]["model"]
