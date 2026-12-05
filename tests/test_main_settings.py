@@ -280,3 +280,83 @@ def test_viewer_pace_is_opt_in(tmp_path):
     config = ["--config", str(tmp_path / "missing.json")]
     assert not build_settings(parse_args(config)).viewer_pace
     assert build_settings(parse_args([*config, "--viewer-pace"])).viewer_pace
+
+
+def test_3d_launch_supplies_the_four_seat_local_state_feed(tmp_path):
+    config = tmp_path / "custom.json"
+    config.write_text('{"table_size": 6, "overlay_enabled": false, '
+                      '"overlay_host": "0.0.0.0", "overlay_port": 9000}')
+    settings = build_settings(parse_args(["--config", str(config), "--broadcast-3d"]))
+    assert settings.table_size == 4
+    assert settings.headless and settings.continuous_play and settings.viewer_pace
+    assert settings.overlay_enabled and settings.overlay_host == "127.0.0.1"
+    assert settings.overlay_port == 8765
+    assert not settings.casino_program_enabled and not settings.casino_bumpers_enabled
+    assert not settings.audio_enabled
+
+
+@pytest.mark.parametrize("option", [("--no-overlay",), ("--players", "6"), ("--overlay-port", "8080")])
+def test_3d_cli_rejects_options_that_break_the_feed(option):
+    with pytest.raises(SystemExit) as error:
+        parse_args(["--broadcast-3d", *option])
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_3d_feed_can_disable_browser_page_without_disabling_state(legacy):
+    import json
+    from urllib.error import HTTPError
+    from urllib.request import urlopen
+
+    from overlay_server import OverlayServer
+
+    game = PokerGame(4, analysis_depth="off")
+    server = OverlayServer(game, port=0, legacy_viewer_enabled=legacy).start()
+    try:
+        root = server.url.removesuffix("/overlay")
+        with urlopen(root + "/state", timeout=3) as response:
+            data = json.load(response)
+            assert len(data["players"]) == 4 and data["spectator_session"]
+        with urlopen(root + "/health", timeout=3) as response:
+            assert response.status == 200
+        if legacy:
+            with urlopen(server.url, timeout=3) as response:
+                assert b'AI POKER' in response.read()
+        else:
+            with pytest.raises(HTTPError) as error:
+                urlopen(server.url, timeout=3)
+            assert error.value.code == 404
+            assert json.load(error.value)["spectator_feed"] == "/state"
+    finally:
+        server.close()
+        game.close()
+
+
+def test_3d_launch_main_wires_feed_only_server(tmp_path, monkeypatch):
+    import json
+
+    import main as app
+
+    config = tmp_path / "main-test.json"
+    config.write_text(json.dumps({
+        "stats_path": str(tmp_path / "stats.json"),
+        "hand_history_path": str(tmp_path / "hands.jsonl"),
+        "checkpoint_path": str(tmp_path / "checkpoint.json"),
+        "single_instance_lock_path": str(tmp_path / "lock.pid"),
+        "voice_clip_cache_path": str(tmp_path / "voice"),
+        "audio_cache_path": str(tmp_path / "audio"),
+    }))
+    options = {}
+    real_overlay = app.OverlayServer
+
+    def ephemeral(game, **kwargs):
+        options.update(kwargs)
+        kwargs["port"] = 0
+        return real_overlay(game, **kwargs)
+
+    monkeypatch.setattr(app, "OverlayServer", ephemeral)
+    monkeypatch.setattr(app, "run_headless", lambda game, settings: 0)
+    monkeypatch.setattr("ollama_integration.get_available_models", lambda *a, **kw: [])
+    assert app.main(["--config", str(config), "--broadcast-3d", "--no-music", "--no-voice-clips"]) == 0
+    assert options["legacy_viewer_enabled"] is False
+    assert options["host"] == "127.0.0.1" and options["port"] == 8765

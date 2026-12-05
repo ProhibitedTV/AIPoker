@@ -1,13 +1,14 @@
-# Rainline Room
+# Rainline Room 3D
 
-A display-only Godot scene for AI Poker. One room, four original seated androids,
+The primary Godot broadcast viewer for AI Poker. One room, four original seated androids,
 and a single rendered camera. No model calls, accounts, network assets or OBS
 outputs are required to review the synthetic preview.
 
 - `godot --path godot-broadcast`: play the deterministic fixture preview.
 - `godot --headless --path godot-broadcast -- --smoke`: check wide, pocket,
   cooldown, showdown and stale-feed fallback.
-- `godot --path godot-broadcast -- --live`: read the existing local spectator
+- Start the live engine with `python main.py --broadcast-3d` from the repository root.
+- `godot --path godot-broadcast -- --live`: read the local spectator
   feed at `127.0.0.1:8765/state`. Godot cannot change the game or send cards to models.
 - With the Python project dependencies installed and port 8765 free, run
   `python scripts/godot_feed_smoke.py` from the repository root. This uses the real
@@ -139,3 +140,22 @@ the actual scene with deterministic fixture state and fixed poses, not live play
 or concept art. `--cast-leds-off` and `--service-in-flight` are review switches;
 the latter only chooses a capture instant and never changes delivery timing.
 See [the matched review](../docs/rainline-review/README.md) for results and limits.
+
+### Lounge scene preview
+Rainline has a two-seat lounge beside Mira-7’s bar. Preview the dedicated shot
+with `--capture=lounge:/absolute/path/lounge.png`. The rail-side aisle and both
+approach markers are checked by `--smoke`. This is the destination set: the
+live director does not select the lounge shot or move actors there yet.
+
+### Expanded casino floor
+Use `--capture=casino:/absolute/path/floor.png` for the room-wide view,
+`--capture=east:/absolute/path/gallery.png` for the blackjack, baccarat, and
+arcade wing, or `--capture=lounge:/absolute/path/lounge.png` for Mira-7’s
+corner. The extra tables and slot props are scenery, not playable games.
+Only the original Texas Hold’em table accepts live decisions. The floor’s
+practical lights are range-limited with shadows disabled, and the preview
+angles do not enter the live camera rotation.
+
+Use `--capture=felt_blackjack:/absolute/file.png` or
+`--capture=felt_baccarat:/absolute/file.png` to review the table print and
+framing. These tables are scenery in this build.

@@ -559,8 +559,9 @@ class QuietThreadingHTTPServer(ThreadingHTTPServer):
 
 
 class OverlayServer:
-    def __init__(self, game, host="127.0.0.1", port=8765, background="#071c13", accent="#e6b94a", font="Arial, sans-serif", layout="horizontal", reduced_motion=False, audio_enabled=False, disclaimer_enabled=True, director_enabled=True, rotation_enabled=True, rotation_interval_ms=9000, narration_enabled=False, showrunner_enabled=True, voice_cues_enabled=True, voice_cooldown_ms=9000, non_reader_mode=True, night_city_intensity="high", venue_theme_enabled=True, recap_duration_ms=7500, moment_duration_ms=6200, visual_debug=False, music_dir="music", music_enabled=True, sound_effects_dir="sound_effects", voice_service=None):
+    def __init__(self, game, host="127.0.0.1", port=8765, background="#071c13", accent="#e6b94a", font="Arial, sans-serif", layout="horizontal", reduced_motion=False, audio_enabled=False, disclaimer_enabled=True, director_enabled=True, rotation_enabled=True, rotation_interval_ms=9000, narration_enabled=False, showrunner_enabled=True, voice_cues_enabled=True, voice_cooldown_ms=9000, non_reader_mode=True, night_city_intensity="high", venue_theme_enabled=True, recap_duration_ms=7500, moment_duration_ms=6200, visual_debug=False, music_dir="music", music_enabled=True, sound_effects_dir="sound_effects", voice_service=None, legacy_viewer_enabled=True):
         self.game = game
+        self.legacy_viewer_enabled = bool(legacy_viewer_enabled)
         self.host = host
         self.port = port
         self.background = background if re.fullmatch(r"#[0-9a-fA-F]{3,8}", background) else "#071c13"
@@ -609,6 +610,10 @@ class OverlayServer:
                 elif path == "/events":
                     self._send_events(parse_qs(parsed.query))
                 elif path in ("/", "/overlay"):
+                    if not outer.legacy_viewer_enabled:
+                        self._send_json({"error": "Legacy 2D viewer is off in Rainline 3D mode.",
+                                         "spectator_feed": "/state"}, status=404)
+                        return
                     query = parse_qs(parsed.query)
                     audio_on = outer._query_enabled(query, "audio", outer.audio_enabled)
                     music_on = audio_on and outer._query_enabled(query, "music", outer.music_enabled and bool(outer.music_tracks))

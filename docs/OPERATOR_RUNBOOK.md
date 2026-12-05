@@ -1,5 +1,7 @@
 # AI Poker 24/7 Operator Runbook
 
+> For new 3D broadcast setups, use the [Rainline quick start](../README.md). The browser-source instructions below are for legacy scenes.
+
 AI Poker is a local-first fictional poker broadcast. It uses simulated chips only: no deposits, payouts, prizes, or real-money wagering.
 
 ## First launch
