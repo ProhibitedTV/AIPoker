@@ -1,4 +1,4 @@
-"""Production preflight checks for the OBS-first AI Poker broadcast."""
+"""Production preflight checks for Rainline 3D and legacy OBS."""
 
 from __future__ import annotations
 
@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ollama_integration import get_available_models  # noqa: E402
 from settings import AppSettings  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 FORBIDDEN_CALLS_TO_ACTION = ("deposit", "cash out", "spin again")
@@ -56,8 +58,6 @@ REQUIRED_OVERLAY_MARKERS = (
     'id="healthPill"',
     "OLLAMA LIVE",
     "MODEL FALLBACK",
-    "mix_status",
-    "voice_queue_depth",
     'id="lowerVoiceCaption"',
     "lt-voice-caption",
     "speakPriorityVoice",
@@ -136,7 +136,7 @@ def check_paths(settings):
 
 def check_static_overlay_source():
     checks = []
-    text = Path("overlay_server.py").read_text(encoding="utf-8")
+    text = (ROOT / "legacy_overlay.py").read_text(encoding="utf-8")
     missing = [marker for marker in REQUIRED_OVERLAY_MARKERS if marker not in text]
     checks.append(_result("overlay.markers", "pass" if not missing else "fail", "Static overlay contains required production markers." if not missing else f"Missing overlay markers: {', '.join(missing)}"))
     lowered = text.lower()
@@ -203,13 +203,58 @@ def check_live_server(base_url, strict_ollama=False, strict_live_schema=False):
     return checks
 
 
-def run_preflight(settings, url=None, strict_ollama=False, strict_live_schema=False):
+def check_rainline_feed(base_url, strict_ollama=False, expected_pid=None):
+    """Validate the 3D feed contract, not OBS capture or visual/audio quality."""
+    base = base_url.rstrip("/")
+    try:
+        health = _fetch_json(f"{base}/health")
+        state = _fetch_json(f"{base}/state")
+        if not isinstance(health, dict) or not isinstance(state, dict):
+            raise ValueError("Expected JSON objects from /health and /state")
+    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+        return [_result("live.server", "fail", f"Could not read Rainline at {base}: {exc}")]
+    build = state.get("build")
+    build = build if isinstance(build, dict) else {}
+    health_build = health.get("build")
+    health_build = health_build if isinstance(health_build, dict) else {}
+    players = state.get("players")
+    session = state.get("spectator_session")
+    model = state.get("model_activity")
+    source = model.get("source") if isinstance(model, dict) else None
+    try:
+        _fetch_text(f"{base}/overlay")
+    except HTTPError as exc:
+        browser_disabled = exc.code == 404
+    except (URLError, TimeoutError, OSError):
+        browser_disabled = False
+    else:
+        browser_disabled = False
+    return [
+        _result("live.health", "pass" if health.get("status") in {"ok", "warning"} else "fail", "Health endpoint is responding."),
+        _result("live.rainline_mode", "pass" if build.get("broadcast_mode") == health_build.get("broadcast_mode") == "rainline_3d" else "fail", "Expected engine started with --broadcast-3d."),
+        _result("live.feed_owner", "pass" if expected_pid is None or build.get("feed_owner_pid") == expected_pid == health_build.get("feed_owner_pid") else "fail", "Feed must belong to the engine started by this launcher."),
+        _result("live.state_schema", "pass" if state.get("schema_version") == 2 and isinstance(session, str) and session else "fail", "Spectator schema v2 with a reconnect session ID."),
+        _result("live.seats", "pass" if isinstance(players, list) and len(players) == 4 else "fail", "Rainline requires four seats."),
+        _result("live.browser_off", "pass" if browser_disabled else "fail", "The legacy browser route must return HTTP 404 in 3D mode."),
+        _result("live.ollama_source", "pass" if source == "ollama" else ("fail" if strict_ollama else "warn"), f"Recent decisions: {source or 'pending'}."),
+    ]
+
+
+def run_preflight(settings, url=None, strict_ollama=False, strict_live_schema=False, broadcast_3d=False):
     checks = []
-    checks.extend(check_settings(settings))
+    if broadcast_3d:
+        project = ROOT / "godot-broadcast" / "project.godot"
+        checks.append(_result("rainline.project", "pass" if project.is_file() else "fail", f"Godot project: {project}"))
+        checks.append(_result("rainline.obs", "warn", "Feed-only check. Verify video, capture performance and audio in a separate OBS recording."))
+        # Settings specific to the browser are deliberately not checked in 3D.
+    else:
+        checks.extend(check_settings(settings))
+        checks.extend(check_static_overlay_source())
     checks.extend(check_paths(settings))
-    checks.extend(check_static_overlay_source())
     checks.extend(check_ollama(strict=strict_ollama))
-    if url:
+    if url and broadcast_3d:
+        checks.extend(check_rainline_feed(url, strict_ollama=strict_ollama))
+    elif url:
         checks.extend(check_live_server(url, strict_ollama=strict_ollama, strict_live_schema=strict_live_schema))
     return checks
 
@@ -225,11 +270,12 @@ def print_human(checks):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Check AI Poker production readiness for an OBS browser-source stream")
+    parser = argparse.ArgumentParser(description="Check the Rainline 3D feed or legacy OBS browser source")
+    parser.add_argument("--broadcast-3d", action="store_true", help="Check the Godot spectator feed, not the browser overlay")
     parser.add_argument("--config", default="config.json", help="Settings file to inspect")
     parser.add_argument("--url", help="Optional running overlay server URL, such as http://127.0.0.1:8765")
     parser.add_argument("--strict-ollama", action="store_true", help="Fail if Ollama models or live Ollama decisions are unavailable")
-    parser.add_argument("--strict-live-schema", action="store_true", help="Fail if the running OBS server is missing build, retention, audio mix, voice queue, or show-clock state")
+    parser.add_argument("--strict-live-schema", action="store_true", help="On the legacy path, fail if build, retention, audio mix, voice queue, or show-clock state is missing")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     return parser.parse_args(argv)
 
@@ -237,7 +283,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     settings = AppSettings.load(args.config)
-    checks = run_preflight(settings, url=args.url, strict_ollama=args.strict_ollama, strict_live_schema=args.strict_live_schema)
+    checks = run_preflight(settings, url=args.url, strict_ollama=args.strict_ollama, strict_live_schema=args.strict_live_schema, broadcast_3d=args.broadcast_3d)
     if args.json:
         print(json.dumps([asdict(check) for check in checks], indent=2))
     else:

@@ -1,0 +1,111 @@
+"""Start the private Rainline engine and Godot viewer; never start OBS."""
+
+import argparse
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+if __package__:
+    from .production_preflight import check_rainline_feed, print_human
+else:
+    from production_preflight import check_rainline_feed, print_human
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FEED = "http://127.0.0.1:8765"
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, help="Optional settings file (default: config.json in the repository)")
+    parser.add_argument("--godot", help="Godot 4 executable or full path")
+    parser.add_argument("--3d-side-tables", dest="side_tables", action="store_true")
+    parser.add_argument("--model-lounge-orders", action="store_true")
+    return parser.parse_args(argv)
+
+
+def engine_command(args):
+    command = [sys.executable, str(ROOT / "main.py"), "--broadcast-3d"]
+    if args.config is not None:
+        command.extend(["--config", str(args.config.resolve())])
+    if args.side_tables:
+        command.append("--3d-side-tables")
+    if args.model_lounge_orders:
+        command.append("--model-lounge-orders")
+    return command
+
+
+def wait_for_engine(engine, timeout=25):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if engine.poll() is not None:
+            raise RuntimeError(f"Rainline engine exited before startup (code {engine.returncode}).")
+        checks = check_rainline_feed(FEED, expected_pid=engine.pid)
+        if all(check.status != "fail" for check in checks):
+            return checks
+        time.sleep(0.25)
+    raise RuntimeError("Rainline did not open a valid feed in time. Check the engine output above.")
+
+
+def stop_child(child, *, engine=False):
+    if child is None or child.poll() is not None:
+        return
+    try:
+        if engine:
+            sig = signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT
+            try:
+                child.send_signal(sig)
+            except OSError:
+                child.terminate()
+        else:
+            child.terminate()
+        child.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
+    except ProcessLookupError:
+        pass
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    godot = shutil.which(args.godot) if args.godot else (shutil.which("godot") or shutil.which("godot4"))
+    if not godot:
+        print("Godot 4 not found. Put it on PATH or pass --godot with its full path.", file=sys.stderr)
+        return 2
+    if args.config is not None and not args.config.is_file():
+        print(f"Settings file not found: {args.config}", file=sys.stderr)
+        return 2
+    with socket.socket() as probe:
+        probe.settimeout(0.25)
+        if probe.connect_ex(("127.0.0.1", 8765)) == 0:
+            print("Port 8765 is already occupied. Close the existing feed first; nothing was replaced.", file=sys.stderr)
+            return 2
+    engine = viewer = None
+    try:
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+        engine = subprocess.Popen(engine_command(args), cwd=ROOT, creationflags=flags)
+        print_human(wait_for_engine(engine))
+        print("Capture the Godot window in OBS. This launcher does not start OBS or stream.", flush=True)
+        viewer = subprocess.Popen([godot, "--path", str(ROOT / "godot-broadcast"), "--", "--live"], cwd=ROOT)
+        while engine.poll() is None and viewer.poll() is None:
+            time.sleep(0.25)
+        return (engine.returncode if engine.returncode is not None else viewer.returncode) or 0
+    except KeyboardInterrupt:
+        return 0
+    except (OSError, RuntimeError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    finally:
+        try:
+            stop_child(viewer)
+        finally:
+            stop_child(engine, engine=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

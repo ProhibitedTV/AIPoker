@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import signal
 from pathlib import Path
 import sys
 import time
@@ -49,6 +50,27 @@ def _pid_is_running(pid):
         return False
     if pid == os.getpid():
         return True
+    if sys.platform == "win32":
+        # Unlike POSIX, os.kill(pid, 0) terminates a process on Windows.
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.WaitForSingleObject.restype = wintypes.DWORD
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel.CloseHandle.restype = wintypes.BOOL
+        if pid > 0xFFFFFFFF:
+            return False
+        handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE only
+        if not handle:
+            return ctypes.get_last_error() != 87  # unknown or denied: keep the lock
+        try:
+            return kernel.WaitForSingleObject(handle, 0) != 0  # not signaled
+        finally:
+            kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -429,6 +451,8 @@ def main(argv=None):
         model_lounge_orders=settings.model_lounge_orders and settings.headless,
     )
     game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
+    if args.broadcast_3d:
+        game.build_info.update(broadcast_mode="rainline_3d", feed_owner_pid=os.getpid())
     game.build_info["overlay_port"] = int(settings.overlay_port)
     game.build_info["overlay_host"] = str(settings.overlay_host)
     commentary = CommentaryService(
@@ -543,8 +567,12 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32" and "--broadcast-3d" in sys.argv[1:]:
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)
     try:
         raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(0)
     except Exception:
         try:
             path = Path("data") / "startup-crash.log"

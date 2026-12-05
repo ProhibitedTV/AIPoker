@@ -20,7 +20,19 @@ python -m pip install -r requirements.txt
 Start Ollama if it is not already running and pull a model if you do not
 have one installed. For a small local test, `ollama pull qwen2.5:0.5b`.
 Copy `config.example.json` to `config.json` to select per-seat models,
-personas and game settings. Then run these commands in separate terminals:
+personas and game settings. From the active Python environment, run:
+
+```sh
+python scripts/start_rainline.py
+```
+
+If Godot isn't on PATH, add `--godot "/path/to/Godot"`. The launcher starts the
+engine, checks that its own spectator feed is ready, and opens the Godot window.
+Closing Godot stops the engine it started; it never replaces an existing server.
+To check an already-running feed (including the manual two-terminal setup), run
+`python scripts/production_preflight.py --broadcast-3d --url http://127.0.0.1:8765`.
+
+The manual engine/viewer commands, in separate terminals, are:
 
 ```sh
 python main.py --broadcast-3d
@@ -40,7 +52,7 @@ For a supervised preview of local-model drink orders and the three side games,
 start the engine with:
 
 ```sh
-python main.py --broadcast-3d --model-lounge-orders --3d-side-tables
+python scripts/start_rainline.py --model-lounge-orders --3d-side-tables
 ```
 
 Without these flags the standard 3D broadcast stays on Hold’em. See the
