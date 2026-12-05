@@ -4,6 +4,7 @@ import random
 from time import monotonic
 
 from casino_program import play_baccarat_round, play_blackjack_round
+from liars_dice import dice_beats
 
 
 def _single_action(pairs):
@@ -27,6 +28,8 @@ def request_choice(model, persona, phase, information, allowed):
                 "You are a character in a fictional casino show. Consider your persona. "
                 "Make one choice using only the allowed options. For baccarat choose a side before the draw. "
                 "For blackjack choose hit or stand based on your own cards and the dealer upcard. "
+                "For dice_invite choose join or pass; for dice, bid_N_F claims N dice of face F "
+                "across both cups; call challenges the last bid. Ones are not wild. "
                 "Return only JSON with the key action."
             )},
             {"role": "user", "content": json.dumps(
@@ -103,9 +106,10 @@ def run_side_table(game, publish, wait, provider=request_choice):
     model = player.resolved_model
     if not model or model == "auto":
         model = player.profile.model
-    game_name = provider(model, player.profile.persona, "choose_table", {},
-                         ("poker_break", "blackjack", "baccarat", "slots"))
-    if game_name not in ("blackjack", "baccarat", "slots"):
+    opponent = next((p for p in game.players if p.seat != player.seat and not p.eliminated), None)
+    tables = ("blackjack", "baccarat", "slots") + (("liars_dice",) if opponent is not None else ())
+    game_name = provider(model, player.profile.persona, "choose_table", {}, ("poker_break", *tables))
+    if game_name not in tables:
         return False
 
     def choose(_player_id, context, actions):
@@ -114,7 +118,25 @@ def run_side_table(game, publish, wait, provider=request_choice):
         return provider(model, player.profile.persona, game_name, context, actions)
 
     rng = random.Random(f"{game.rng_seed}:rainline-side-table:{hand}:{game_name}")
-    if game_name == "slots":
+    seats = None
+    if game_name == "liars_dice":
+        rival_model = opponent.resolved_model
+        if not rival_model or rival_model == "auto":
+            rival_model = opponent.profile.model
+        if monotonic() >= deadline or provider(rival_model, opponent.profile.persona,
+                "dice_invite", {}, ("join", "pass")) != "join":
+            return False
+        seats = (player.seat, opponent.seat)
+
+        def choose_dice(seat, context, actions):
+            if monotonic() >= deadline:
+                return None
+            ready_model, persona = ((model, player.profile.persona) if seat == player.seat
+                                    else (rival_model, opponent.profile.persona))
+            return provider(ready_model, persona, "dice", context, actions)
+
+        beats = dice_beats(rng, seats, choose_dice)
+    elif game_name == "slots":
         if choose(player.seat, {"fictional_stake": SLOT_STAKE, "spins": 1}, ("spin", "leave")) != "spin":
             return False
         beats = slot_beats(rng)
@@ -129,7 +151,12 @@ def run_side_table(game, publish, wait, provider=request_choice):
         return False
     try:
         for seq, beat in enumerate(beats, 1):
-            publish({"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat})
+            if game.hand_in_progress or game.hand_number != hand:
+                return False
+            frame = {"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat}
+            if seats is not None:
+                frame["opponent"] = seats[1]
+            publish(frame)
             wait(3.3 if beat["settled"] else (1.15 if beat["note"] == "spin" else 0.79))
     finally:
         publish(None)

@@ -54,7 +54,7 @@ audio mixer or the optional voice pipeline.
 
 [Godot preview, diagnostics, and capture commands](godot-broadcast/README.md)
 
-For a supervised preview of local-model drink orders and the three side games,
+For a supervised preview of local-model drink orders and the four side games,
 start the engine with:
 
 ```sh

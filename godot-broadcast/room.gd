@@ -255,7 +255,14 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 			_write_card(pockets[i][j], cards[j] if cards is Array and j < cards.size() else null)
 	_select(now)
 
+var dice_booth: Node3D
+
 func _build_side_tables() -> void:
+	var booth_at := LoungeZone.TABLE
+	dice_booth = preload("res://dice_booth.gd").new()
+	dice_booth.position = booth_at
+	add_child(dice_booth)
+	_cam("side_liars_dice", booth_at + Vector3(0, 0.99, 0.85), booth_at + Vector3(0, 0.54, 0.048), 39)
 	var orbit := Vector3(CasinoFloor.SLOT_X[0], 0, CasinoFloor.SLOT_Z)
 	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
 	for game_name in ["blackjack", "baccarat"]:
@@ -282,7 +289,7 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if shot != "side_slots" and not side_labels.has(shot):
+	if shot not in ["side_slots", "side_liars_dice"] and not side_labels.has(shot):
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
@@ -300,7 +307,36 @@ func _side_cards(value: Variant) -> String:
 			parts.append(display)
 	return "  ".join(parts)
 
+func _dice_name(variant: Variant) -> String:
+	var seat := _display_count(variant)
+	return NAMES[seat.to_int()] if seat.is_valid_int() and seat.to_int() < NAMES.size() else "UNKNOWN"
+
+func _render_dice(frame: Dictionary) -> void:
+	var settled: bool = frame.get("settled") == true
+	var revealed: bool = settled and frame.get("note") == "reveal"
+	dice_booth.show_rolls(frame.get("rolls") if revealed else null)
+	score_line.text = "LIAR’S DICE / %s & %s" % [_dice_name(frame.get("seat")), _dice_name(frame.get("opponent"))]
+	var bid: Variant = frame.get("bid")
+	var bid_copy := ""
+	var face_copy := ""
+	if bid is Array and bid.size() == 2:
+		var quantity := _display_count(bid[0])
+		face_copy = _display_count(bid[1])
+		bid_copy = "%s × FACE %s" % [quantity, face_copy] if quantity.is_valid_int() and face_copy.is_valid_int() else ""
+	var actor := _dice_name(frame.get("actor"))
+	match frame.get("note"):
+		"bid": shot_line.text = "%s BIDS %s" % [actor, bid_copy]
+		"called": shot_line.text = "%s CALLS / %s" % [actor, bid_copy]
+		"reveal": shot_line.text = "%s WINS / %s OF FACE %s" % [_dice_name(frame.get("winner")), _display_count(frame.get("found")), face_copy]
+		"forfeit": shot_line.text = "%s WINS / MODEL UNAVAILABLE" % _dice_name(frame.get("winner"))
+		"pass": shot_line.text = "NO BID / MODEL UNAVAILABLE"
+		_: shot_line.text = "%s TO ACT%s" % [actor, "" if bid_copy.is_empty() else " / BID " + bid_copy]
+	action_line.hide()
+	captions.hide()
+
 func _render_side(shot: String, now: int) -> void:
+	if shot != "side_liars_dice":
+		dice_booth.show_rolls(null)
 	for key in side_labels:
 		for row: Label3D in side_labels[key]:
 			row.visible = key == shot
@@ -323,6 +359,9 @@ func _render_side(shot: String, now: int) -> void:
 		captions.hide()
 		return
 	casino_floor.show_orbit(false, [], false, now)
+	if shot == "side_liars_dice":
+		_render_dice(state["side_table"])
+		return
 	if shot.is_empty():
 		return
 	var f: Dictionary = state["side_table"]
@@ -1383,6 +1422,19 @@ func _side_smoke() -> void:
 	sample["side_table"].merge({"note":"win","delta":60}, true)
 	_apply(sample, 5400)
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_flash_since < 0)
+	sample["side_table"] = {"hand":1, "seat":0, "opponent":1, "actor":1, "game":"liars_dice",
+		"note":"called", "bid":[2,5], "rolls":[[1,5,2],[5,3,2]]}
+	_apply(sample, 5500)
+	assert(cameras["side_liars_dice"].current and shot_line.text.begins_with("VEGA CALLS"))
+	assert(not dice_booth.dice[0].visible)
+	sample["side_table"].merge({"note":"reveal","winner":0,"found":2,"settled":true}, true)
+	_apply(sample, 5700)
+	assert(shot_line.text == "ATLAS WINS / 2 OF FACE 5")
+	assert(dice_booth.dice[0].visible and dice_booth.shown[1] == 5 and dice_booth.pips[1][3].visible)
+	live = true
+	_select(8500)
+	assert(cameras["wide"].current and not dice_booth.dice[0].visible)
+	live = false
 	state = {}
 	deal = DealTimeline.new()
 	director = Director.new()
@@ -1513,6 +1565,12 @@ func _capture(spec: String) -> void:
 			"left":[{"rank":7,"suit":"hearts"},{"rank":11,"suit":"clubs"}],
 			"right":[{"rank":4,"suit":"spades"},{"rank":5,"suit":"diamonds"}] if baccarat
 				else [{"rank":10,"suit":"spades"}]}
+	elif target == "side_liars_dice":
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		game["side_table"] = {"hand":game["hand_number"], "seat":0, "opponent":1,
+			"game":"liars_dice", "actor":1, "bid":[2,5], "note":"reveal",
+			"settled":true, "found":2, "winner":0, "rolls":[[1,5,2],[5,3,2]]}
 	elif target == "side_slots":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
