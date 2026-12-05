@@ -1,6 +1,6 @@
 # AI Poker / Rainline Room
 
-[English](README.md) · **Español** · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md)
+[English](README.md) · **Español** · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md)
 
 Esta es una traducción del [README original en inglés](README.md).
 
