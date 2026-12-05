@@ -5,6 +5,7 @@ const FootstepClock = preload("res://footstep_clock.gd")
 var step_clock := FootstepClock.new()
 var step_player: AudioStreamPlayer3D
 var step_samples: Array[AudioStreamWAV] = []
+var audit_steps := false
 const GAMES := ["blackjack","baccarat","slots","roulette","craps","sic_bo","liars_dice"]
 const STREETS := ["pre-flop","flop","turn","river"]
 var sources: Array[AudioStreamPlayer3D] = []
@@ -62,6 +63,7 @@ static func synth(kind: String) -> AudioStreamWAV:
 	return sample
 
 func setup(game_anchors: Dictionary) -> void:
+	audit_steps = "--audit-feed" in OS.get_cmdline_user_args()
 	anchors = game_anchors.duplicate()
 	var air := synth("air")
 	var motor := synth("motor")
@@ -101,10 +103,12 @@ func walk_step(key: String, distance: float, moving: float, walker: Node3D, now:
 	var side := step_clock.contact(key,distance,moving,now)
 	if side == 0 or step_player == null:
 		return
-	var foot: Node3D = walker.legs[side]["foot"]
-	step_player.position = to_local(foot.global_position)
+	var contact_position: Vector3 = walker.call("boot_world_position",side)
+	step_player.position = to_local(contact_position)
 	step_player.stream = step_samples[0 if side < 0 else 1]
 	step_player.play()
+	if audit_steps:
+		print("FOLEY STEP %s %d" % [walker.name,side])
 
 func reset() -> void:
 	primed = false

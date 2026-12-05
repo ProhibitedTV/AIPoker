@@ -153,6 +153,10 @@ func pose_orbit_stride(distance: float, stand: float, moving: float) -> void:
 		_set_segment(arm["lower"],Vector3.ZERO,hand.position)
 		arm["elbow_ball"].position = elbow
 
+func boot_world_position(side: int) -> Vector3:
+	var boot: Node3D = legs[side]["foot"]
+	return boot.global_position
+
 func _set_segment(node: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var axis := b-a
 	node.position = (a+b)*0.5
