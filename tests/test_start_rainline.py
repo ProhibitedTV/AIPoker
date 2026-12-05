@@ -64,3 +64,13 @@ def test_live_lighting_override_does_not_change_engine_or_renderer():
     assert command.count("--no-baked-venue") == 1
     command.remove("--no-baked-venue")
     assert command == expected
+
+
+def test_recording_telemetry_only_changes_viewer(tmp_path):
+    target = tmp_path / "timing log.jsonl"
+    baseline = start_rainline.parse_args([])
+    enabled = start_rainline.parse_args(["--recording-telemetry", str(target)])
+    assert start_rainline.engine_command(enabled) == start_rainline.engine_command(baseline)
+    cmd = start_rainline.viewer_command("godot", enabled)
+    assert f"--recording-telemetry={target.resolve()}" in cmd[cmd.index("--")+1:]
+    assert not target.exists()

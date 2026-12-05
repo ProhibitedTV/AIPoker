@@ -30,6 +30,7 @@ def parse_args(argv=None):
                         help="Use Forward+ with restrained bloom and ambient occlusion (Vulkan GPU required)")
     parser.add_argument("--no-baked-venue", action="store_true",
                         help="Keep Forward+ effects but use live-only architectural lighting")
+    parser.add_argument("--recording-telemetry", type=Path, help="Write a new JSONL viewer timing log (no OBS or model contents)")
     parser.add_argument("--3d-side-tables", dest="side_tables", action="store_true")
     parser.add_argument("--model-lounge-orders", action="store_true")
     return parser.parse_args(argv)
@@ -57,6 +58,8 @@ def viewer_command(godot, args):
         command.append("--rtx-effects")
     if args.no_baked_venue:
         command.append("--no-baked-venue")
+    if args.recording_telemetry is not None:
+        command.append(f"--recording-telemetry={args.recording_telemetry.resolve()}")
     if not args.preview_720p:
         command.append("--capture-1080p")
     return command
@@ -103,6 +106,11 @@ def main(argv=None):
     if args.config is not None and not args.config.is_file():
         print(f"Settings file not found: {args.config}", file=sys.stderr)
         return 2
+    if args.recording_telemetry is not None:
+        target = args.recording_telemetry.resolve()
+        if target.exists() or not target.parent.is_dir():
+            print("Telemetry requires a new file in an existing directory.", file=sys.stderr)
+            return 2
     with socket.socket() as probe:
         probe.settimeout(0.25)
         if probe.connect_ex(("127.0.0.1", 8765)) == 0:
