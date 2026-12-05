@@ -1,6 +1,7 @@
 extends Node3D
 ## World-space rooms, shared concourse and future cast approach routes.
 ## Geometry is static; no teleporting or duplicating AI actors.
+const WallGallery = preload("res://wall_gallery.gd")
 const Finish = preload("res://surface_finish.gd")
 const CasinoFloor = preload("res://casino_floor.gd")
 const DicePit = preload("res://dice_pit.gd")
@@ -12,6 +13,8 @@ const ROOM_BOUNDS := {
 	"arcade": Rect2(-9.1,8.6,7.5,6.8),
 	"ghost": Rect2(-9.1,15.6,7.5,7.4)}
 const WALKER_RADIUS := 0.30
+var gallery: Node3D
+var gallery_sconces: Array[Vector3] = []
 var walls: Array[Rect2] = []
 var fixtures: Array[OmniLight3D] = []
 var keys: Array[SpotLight3D] = []
@@ -79,6 +82,9 @@ func _portal(x: float, z: float, words: String, tint: StandardMaterial3D) -> voi
 	_sign(words,Vector3(x-signf(x)*0.16,2.78,z),-90.0 if x>0 else 90.0,tint.albedo_color,0.0028)
 
 func _ready() -> void:
+	gallery = WallGallery.new()
+	gallery.name = "WallGallery"
+	add_child(gallery)
 	graphite = _mat("#293343",0.29)
 	acoustic = _mat("#343348",0.10)
 	bronze = Finish.apply(_mat("#b68d66",0.58), "metal")
@@ -157,6 +163,7 @@ func _ready() -> void:
 	_table_key(GHOST_TABLE, "#edf4ff", 0.55)
 
 func _sconce(at: Vector3, accent: Material) -> void:
+	gallery_sconces.append(at)
 	var inset := -signf(at.x)
 	_box(at, Vector3(0.08,1.32,0.84), acoustic)
 	_box(at + Vector3(inset*0.058,-0.29,0), Vector3(0.023,0.036,0.66), bronze)

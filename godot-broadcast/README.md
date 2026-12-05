@@ -245,6 +245,13 @@ The original poker club and Mira bar remain in place. A 2.7 m central concourse 
 The venue also defines static routes to every currently playable side game, tested against the modeled wall and table footprints with a 0.30 m clearance envelope. These are approach points, not collision bodies, navigation meshes or walking animation. The roulette result and dice-pit captions were repositioned after inspecting the earlier native side-game contact sheet; verify again in the new venue captures.
 
 
+### Wall gallery
+
+The Pit, Orbit Arcade and Ghost Lounge each carry a framed original print.
+See [art provenance and capture instructions](art/README.md). The gallery
+does not change the broadcast camera timings, light budget, or pathing.
+
+
 ### RTX 3060 lighting profile
 
 Use `python scripts/start_rainline.py --3d-side-tables --rtx` for the

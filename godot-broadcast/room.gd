@@ -1498,6 +1498,12 @@ func _smoke() -> void:
 	casino_floor.smoke()
 	venue.smoke()
 	venue.verify_game_routes(casino_floor.solids)
+	venue.gallery.smoke(venue.gallery_sconces)
+	var gallery_furniture: Array[Rect2] = []
+	gallery_furniture.append_array(casino_floor.solids)
+	if "finish_footprints" in venue:
+		gallery_furniture.append_array(venue.get("finish_footprints"))
+	venue.gallery.verify_furniture_clearance(gallery_furniture)
 	_side_smoke()
 	_orbit_walk_smoke()
 	_body_fit_smoke()
@@ -2087,6 +2093,13 @@ func _capture(spec: String) -> void:
 		_cam(target, Vector3(-2.35,2.85,14.8), Vector3(-5.7,1.2,10.4), 63)
 	elif target == "venue_ghost":
 		_cam(target, Vector3(-2.30,2.70,22.2), Vector3(-5.3,0.75,19.2), 59)
+	elif target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
+		var take: Array = {
+			"gallery_pit":[Vector3(5.6,2.10,18.02),Vector3(8.94,1.93,17.02)],
+			"gallery_arcade":[Vector3(-5.03,1.89,12.59),Vector3(-8.95,1.62,11.93)],
+			"gallery_ghost":[Vector3(-5.56,1.83,18.67),Vector3(-7.10,1.49,15.67)]
+		}[target]
+		_cam(target,take[0],take[1],44)
 	elif target == "lounge":
 		_cam(target,Vector3(-3.60,2.30,2.12),Vector3(-5.82,0.68,-0.62),53)
 	elif target in ["felt_blackjack", "felt_baccarat"]:
@@ -2198,7 +2211,13 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat", "venue_concourse", "venue_pit", "venue_arcade", "venue_ghost"]:
+	if target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
+		cameras[target].make_current()
+		action_line.hide()
+		score_line.text = "RAINLINE WALL GALLERY"
+		shot_line.text = {"gallery_pit":"THE GILDED WHEEL", "gallery_arcade":"ORBIT AFTER DARK",
+			"gallery_ghost":"GHOST FREQUENCY"}[target]
+	elif target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat", "venue_concourse", "venue_pit", "venue_arcade", "venue_ghost"]:
 		cameras[target].make_current()
 		action_line.hide()
 		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"THE PIT / TABLE GAMES","venue_concourse":"RAINLINE CONCOURSE","venue_pit":"THE PIT / TABLE GAMES","venue_arcade":"ORBIT ARCADE","venue_ghost":"GHOST LOUNGE", "lounge":"RAINLINE LOUNGE", "felt_blackjack":"BLACKJACK FELT", "felt_baccarat":"BACCARAT FELT"}[target]
