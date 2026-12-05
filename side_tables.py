@@ -279,13 +279,13 @@ def run_side_table(game, publish, wait, provider=request_choice):
         beats = beats_for(result)
     if not still_settled():
         return False
-    # The first authored travel route is Atlas to Orbit and back. Other seats
-    # and tables retain their existing cuts until they have verified paths.
-    travel = game_name == "slots" and player.seat == 0 and len(game.players) == 4
+    # Only measured seat/destination pairs use physical travel.
+    travel_flag = {("slots", 0): "orbit_travel", ("blackjack", 1): "blackjack_travel"}.get((game_name, player.seat)) if len(game.players) == 4 else None
+    travel = travel_flag is not None
 
     def walk(note):
-        publish({"hand": hand, "game": "slots", "seat": player.seat, "note": note,
-                 "orbit_travel": True, "walk_started_ms": time_ns() // 1_000_000,
+        publish({"hand": hand, "game": game_name, "seat": player.seat, "note": note,
+                 travel_flag: True, "walk_started_ms": time_ns() // 1_000_000,
                  "walk_ms": round(ORBIT_TRAVEL_SECONDS * 1000)})
         wait(ORBIT_TRAVEL_SECONDS)
 
@@ -299,7 +299,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
             if seats is not None:
                 frame["opponent"] = seats[1]
             if travel:
-                frame["orbit_travel"] = True
+                frame[travel_flag] = True
             publish(frame)
             wait(beat_seconds(game_name, beat))
         if not still_settled():

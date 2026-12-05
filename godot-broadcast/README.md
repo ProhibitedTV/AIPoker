@@ -171,7 +171,7 @@ individual lock lamps, and a longer result hold make each stop readable.
 The cabinet refuses to display an award when a reported result conflicts
 with the three symbols. To review the live-reel fixture, use
 `--capture=side_slots:/absolute/file.png --orbit-lock`. A missed or stale result
-never lights the payout cue. Atlas can walk to and from Orbit when he chooses to spin. Other transitions use camera cuts.
+never lights the payout cue. Atlas can walk to and from Orbit when he chooses to spin; Vega can walk to and from blackjack. Other transitions use camera cuts.
 Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
 `--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers
 scripted to cover them.
@@ -241,7 +241,7 @@ The physical set, character travel and full audiovisual review remain subject
 to native visual acceptance.
 
 ### Connected multi-room venue
-The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested for all venues. Atlas-to-Orbit is the first animated trip. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
+The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested for all venues. Atlas-to-Orbit and Vega-to-blackjack are the two animated trips. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
 
 The venue also defines static routes to every currently playable side game, tested against the modeled wall and table footprints with a 0.30 m clearance envelope. These are approach points, not collision bodies, navigation meshes or walking animation. The roulette result and dice-pit captions were repositioned after inspecting the earlier native side-game contact sheet; verify again in the new venue captures.
 
@@ -331,3 +331,5 @@ Rainline bodies are built in Godot, and use the same native visual review.
 ### Native spatial audio (opt-in)
 
 Add `--native-audio` to the Python launcher or the live Godot user arguments. The viewer adds positional ambience at the bar, Pit and Orbit and one reusable game cue. These are synthesized sounds, not music or voices. Repeated polls, sequence gaps and reconnects do not replay old cues. Audio is off by default, including in static capture suites. The headless tests verify event handling and synthesis, not sound balance or OBS audio capture. See the [local recording checklist](OBS-REHEARSAL.md#opt-in-native-timing-evidence).
+
+Vega's blackjack visit reuses the measured-distance stride and single follow camera on a separately clearance-tested route. The actor stands and returns to the original chair; stale feeds restore the original transform, and Atlas remains seated. Two new venue capture fixtures use `--vega-walk` on the existing walking camera. These two seat/destination pairs do not imply general collision-aware navigation or animated table interaction.
