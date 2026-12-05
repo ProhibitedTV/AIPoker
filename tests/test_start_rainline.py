@@ -1,5 +1,8 @@
 import subprocess
 import sys
+from unittest.mock import Mock, call
+
+import pytest
 
 from main import _pid_is_running
 from scripts import start_rainline
@@ -88,3 +91,41 @@ def test_native_audio_can_run_with_recording_telemetry(tmp_path):
     assert viewer.index("--native-audio") > viewer.index("--")
     viewer.remove("--native-audio")
     assert viewer == base_viewer
+
+
+@pytest.mark.parametrize(
+    "engine_codes, viewer_code, expected, message",
+    [
+        ([None, 0], None, 1, "engine stopped unexpectedly (exit code 0)"),
+        ([None, 7], None, 7, "engine stopped unexpectedly (exit code 7)"),
+        ([None], 9, 9, "viewer exited with code 9"),
+        ([None], 0, 0, ""),
+    ],
+)
+def test_launcher_reports_only_unexpected_exits(
+    monkeypatch, capsys, engine_codes, viewer_code, expected, message,
+):
+    engine = Mock()
+    engine.poll.side_effect = engine_codes
+    viewer = Mock()
+    viewer.poll.return_value = viewer_code
+    probe = Mock()
+    probe.__enter__ = Mock(return_value=probe)
+    probe.__exit__ = Mock(return_value=False)
+    probe.connect_ex.return_value = 1  # No competing loopback feed.
+    monkeypatch.setattr(start_rainline.socket, "socket", lambda: probe)
+    monkeypatch.setattr(start_rainline.shutil, "which", lambda _: "godot")
+    monkeypatch.setattr(start_rainline.subprocess, "Popen", Mock(side_effect=[engine, viewer]))
+    monkeypatch.setattr(start_rainline, "wait_for_engine", Mock(return_value=[]))
+    monkeypatch.setattr(start_rainline, "print_human", Mock())
+    monkeypatch.setattr(start_rainline.time, "sleep", Mock())
+    cleanup = Mock()
+    monkeypatch.setattr(start_rainline, "stop_child", cleanup)
+
+    assert start_rainline.main([]) == expected
+    err = capsys.readouterr().err
+    if message:
+        assert message in err
+    else:
+        assert not err
+    assert cleanup.call_args_list == [call(viewer), call(engine, engine=True)]
