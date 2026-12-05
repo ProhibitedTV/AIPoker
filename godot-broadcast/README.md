@@ -238,3 +238,33 @@ and face-up pip meshes, not an outcome-generating physics simulation.
 Capture `side_craps` or `side_sic_bo`, optionally with `--dice-pit-roll`.
 The physical set, character travel and full audiovisual review remain subject
 to native visual acceptance.
+
+### Connected multi-room venue
+The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested but not actor locomotion; no AI travel or new games are implied. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
+
+The venue also defines static routes to every currently playable side game, tested against the modeled wall and table footprints with a 0.30 m clearance envelope. These are approach points, not collision bodies, navigation meshes or walking animation. The roulette result and dice-pit captions were repositioned after inspecting the earlier native side-game contact sheet; verify again in the new venue captures.
+
+
+### RTX 3060 lighting profile
+
+Use `python scripts/start_rainline.py --3d-side-tables --rtx` for the
+Forward+ Vulkan viewer. All modes receive the brushed metal and fabric
+finishes, corridor wash, and neutral table keys. Forward+ adds thresholded
+emissive bloom and screen-space ambient occlusion; it does not enable
+volumetric fog, real-time global illumination, screen-space reflections, or
+additional shadow maps. The engine, simulation timing, and OBS canvas size
+are unchanged. The launcher caps rendering at 30 FPS by default in both
+renderers. Start with that cap and match OBS to 30 FPS when Ollama and OBS
+share the GPU. Omit `--rtx` for Compatibility if GPU headroom is tight.
+Use `--fps 60` only after a recording rehearsal confirms headroom with
+your normal local model running. The cap saves unnecessary render work;
+it does not reserve VRAM or guarantee model latency.
+
+The native A/B fixtures are `--suite lighting` with and without
+`--rtx-effects` in `scripts/rainline_capture_review.py`. The Forward+ capture
+requires the renderer activation marker and rejects a silent fallback.
+Software-rendered fixtures check presentation, not RTX 3060 throughput.
+On Anubis, use a recording-only 1920×1080 OBS rehearsal with your normal
+local models, compare render/encoder drops for both profiles and check
+dice, card edges and result graphics. Keep the faster profile if it avoids
+dropped frames under the actual combined workload.

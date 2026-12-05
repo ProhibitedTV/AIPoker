@@ -24,6 +24,10 @@ def parse_args(argv=None):
     parser.add_argument("--config", type=Path, help="Optional settings file (default: config.json in the repository)")
     parser.add_argument("--godot", help="Godot 4 executable or full path")
     parser.add_argument("--preview-720p", action="store_true", help="Use a smaller local preview instead of the 1080p capture window")
+    parser.add_argument("--fps", type=int, choices=(30, 60), default=30,
+                        help="Viewer render cap; 30 leaves GPU time for local models and OBS")
+    parser.add_argument("--rtx", action="store_true",
+                        help="Use Forward+ with restrained bloom and ambient occlusion (Vulkan GPU required)")
     parser.add_argument("--3d-side-tables", dest="side_tables", action="store_true")
     parser.add_argument("--model-lounge-orders", action="store_true")
     return parser.parse_args(argv)
@@ -42,8 +46,13 @@ def engine_command(args):
 
 def viewer_command(godot, args):
     size = "1280x720" if args.preview_720p else "1920x1080"
-    command = [godot, "--resolution", size, "--path", str(ROOT / "godot-broadcast"),
-               "--", "--live"]
+    command = [godot, "--resolution", size, "--max-fps", str(args.fps),
+               "--path", str(ROOT / "godot-broadcast")]
+    if args.rtx:
+        command.extend(["--rendering-method", "forward_plus", "--rendering-driver", "vulkan"])
+    command.extend(["--", "--live"])
+    if args.rtx:
+        command.append("--rtx-effects")
     if not args.preview_720p:
         command.append("--capture-1080p")
     return command

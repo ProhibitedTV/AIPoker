@@ -11,7 +11,7 @@ python scripts/rainline_capture_review.py --godot godot --project godot-broadcas
 ```
 
 Install Pillow if using contact sheets (`python -m pip install Pillow`).
-Use `--suite all --extras` for all 43 existing angles and variants. The classic
+Use `--suite all --extras` for all 47 existing angles and variants. The classic
 suite remains the default for historical matched reviews. `--sheet` still
 accepts a directory with before/after subdirectories; specify the same suite
 used for both capture runs.
@@ -39,3 +39,5 @@ complete. The hash verifies artifact identity, not image quality.
 - For production performance, run an isolated recording-only 1080p OBS soak on
   the target GPU. Check render/encoder loss and scene-dependent frame times.
   No streaming, model service, or real stakes are required for this review.
+
+Use `--suite venue` for the four architectural previews: concourse, Pit, Orbit Arcade, Ghost Lounge. The main casino wide camera remains inside the original poker club. Check threshold widths, game and furniture occlusion, local light falloff and signage from the actual images.
