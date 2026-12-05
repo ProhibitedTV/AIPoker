@@ -95,3 +95,7 @@ The analyzer rejects malformed logs and exits nonzero if the measured duration i
 If you close and relaunch Godot for a recovery check, choose a new log filename. The analyzer checks a single viewer process, so a short restart clip is separate from the continuous 30-minute timing baseline.
 
 For an audio rehearsal, add `--native-audio` to the same launch command and use a fresh telemetry path. Check the actual OBS file for ambience and game cues, watch for clipping or doubled desktop/application audio, and review whether the mix is audible on both the wide shot and side-game cuts. This option does not enable voices or music.
+
+### One-command supervised stream profile
+
+After closing the previous engine, run `git pull --ff-only origin main`, install runtime dependencies and invoke `python scripts/stream_rainline.py --godot "C:/path/to/godot.exe"`. Defaults to the single installed qwen2.5:7b model for all four personas, 1080p30 Forward+, native audio, side games and model lounge orders. It warms the local model, waits for a real Ollama decision before opening the viewer, and saves unique local configuration and telemetry paths without overwriting config.json or the checkpoint. It never starts OBS. Run strict preflight again during the recording; the startup gate cannot prove uninterrupted future model availability.
