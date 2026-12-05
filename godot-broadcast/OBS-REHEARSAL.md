@@ -12,6 +12,9 @@ AI player or banter model.
    `--model-lounge-orders --3d-side-tables` to rehearse the full casino.
    Confirm the title says **Rainline Room** and does not stay on **Feed Paused**.
    The launcher checks only the local spectator feed, never OBS or audio.
+   If the game engine stops while the launcher is running, the launcher reports
+   the exit and closes the viewer rather than silently restarting the show. If
+   you close the viewer normally, it stops the game engine and exits cleanly.
    For the restart test, use the [two-terminal commands](../README.md#start-the-3d-broadcast)
    to leave Godot running when you stop and restart the engine.
 2. In OBS, create a fresh scene collection. Check the Godot startup line reports a 1920×1080 client
