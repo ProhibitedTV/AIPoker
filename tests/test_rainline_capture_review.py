@@ -57,7 +57,7 @@ def test_failed_capture_cannot_reuse_previous_frame(monkeypatch, tmp_path, paylo
 
 
 def test_venue_suite_contains_distinct_rooms():
-    assert {s[1] for s in review.plan("venue")} == {"venue_concourse", "venue_pit", "venue_arcade", "venue_ghost"}
+    assert {s[1] for s in review.plan("venue")} == {"venue_concourse", "venue_pit", "venue_arcade", "venue_ghost", "orbit_walk"}
     assert set(review.plan("venue")) <= set(review.plan("all"))
 
 

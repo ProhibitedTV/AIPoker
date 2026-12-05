@@ -53,9 +53,9 @@ def main():
     def decision(model, persona, phase, context, allowed):
         if phase == "choose_table":
             return ("blackjack", "baccarat", "slots")[game.hand_number - 1]
-        action = request_choice(model, persona, phase, context, allowed) if args.ollama_model else ("spin" if phase == "slots" else allowed[-1])
+        action = request_choice(model, persona, phase, context, allowed) if args.ollama_model else ({"slots":"spin", "table_vote":"move"}.get(phase, allowed[-1]))
         print(f"ROUND CHOICE {phase} {action} ({'live Ollama' if args.ollama_model else 'fixture'})", flush=True)
-        if action in allowed:
+        if action in allowed and phase != "table_vote":
             actual.add(phase)
         return action
 

@@ -60,6 +60,9 @@ def test_side_table_never_interrupts_or_changes_poker_chips_and_plays_once():
     game = cast()
     frames = []
     def choose(_model, _persona, phase, data, _options):
+        if phase == "table_vote":
+            assert data == {"current": "holdem", "proposed": "baccarat"}
+            return "move"
         assert data == {}
         return {"choose_table":"baccarat", "baccarat":"banker"}[phase]
     assert not run_side_table(game, frames.append, lambda _:None, choose)
@@ -70,7 +73,8 @@ def test_side_table_never_interrupts_or_changes_poker_chips_and_plays_once():
     game.hand_in_progress = False
     chips = [p.chips for p in game.players]
     assert run_side_table(game, frames.append, lambda _:None, choose)
-    assert frames[0]["game"] == "baccarat" and frames[0]["seat"] == 0
+    assert frames[0]["game"] == "vote" and frames[0]["move"] == 4
+    assert frames[2]["game"] == "baccarat" and frames[2]["seat"] == 0
     assert frames[-1] is None and frames[-2]["settled"]
     assert not run_side_table(game, frames.append, lambda _:None, choose)
     assert [p.chips for p in game.players] == chips
@@ -138,13 +142,15 @@ def test_orbit_respects_leave_and_offline_without_a_spin():
             if phase == "choose_table":
                 assert "slots" in options
                 return "slots"
+            if phase == "table_vote":
+                return "move"
             assert context == {"fictional_stake": 10, "spins": 1}
             assert options == ("spin", "leave")
             return reply
 
         try:
             assert not run_side_table(game, frames.append, lambda _: None, choose)
-            assert frames == []
+            assert [f["game"] if f else None for f in frames] == ["vote", None]
         finally:
             game.close()
 
@@ -157,12 +163,12 @@ def test_orbit_spin_does_not_touch_poker_stacks_and_clears_after_result():
     frames = []
 
     def choose(_model, _persona, phase, _context, _options):
-        return "slots" if phase == "choose_table" else "spin"
+        return {"choose_table":"slots", "table_vote":"move", "slots":"spin"}[phase]
 
     try:
         assert run_side_table(game, frames.append, lambda _: None, choose)
-        assert [b["seq"] for b in frames[:-1]] == [1, 2, 3, 4]
-        assert all(b["game"] == "slots" and b["seat"] == 1 for b in frames[:-1])
+        assert [b["seq"] for b in frames[2:-1]] == [1, 2, 3, 4]
+        assert all(b["game"] == "slots" and b["seat"] == 1 for b in frames[2:-1])
         assert frames[-2]["settled"] and frames[-1] is None
         assert not run_side_table(game, frames.append, lambda _: None, choose)
         assert [p.chips for p in game.players] == before
@@ -228,3 +234,38 @@ def test_orbit_presentation_holds_reel_stops_without_altering_round_rules():
     assert spin == 1.15
     assert stop >= 0.9
     assert result >= 4 * stop
+
+
+def test_strict_majority_required_even_when_two_models_abstain():
+    game = cast()
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        frames, picks = [], iter(("move", "move", None, "invalid"))
+        def decide(_model, _persona, phase, data, allowed):
+            if phase == "choose_table":
+                return "slots"
+            assert phase == "table_vote" and allowed == ("move", "stay")
+            assert data == {"current": "holdem", "proposed": "slots"}
+            return next(picks)
+        assert not run_side_table(game, frames.append, lambda _: None, decide)
+        assert frames == [{"game":"vote", "hand":1, "target":"slots", "move":2,
+                           "stay":0, "abstain":2, "eligible":4, "passed":False}, None]
+    finally:
+        game.close()
+
+
+def test_three_approvals_move_atlas_only_after_the_model_accepts_a_spin():
+    game = cast()
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        frames, waits, picks = [], [], iter(("move", "move", "stay", "move"))
+        def decide(_model, _persona, phase, _data, _allowed):
+            return next(picks) if phase == "table_vote" else ("slots" if phase == "choose_table" else "spin")
+        assert run_side_table(game, frames.append, waits.append, decide)
+        assert frames[0]["passed"] and frames[0]["move"] == 3
+        assert [f["note"] for f in frames[2:-1]][:2] == ["walk_out", "spin"]
+        assert frames[-3]["settled"] and frames[-2]["note"] == "walk_back"
+        assert len([t for t in waits if t == 14.0]) == 2
+        assert frames[-1] is None
+    finally:
+        game.close()

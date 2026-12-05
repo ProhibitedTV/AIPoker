@@ -56,11 +56,15 @@ def test_dice_rounds_are_independent_of_poker(key,pick):
             if phase == "choose_table":
                 assert key in options
                 return key
+            if phase == "table_vote":
+                return "move"
             assert context == {"fictional_stake": 10}
             return pick
         assert run_side_table(game, frames.append, lambda _: None, decide) == (pick not in ("leave",None))
-        if frames:
+        if pick not in ("leave", None):
             assert frames[-1] is None and frames[-2]["settled"]
+        else:
+            assert [f["game"] if f else None for f in frames] == ["vote", None]
         assert [p.chips for p in game.players] == before
         assert not run_side_table(game, frames.append, lambda _: None, decide)
     finally:

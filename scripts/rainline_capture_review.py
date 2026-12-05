@@ -35,7 +35,9 @@ EXTRA = (
     ("wide-leds-off", "wide", ("--cast-leds-off",)),
     ("service-in-flight", "service1", ("--service-in-flight",)),
 )
-VENUE = tuple((key, key, ()) for key in ("venue_concourse", "venue_pit", "venue_arcade", "venue_ghost"))
+VENUE = tuple((key, key, ()) for key in ("venue_concourse", "venue_pit", "venue_arcade", "venue_ghost")) + (
+    ("orbit_walk", "orbit_walk", ()), ("orbit_walk_entry", "orbit_walk", ("--orbit-walk-entry",)),
+)
 ALL_EXTRA = ("pocket1", "pocket2", "pocket3", "board", "showdown",
              "grip0", "grip1", "grip2", "grip3", "service0", "service2",
              "service3", "servicewide", "casino", "east", "lounge",
