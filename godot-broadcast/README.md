@@ -255,3 +255,24 @@ Native review: capture `room_concourse`, `room_roulette`, `room_craps` and
 `scripts/rainline_capture_review.py`. The room smoke checks a 90 cm clear
 route along each doorway approach. This does not add character travel or
 qualify Windows OBS capture.
+
+
+### RTX 3060 lighting profile
+
+Use `python scripts/start_rainline.py --3d-side-tables --rtx` for the
+Forward+ Vulkan viewer. All modes receive the brushed metal and fabric
+finishes, corridor wash, and neutral table keys. Forward+ adds thresholded
+emissive bloom and screen-space ambient occlusion; it does not enable
+volumetric fog, real-time global illumination, screen-space reflections, or
+additional shadow maps. The engine, simulation timing, and OBS canvas size
+are unchanged. Omit `--rtx` to use the Compatibility viewer, especially if
+the GPU is busy running a local model or encoding.
+
+The native A/B fixtures are `--suite lighting` with and without
+`--rtx-effects` in `scripts/rainline_capture_review.py`. The Forward+ capture
+requires the renderer activation marker and rejects a silent fallback.
+Software-rendered fixtures check presentation, not RTX 3060 throughput.
+On Anubis, use a recording-only 1920×1080 OBS rehearsal with your normal
+local models, compare render/encoder drops for both profiles and check
+dice, card edges and result graphics. Keep the faster profile if it avoids
+dropped frames under the actual combined workload.

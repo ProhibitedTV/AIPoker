@@ -63,3 +63,9 @@ def test_failed_capture_cannot_reuse_previous_frame(monkeypatch, tmp_path, paylo
     with pytest.raises(RuntimeError):
         review.capture("godot", tmp_path, tmp_path, ("wide", "wide", ()))
     assert old.read_bytes() == b"previous capture"
+
+
+def test_rtx_capture_rejects_silent_renderer_fallback(monkeypatch, tmp_path):
+    fake_capture(monkeypatch, png_header())
+    with pytest.raises(RuntimeError, match="cinematic profile did not activate"):
+        review.capture("godot", tmp_path, tmp_path, review.plan("lighting")[0], rtx=True)

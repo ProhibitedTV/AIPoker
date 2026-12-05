@@ -33,3 +33,15 @@ def test_viewer_requests_native_1080p_unless_preview_is_explicit():
     assert preview[:3] == ["godot", "--resolution", "1280x720"]
     assert default[-3:] == ["--", "--live", "--capture-1080p"]
     assert preview[-2:] == ["--", "--live"]
+
+
+def test_rtx_mode_changes_only_the_viewer_and_keeps_1080p():
+    normal = start_rainline.parse_args([])
+    rtx = start_rainline.parse_args(["--rtx"])
+    assert start_rainline.engine_command(normal) == start_rainline.engine_command(rtx)
+    cmd = start_rainline.viewer_command("godot", rtx)
+    split = cmd.index("--")
+    assert cmd[1:3] == ["--resolution", "1920x1080"]
+    assert cmd[split-4:split] == ["--rendering-method", "forward_plus", "--rendering-driver", "vulkan"]
+    assert cmd[split+1:] == ["--live", "--rtx-effects", "--capture-1080p"]
+    assert "--rtx-effects" not in start_rainline.viewer_command("godot", normal)

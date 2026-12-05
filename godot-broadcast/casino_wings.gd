@@ -1,5 +1,6 @@
 extends Node3D
 ## Real adjacent interiors in one world, not alternate versions of the same table.
+const Finish = preload("res://surface_finish.gd")
 const KEYS := ["roulette", "craps", "sic_bo"]
 const TITLES := ["THE GILDED WHEEL", "VOLTAGE DICE HALL", "VERMILION CHAMBER"]
 const GAMES := ["EUROPEAN ROULETTE", "CRAPS", "SIC BO"]
@@ -14,6 +15,7 @@ const PORTAL_HALF := 1.04
 const WALL_HEIGHT := 3.0
 var obstacles: Array[Rect2] = []
 var lights: Array[OmniLight3D] = []
+var keys: Array[SpotLight3D] = []
 
 static func table_at(key: String) -> Vector3:
 	return Vector3(TABLE_X, 0, CENTERS[KEYS.find(key)])
@@ -26,11 +28,11 @@ static func overview_target(key: String) -> Vector3:
 
 func _ready() -> void:
 	var shell := _material("#222938", 0.32)
-	var trim := _material("#af8a60", 0.72)
+	var trim := Finish.apply(_material("#c4996a", 0.55), "metal")
 	var hall := _material("#312e42", 0.10)
 	_box(Vector3(HALL_X, -0.10, ENTRY_Z), Vector3(3.7, 0.19, 20.1), hall)
 	_box(Vector3(HALL_X, 3.06, ENTRY_Z), Vector3(3.7, 0.17, 20.1), shell)
-	_box(Vector3(HALL_X, 0.008, ENTRY_Z), Vector3(1.55, 0.014, 19.7), _material("#424052"))
+	_box(Vector3(HALL_X, 0.008, ENTRY_Z), Vector3(1.55, 0.014, 19.7), Finish.apply(_material("#535063"), "cloth"))
 	for x in [10.19, 11.81]:
 		_box(Vector3(x, 0.022, ENTRY_Z), Vector3(0.036, 0.013, 19.7), trim)
 	for z in [-7.65, 12.45]:
@@ -52,12 +54,13 @@ func _ready() -> void:
 	_sign("RAINLINE EAST  /  05–07", Vector3(9.04, 2.68, ENTRY_Z), 0.0021, "#a5ebe0", -90.0)
 	for i in range(KEYS.size()):
 		_room(i, shell, trim)
-	_light(Vector3(HALL_X, 2.69, ENTRY_Z), "#b7dbf0", 1.12, 3.2)
+	for z in CENTERS:
+		_light(Vector3(HALL_X, 2.68, z), "#b8cdff", 1.28, 3.65)
 
 func _room(i: int, shell: Material, trim: Material) -> void:
 	var z: float = CENTERS[i]
 	var panel := _material(WALLS[i], 0.28)
-	var floor_mat := _material(FLOORS[i], 0.06)
+	var floor_mat := Finish.apply(_material(FLOORS[i], 0.11), "rubber")
 	var neon := _material(TINTS[i], 0.12, 0.74)
 	_box(Vector3(16.55, -0.10, z), Vector3(7.4, 0.19, 6.70), floor_mat)
 	_box(Vector3(16.55, 3.06, z), Vector3(7.4, 0.17, 6.70), panel)
@@ -74,7 +77,7 @@ func _room(i: int, shell: Material, trim: Material) -> void:
 	_sign(TITLES[i], Vector3(20.08, 1.92, z), 0.0030, TINTS[i], -90.0)
 	_sign(GAMES[i], Vector3(20.07, 1.58, z), 0.00165, "#ffe5ca", -90.0)
 	_box(Vector3(20.12, 1.75, z), Vector3(0.055, 0.025, 4.58), neon)
-	_box(Vector3(16.98, 0.012, z), Vector3(4.75, 0.016, 4.58), shell)
+	_box(Vector3(16.98, 0.012, z), Vector3(4.75, 0.016, 4.58), Finish.apply(_material("#46505f"), "cloth"))
 	for side in [-1.0, 1.0]:
 		_box(Vector3(17.0, 0.026, z+side*2.14), Vector3(4.58, 0.011, 0.028), trim)
 		for n in range(4):
@@ -82,7 +85,7 @@ func _room(i: int, shell: Material, trim: Material) -> void:
 			_box(Vector3(16.80+stripe, 2.73, z+side*1.93), Vector3(0.88, 0.058, 0.090), neon)
 			_box(Vector3(16.80+stripe, 2.86, z+side*1.93), Vector3(1.01, 0.21, 0.19), shell)
 	# Banquette, drink shelf, and side seats live outside the approach to the table.
-	var upholstery := _material(["#83505b", "#355b68", "#854457"][i], 0.06)
+	var upholstery := Finish.apply(_material(["#965e69", "#497486", "#a75369"][i], 0.03), "cloth")
 	for n in range(3):
 		var seat_x := 17.63 + n*0.66
 		_box(Vector3(seat_x, 0.22, z-2.67), Vector3(0.64, 0.39, 0.66), shell)
@@ -111,7 +114,9 @@ func _room(i: int, shell: Material, trim: Material) -> void:
 		for n in range(5):
 			_box(Vector3(20.01, 2.28, z+(n-2.0)*1.08), Vector3(0.10, 0.27, 0.28), trim)
 			_box(Vector3(19.94, 2.26, z+(n-2.0)*1.08), Vector3(0.05, 0.14, 0.17), neon)
-	_light(Vector3(17.9, 2.55, z+1.12), TINTS[i], 1.75, 3.45)
+	# Colored room wash is separate from the neutral key that reads the dice and wheel.
+	_light(Vector3(18.95, 2.05, z+0.52), TINTS[i], 1.32, 3.30)
+	_table_key(table_at(KEYS[i]), ["#fff1db", "#e8f6ff", "#fff0df"][i])
 
 func _portal(x: float, z: float, half_width: float, frame: Material, accent: Material) -> void:
 	for side in [-1.0, 1.0]:
@@ -174,10 +179,25 @@ func _light(at: Vector3, color: String, strength: float, radius: float) -> void:
 	add_child(lamp)
 	lights.append(lamp)
 
+func _table_key(at: Vector3, tint: String) -> void:
+	var lamp := SpotLight3D.new()
+	lamp.position = at + Vector3(-0.50, 2.73, 1.04)
+	lamp.light_color = Color(tint)
+	lamp.light_energy = 2.15
+	lamp.spot_range = 3.70
+	lamp.spot_angle = 37.0
+	lamp.spot_angle_attenuation = 1.40
+	lamp.shadow_enabled = false
+	add_child(lamp)
+	lamp.look_at(to_global(at + Vector3(0,0.90,0)))
+	keys.append(lamp)
+
 func smoke() -> void:
-	assert(lights.size() == 4)
+	assert(lights.size() == 6 and keys.size() == 3)
 	for lamp in lights:
-		assert(not lamp.shadow_enabled and lamp.omni_range <= 3.5)
+		assert(not lamp.shadow_enabled and lamp.omni_range <= 3.7)
+	for lamp in keys:
+		assert(not lamp.shadow_enabled and lamp.spot_range <= 3.8)
 	for key in KEYS:
 		var z := table_at(key).z
 		# 0.90 m wide clear route: original floor → connected corridor → each stage.
@@ -186,4 +206,4 @@ func smoke() -> void:
 				Rect2(HALL_X, z-0.45, TABLE_X-1.35-HALL_X, 0.90)]:
 			for obstacle in obstacles:
 				assert(not obstacle.intersects(path))
-	print("CASINO WINGS SMOKE PASS: 3 connected rooms, 0.90 m clear routes, 4 bounded lights")
+	print("CASINO WINGS SMOKE PASS: 3 connected rooms, 0.90 m clear routes, 6 bounded washes and 3 table keys")
