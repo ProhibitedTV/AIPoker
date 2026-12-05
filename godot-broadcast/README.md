@@ -123,24 +123,6 @@ players, Mira-7 and the croupier. The small rail-service craft has a lit
 segmented underside. These details ride the existing rigs and add no
 camera or light; hand, chip, and service collision envelopes are unchanged.
 
-The broadcast finish pass adds Atlas's squared foundry crown and stepped shoulder
-caps, Vega's swept crest, Nova's continuous peaked hood and raised mantle, and
-Echo's receiver housings and asymmetric communications pack. Brushed metal and
-rubber share deterministic, mipmapped procedural textures; opaque smoky visors
-use clearcoat without transparency sorting. The felt has derivative-filtered
-fibres and subtle rail contact wear. Neon stays on small identification accents.
-These are display-only meshes on the existing rigs, with the same game-driven
-poses, camera timing, chip simulation and aisle service route.
-
-For repeatable native 1080p review, run `python scripts/rainline_capture_review.py
---godot /path/to/godot --project godot-broadcast --output docs/rainline-review/after
---extras --sheet docs/rainline-review` (Pillow for the sheet). Run it against the
-baseline project with `--output docs/rainline-review/before` first. Captures use
-the actual scene with deterministic fixture state and fixed poses, not live play
-or concept art. `--cast-leds-off` and `--service-in-flight` are review switches;
-the latter only chooses a capture instant and never changes delivery timing.
-See [the matched review](../docs/rainline-review/README.md) for results and limits.
-
 ### Lounge scene preview
 Rainline has a two-seat lounge beside Mira-7’s bar. Preview the dedicated shot
 with `--capture=lounge:/absolute/path/lounge.png`. The rail-side aisle and both
@@ -151,11 +133,55 @@ live director does not select the lounge shot or move actors there yet.
 Use `--capture=casino:/absolute/path/floor.png` for the room-wide view,
 `--capture=east:/absolute/path/gallery.png` for the blackjack, baccarat, and
 arcade wing, or `--capture=lounge:/absolute/path/lounge.png` for Mira-7’s
-corner. The extra tables and slot props are scenery, not playable games.
-Only the original Texas Hold’em table accepts live decisions. The floor’s
+corner. By default, only Hold’em accepts live decisions; the extra games are scenery. The floor’s
 practical lights are range-limited with shadows disabled, and the preview
 angles do not enter the live camera rotation.
 
 Use `--capture=felt_blackjack:/absolute/file.png` or
 `--capture=felt_baccarat:/absolute/file.png` to review the table print and
-framing. These tables are scenery in this build.
+framing. These captures show the felt without live cards.
+
+### Opt-in 3D blackjack, baccarat and Orbit slots
+Add `--3d-side-tables` to `python main.py --broadcast-3d`. Once Hold’em
+settles, one AI is offered a choice of poker break, blackjack, baccarat, or Orbit slots.
+The same local Ollama backend makes blackjack hit/stand decisions and baccarat
+side picks; the house handles the deck, scoring and fictional result. An
+offline model cannot start a side game; inside blackjack a timed-out choice
+stands and is labeled. Side results do not alter poker stacks. The scene
+shows only the currently revealed cards and returns to poker afterward.
+At Orbit the AI chooses one spin or leaves. Three reels stop in sequence and
+the result uses a fixed 10 fictional chips per round, with no persistent slot
+balance, viewer input, or real-money functionality. The other three cabinets
+remain scenery. Only a confirmed win lights Orbit’s cabinet gold with two
+soft, local pulses and a readable payout amount. A missed or stale result
+never lights the payout cue. The cast does not walk to these games yet.
+Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
+`--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers
+scripted to cover them.
+
+### Combined rehearsal (rail orders and 3D side games)
+
+Run `python scripts/godot_rainline_rehearsal.py` with Godot on PATH and port
+8765 free. The check uses only the local spectator feed and covers Mira-7
+finishing before the cut to Orbit, blackjack and baccarat, then the return to
+Hold'em. It uses fixed choices so all three routes are tested; it is not an
+inference, OBS, or frame-rate test.
+
+For OBS acceptance, use a separately authorized recording-only setup. Use
+one Game Capture or Window Capture source for Godot at 1920×1080, not a
+scene per camera. Keep streaming disconnected and record locally. Review
+the actual recording for a complete delivery, all three side-game results
+(including a readable slot payout), uninterrupted poker resumption, and
+clean recovery after a feed restart. Check the OBS stats for render and
+encoder lag. A Godot-only pass does not qualify the build for unattended streaming.
+
+### Side-table felt
+
+Blackjack has numbered circles and its actual house rule on the felt.
+Baccarat has labeled Player, Tie and Banker zones, with the two hands on
+separate lanes. Props sit off the card lanes. The blackjack layout takes
+visual cues from [Massachusetts Gaming Commission table layout guidance](https://massgaming.com/wp-content/uploads/Commissioners-Packet-1-24-19.pdf#page=12),
+without showing options the game does not implement. The markings are drawn
+on the existing felt mesh rather than adding individual line objects.
+Preview each active angle with `--capture=side_blackjack:/absolute/file.png`
+or `--capture=side_baccarat:/absolute/file.png`.

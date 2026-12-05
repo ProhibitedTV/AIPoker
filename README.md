@@ -36,6 +36,17 @@ audio mixer or the optional voice pipeline.
 
 [Godot preview, diagnostics, and capture commands](godot-broadcast/README.md)
 
+For a supervised preview of local-model drink orders and the three side games,
+start the engine with:
+
+```sh
+python main.py --broadcast-3d --model-lounge-orders --3d-side-tables
+```
+
+Without these flags the standard 3D broadcast stays on Hold’em. See the
+[combined recording checklist](godot-broadcast/README.md#combined-rehearsal-rail-orders-and-3d-side-games)
+before running the extra games unattended.
+
 ## Legacy 2D viewer
 
 The flat OBS browser source is deprecated for new setups. Existing scenes

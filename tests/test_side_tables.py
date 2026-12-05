@@ -1,0 +1,169 @@
+from casino_program import play_baccarat_round, play_blackjack_round
+from game import PokerGame
+from settings import default_profiles
+from side_tables import beats_for, run_side_table
+
+
+def cast():
+    return PokerGame(4, profiles=default_profiles(), analysis_depth="off", casino_program_enabled=False)
+
+
+def test_blackjack_model_can_hit_without_seeing_dealer_hole_card():
+    game = cast()
+    contexts = []
+    answers = iter(["hit", "stand"])
+
+    def choose(_id, context, actions):
+        contexts.append(context)
+        assert actions == ("hit", "stand")
+        return next(answers)
+
+    deck = [(5,"hearts"), (6,"clubs"), (7,"spades"), (10,"hearts"), (9,"clubs")]
+    result = play_blackjack_round(game.players[:1], {}, deck=deck, choose=choose)
+    beats = list(beats_for(result))
+    assert [beat["note"] for beat in beats] == [
+        "left_card", "left_card", "right_card", "hit", "left_card", "stand", "right_card", "win",
+    ]
+    assert contexts[0] == {"cards": [{"rank":5,"suit":"hearts"},{"rank":6,"suit":"clubs"}],
+                           "dealer_upcard": {"rank":7,"suit":"spades"}, "total":11}
+    assert [len(b["right"]) for b in beats if b["source"] == "model"] == [1,1]
+    assert beats[-1]["delta"] == 100 and beats[-1]["settled"]
+    game.close()
+
+
+def test_baccarat_side_precedes_draw_and_offline_agent_does_not_play():
+    game = cast()
+    def pick(_id, data, actions):
+        assert data == {} and actions == ("player", "banker", "tie")
+        return "player"
+
+    deck = [(2,"hearts"), (3,"clubs"), (4,"diamonds"), (2,"spades"), (4,"hearts")]
+    result = play_baccarat_round(game.players[:1], {}, deck=deck, choose=pick)
+    assert result["winning_side"] == "player"
+    beats = list(beats_for(result))
+    assert beats[0] == {"left":[], "right":[], "note":"player", "source":"model", "settled":False}
+    assert beats[-1]["delta"] == 100
+    assert play_baccarat_round(game.players[:1], {}, deck=deck, choose=lambda *_:None) is None
+    game.close()
+
+
+def test_invalid_blackjack_choice_is_an_explicit_stand_fallback():
+    game = cast()
+    deck = [(5,"hearts"), (6,"clubs"), (7,"spades"), (10,"hearts")]
+    result = play_blackjack_round(game.players[:1], {}, deck=deck, choose=lambda *_:"illegal")
+    assert any(b["source"]=="offline_fallback" and b["note"]=="stand" for b in beats_for(result))
+    game.close()
+
+
+def test_side_table_never_interrupts_or_changes_poker_chips_and_plays_once():
+    game = cast()
+    frames = []
+    def choose(_model, _persona, phase, data, _options):
+        assert data == {}
+        return {"choose_table":"baccarat", "baccarat":"banker"}[phase]
+    assert not run_side_table(game, frames.append, lambda _:None, choose)
+    game.hand_number = 1
+    game.stage = "Showdown"
+    game.hand_in_progress = True
+    assert not run_side_table(game, frames.append, lambda _:None, choose)
+    game.hand_in_progress = False
+    chips = [p.chips for p in game.players]
+    assert run_side_table(game, frames.append, lambda _:None, choose)
+    assert frames[0]["game"] == "baccarat" and frames[0]["seat"] == 0
+    assert frames[-1] is None and frames[-2]["settled"]
+    assert not run_side_table(game, frames.append, lambda _:None, choose)
+    assert [p.chips for p in game.players] == chips
+    game.close()
+
+
+def test_combined_headless_runner_finishes_drink_before_side_game(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import pytest
+
+    import main
+    import side_tables
+
+    events = []
+    game = Mock()
+    game.players = [SimpleNamespace(is_active=True, folded=False)]
+    game.model_lounge_orders = True
+    game.tournament_complete = False
+    game.play_pre_flop.side_effect = [None, KeyboardInterrupt]
+    game.determine_winner.side_effect = lambda: events.append("settle")
+    game.run_rail_choice.side_effect = lambda: events.append("order") or True
+    settings = SimpleNamespace(continuous_play=True, side_tables_3d=True, table_size=4,
+                               stage_delay_ms=0, between_hands_delay_ms=100)
+    monkeypatch.setattr(main, "_sleep_ms", lambda ms: events.append(ms))
+    monkeypatch.setattr(side_tables, "run_side_table", lambda *_: events.append("side"))
+    with pytest.raises(KeyboardInterrupt):
+        main.run_headless(game, settings)
+    assert events == [0, "settle", "order", 4100, "side", 100]
+
+
+def test_orbit_reveals_only_stopped_reels_and_settles_once():
+    from side_tables import slot_beats
+
+    class FixedReels:
+        def __init__(self, reels):
+            self.reels = iter(reels)
+
+        def choice(self, symbols):
+            reel = next(self.reels)
+            assert reel in symbols
+            return reel
+
+    for reels, note, delta in (
+        (["star", "star", "star"], "win", 60),
+        (["star", "diamond", "star"], "push", 0),
+        (["star", "diamond", "prism"], "loss", -10),
+    ):
+        beats = list(slot_beats(FixedReels(reels)))
+        assert [b["reels"] for b in beats] == [[], reels[:1], reels[:2], reels]
+        assert [b["settled"] for b in beats] == [False, False, False, True]
+        assert all("delta" not in b for b in beats[:-1])
+        assert (beats[-1]["note"], beats[-1]["delta"]) == (note, delta)
+
+
+def test_orbit_respects_leave_and_offline_without_a_spin():
+    for reply in ("leave", None, "invalid"):
+        game = cast()
+        game.hand_number = 1
+        game.stage = "Showdown"
+        frames = []
+
+        def choose(_model, _persona, phase, context, options):
+            if phase == "choose_table":
+                assert "slots" in options
+                return "slots"
+            assert context == {"fictional_stake": 10, "spins": 1}
+            assert options == ("spin", "leave")
+            return reply
+
+        try:
+            assert not run_side_table(game, frames.append, lambda _: None, choose)
+            assert frames == []
+        finally:
+            game.close()
+
+
+def test_orbit_spin_does_not_touch_poker_stacks_and_clears_after_result():
+    game = cast()
+    game.hand_number = 2
+    game.stage = "Showdown"
+    before = [p.chips for p in game.players]
+    frames = []
+
+    def choose(_model, _persona, phase, _context, _options):
+        return "slots" if phase == "choose_table" else "spin"
+
+    try:
+        assert run_side_table(game, frames.append, lambda _: None, choose)
+        assert [b["seq"] for b in frames[:-1]] == [1, 2, 3, 4]
+        assert all(b["game"] == "slots" and b["seat"] == 1 for b in frames[:-1])
+        assert frames[-2]["settled"] and frames[-1] is None
+        assert not run_side_table(game, frames.append, lambda _: None, choose)
+        assert [p.chips for p in game.players] == before
+    finally:
+        game.close()

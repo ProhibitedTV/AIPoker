@@ -58,3 +58,14 @@ change permissions or antivirus settings just to get past the warning.
 The desktop rehearsal should still use the dedicated Godot window and
 include at least 30 minutes, a feed restart and a dropped-frame check.
 A successful video-only test does not validate local model or voice audio.
+
+### Optional model-directed rail orders
+
+Add `--model-lounge-orders` to the four-seat headless command to replace
+scripted 3D service cues with accepted orders from local Ollama. Once a hand
+settles, one seat is offered a fictional drink or a pass. Only the model can
+trigger a delivery, the feed marks unavailable/invalid replies as fallback
+passes, and Godot does not replay old orders on reconnect. Keep the AI lounge
+enabled. This first slice does not change seating or poker strategy rules; its
+authored drink effects are unchanged. The model endpoint for this opt-in is
+loopback only (`127.0.0.1:11434`).
