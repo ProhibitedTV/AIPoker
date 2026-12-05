@@ -63,8 +63,15 @@ void fragment() {
 		traces += (i == acting_seat ? teal : cobalt) * max(badge, sides) * gain;
 	}
 
-	ALBEDO = deck + traces * 0.09;
-	EMISSION = traces * 0.52;
-	ROUGHNESS = 0.48;
-	METALLIC = 0.20;
+	// Subpixel fibres fade out in the wide shot rather than sparkling on stream.
+	vec2 fibres = meters * 720.0;
+	float filter_width = max(fwidth(fibres.x), fwidth(fibres.y));
+	float weave = sin(fibres.x*3.14159)*sin(fibres.y*3.14159);
+	weave *= 1.0-smoothstep(0.35,1.25,filter_width);
+	float nap = sin(meters.x*43.0+sin(meters.y*31.0))*sin(meters.y*57.0);
+	float contact = smoothstep(0.34,0.46,r)*(1.0-smoothstep(0.46,0.49,r));
+	ALBEDO = deck * (1.34 + nap*0.035 + weave*0.10 + contact*0.12) + traces * 0.06;
+	EMISSION = traces * 0.34;
+	ROUGHNESS = clamp(0.91 + weave*0.04 - contact*0.08,0.75,1.0);
+	METALLIC = 0.0;
 }

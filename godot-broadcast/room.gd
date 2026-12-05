@@ -739,10 +739,13 @@ func _build_room() -> void:
 
 func _build_dealer() -> void:
 	# Croupier built into the far rail. The deck's mouth is the card flight origin.
-	var shell := _mat(Color("#4b4652"))
-	shell.metallic = 0.48
-	var amber := _lit_trim("#ffc584", "#b46938")
-	var dark := _mat(Color("#1a1b2a"))
+	var shell := preload("res://surface_finish.gd").apply(_mat(Color("#4b4652")),"metal")
+	shell.metallic = 0.65
+	shell.roughness = 0.48
+	var amber := _lit_trim("#a48c6b", "#b46938")
+	amber.emission_energy_multiplier = 0.25
+	var dark := preload("res://surface_finish.gd").apply(_mat(Color("#1a1b2a")),"rubber")
+	dark.roughness = 0.88
 	_box(Vector3(0,0.48,-1.69), Vector3(0.62,0.92,0.43), dark)
 	_mesh(Machined.chamfered(Vector3(0.54,0.52,0.34),0.053),Vector3(0,1.13,-1.69),shell)
 	_mesh(Machined.chamfered(Vector3(0.44,0.16,0.11),0.021),Vector3(0,1.10,-1.486),dark)
@@ -752,6 +755,11 @@ func _build_dealer() -> void:
 	dealer_head = Node3D.new()
 	add_child(dealer_head)
 	dealer_head.position = Vector3(0,1.60,-1.69)
+	var brow := _mesh(Machined.chamfered(Vector3(0.47,0.052,0.35),0.015),Vector3(0,0.105,0.016),shell)
+	brow.reparent(dealer_head,false)
+	for side in [-1.0,1.0]:
+		var cheek := _mesh(Machined.chamfered(Vector3(0.056,0.115,0.12),0.012),Vector3(side*0.196,-0.075,0.106),dark)
+		cheek.reparent(dealer_head,false)
 	var head := _mesh(Machined.chamfered(Vector3(0.43,0.26,0.32),0.038),Vector3.ZERO,shell)
 	head.reparent(dealer_head, false)
 	var face := _mesh(Machined.chamfered(Vector3(0.367,0.122,0.029),0.009),Vector3(0,-0.01,0.168),dark)
@@ -879,6 +887,21 @@ func _smoke() -> void:
 		assert(winding.length_squared() > 0.0 and winding.dot(normals[i]) < 0.0)
 		assert(normals[i].dot((points[i]+points[i+1]+points[i+2])/3.0) > 0.0)
 	print("CAST SMOKE PASS: chamfer bounds, solid faces, outward normals")
+	var hood_data := Machined.hood().surface_get_arrays(0)
+	var hood_points: PackedVector3Array = hood_data[Mesh.ARRAY_VERTEX]
+	var hood_normals: PackedVector3Array = hood_data[Mesh.ARRAY_NORMAL]
+	var hood_edges := {}
+	for i in range(0,hood_points.size(),3):
+		var winding := (hood_points[i+1]-hood_points[i]).cross(hood_points[i+2]-hood_points[i])
+		assert(winding.length_squared() > 0.0 and winding.dot(hood_normals[i]) < 0.0)
+		for j in range(3):
+			var a := str(hood_points[i+j].snapped(Vector3.ONE*0.000001))
+			var b := str(hood_points[i+(j+1)%3].snapped(Vector3.ONE*0.000001))
+			var edge := a+":"+b if a < b else b+":"+a
+			hood_edges[edge] = hood_edges.get(edge,0)+1
+	for count in hood_edges.values():
+		assert(count == 2)
+	print("HOOD SMOKE PASS: closed manifold, nondegenerate faces, correct winding")
 	casino_floor.smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
@@ -1255,7 +1278,8 @@ func _capture(spec: String) -> void:
 		lounge.stats = "LOAD 64%    RISK +12    BLUFF +7    FOCUS -4"
 		lounge.tint = Color("#ff4f87")
 		lounge.served_at = 0
-		_update_lounge_panel(2700 if target.begins_with("service") else 1050, true)
+		var service_frame := 1750 if "--service-in-flight" in OS.get_cmdline_user_args() else 2700
+		_update_lounge_panel(service_frame if target.begins_with("service") else 1050, true)
 		score_line.text = "BETWEEN HANDS"
 		shot_line.text = "RAIL SERVICE   /   FIXTURE" if target.begins_with("service") else "SYNTH BAR   /   FIXTURE"
 	elif portrait >= 0:
