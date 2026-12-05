@@ -1,21 +1,29 @@
 extends RefCounted
-## A measured presentation route for Atlas, not a general navigation system.
+## Measured presentation paths, not a general navigation system.
 const DEPARTURE := [Vector3(-2.50,0,2.23), Vector3(-2.50,0,3.10), Vector3(0,0,4.30)]
 const PARK := Vector3(-8.48,0,12.5)
 var road := PackedVector3Array()
 var lengths := PackedFloat32Array()
 var length := 0.0
 
-func build(home: Vector3, concourse: PackedVector3Array) -> void:
+func build(home: Vector3, concourse: PackedVector3Array, departure: Array = DEPARTURE, park: Vector3 = PARK) -> void:
+	road.clear()
+	lengths.clear()
+	length = 0.0
 	road.append(home)
-	for point in DEPARTURE:
-		road.append(point)
-	road.append_array(concourse)
-	road.append(PARK)
+	for point: Vector3 in departure:
+		_append(point)
+	for point: Vector3 in concourse:
+		_append(point)
+	_append(park)
 	lengths.append(0.0)
 	for i in range(1,road.size()):
 		length += road[i-1].distance_to(road[i])
 		lengths.append(length)
+
+func _append(next: Vector3) -> void:
+	if not road[-1].is_equal_approx(next):
+		road.append(next)
 
 func point(distance: float) -> Vector3:
 	var d := clampf(distance,0,length)

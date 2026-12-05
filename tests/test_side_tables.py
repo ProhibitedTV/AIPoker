@@ -398,3 +398,21 @@ def test_late_dice_invite_does_not_start_round(monkeypatch):
         assert [f["game"] if f else None for f in frames] == ["vote", None]
     finally:
         game.close()
+
+
+def test_vega_blackjack_round_walks_and_returns_without_touching_poker():
+    game = cast()
+    try:
+        game.hand_number, game.stage = 2, "Showdown"
+        before = [p.chips for p in game.players]
+        frames, waits = [], []
+        def decide(_model, _persona, phase, _context, _allowed):
+            return {"choose_table": "blackjack", "table_vote": "move", "blackjack": "stand"}[phase]
+        assert run_side_table(game, frames.append, waits.append, decide)
+        assert frames[2]["note"] == "walk_out" and frames[2]["seat"] == 1
+        assert all(f["game"] == "blackjack" and f["blackjack_travel"] for f in frames[2:-1])
+        assert frames[-3]["settled"] and frames[-2]["note"] == "walk_back"
+        assert waits.count(14.0) == 2 and frames[-1] is None
+        assert [p.chips for p in game.players] == before
+    finally:
+        game.close()
