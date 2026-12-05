@@ -797,6 +797,7 @@ func _update_scorebug(shot: String, fresh: bool) -> void:
 	if shot.begins_with("pocket"):
 		shot_text = "POCKET CAM   /   " + NAMES[int(shot.trim_prefix("pocket"))]
 	var score := "FEED PAUSED"
+	var payout := ""
 	if fresh:
 		var hand := _display_count(state.get("hand_number"))
 		var phase := str(state.get("stage", "")).to_lower()
@@ -808,11 +809,53 @@ func _update_scorebug(shot: String, fresh: bool) -> void:
 			# The game zeroes its pot after payout; don't label that as the showdown pot.
 			if not pot.is_empty() and (phase != "showdown" or pot != "0"):
 				shot_text += "   /   POT %s" % pot
+			if shot == "showdown" and phase == "showdown" and pot == "0" and state.get("next_to_act") == null:
+				payout = _confirmed_showdown()
+				if not payout.is_empty():
+					shot_text = payout
 	var next_signature := score + "\n" + shot_text
 	if score_signature != next_signature:
 		score_signature = next_signature
 		score_line.text = score
 		shot_line.text = shot_text
+		shot_line.add_theme_color_override("font_color", Color("#ffdc94") if not payout.is_empty() else Color("#becbd7"))
+		shot_line.add_theme_font_size_override("font_size", 26 if not payout.is_empty() else 21)
+
+func _confirmed_showdown() -> String:
+	var presentation: Variant = state.get("presentation")
+	var recap: Variant = presentation.get("recap") if presentation is Dictionary else null
+	if not recap is Dictionary or recap.get("visible") != true:
+		return ""
+	var amount := _display_count(recap.get("amount"))
+	var winners: Variant = recap.get("winners")
+	var players: Variant = state.get("players")
+	if amount.is_empty() or amount == "0" or not winners is Array or not players is Array:
+		return ""
+	if winners.is_empty() or winners.size() > NAMES.size():
+		return ""
+	var seats := {}
+	for entry in winners:
+		var id: Variant = entry.get("id") if entry is Dictionary else null
+		if not id is String or id.is_empty():
+			return ""
+		var seat := -1
+		for i in range(mini(NAMES.size(), players.size())):
+			var player: Variant = players[i]
+			if player is Dictionary and player.get("id") == id:
+				if seat >= 0 or player.get("folded", false) or player.get("eliminated", false):
+					return ""
+				seat = i
+		if seat < 0 or seats.has(seat):
+			return ""
+		seats[seat] = true
+	var names := PackedStringArray()
+	for seat in range(NAMES.size()):
+		if seats.has(seat):
+			names.append(NAMES[seat])
+	if names.size() == 1:
+		return "%s WINS   /   %s CHIPS" % [names[0], amount]
+	# Multiple recipients can mean side pots, not just a tied main pot.
+	return "%s   /   %s TOTAL PAID" % [" + ".join(names), amount]
 
 func _display_count(raw: Variant) -> String:
 	# Match the JSON integer representation without truncating bad/negative input.
@@ -1222,7 +1265,7 @@ func _wall_sign(words: String, y: float, size: int, tone: Color, at: Vector3) ->
 func _fixture() -> Dictionary:
 	var players := []
 	for i in range(4):
-		players.append({"name":NAMES[i],"chips":1000-i*175,"hole_cards":[{"rank":14-i,"suit":"spades"},{"rank":[8,10,6,5][i],"suit":"diamonds"}]})
+		players.append({"id":"fixture-%d" % i,"name":NAMES[i],"chips":1000-i*175,"hole_cards":[{"rank":14-i,"suit":"spades"},{"rank":[8,10,6,5][i],"suit":"diamonds"}]})
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
@@ -1301,9 +1344,27 @@ func _smoke() -> void:
 	assert(cameras["showdown"].current and table_actor == -1)
 	assert(shot_line.text == "SHOWDOWN CAM")
 	assert(board[0].visible and board[0].get_parent().get_node("Suit").visible)
+	game["next_to_act"] = null
+	game["presentation"] = {"recap":{"visible":true,"winners":[{"id":"fixture-1","name":"OVERRIDE"}],"amount":450}}
+	game["pot"] = 450
+	_apply(game, 7610)
+	assert(shot_line.text == "SHOWDOWN CAM   /   POT 450")
+	game["pot"] = 0
+	_apply(game, 7620)
+	assert(shot_line.text == "VEGA WINS   /   450 CHIPS")
+	game["presentation"]["recap"]["winners"].append({"id":"fixture-2"})
+	_apply(game, 7630)
+	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
+	game["presentation"]["recap"]["winners"].append({"id":"fixture-2"})
+	_apply(game, 7640)
+	assert(shot_line.text == "SHOWDOWN CAM")
+	game["presentation"]["recap"]["winners"] = [{"id":"fixture-0"}]
+	_apply(game, 7650)
+	assert(shot_line.text == "ATLAS WINS   /   450 CHIPS")
 	game["players"][0]["folded"] = true
 	_apply(game,7700)
 	assert(not pockets[0][0].visible and pockets[2][0].visible)
+	assert(shot_line.text == "SHOWDOWN CAM")
 	assert(not pockets[0][0].get_parent().visible)
 	game["players"][1]["eliminated"] = true
 	_apply(game,7800)
@@ -1751,6 +1812,7 @@ func _capture(spec: String) -> void:
 		game["community_cards"] = [{"rank":3,"suit":"clubs"},{"rank":13,"suit":"hearts"},{"rank":7,"suit":"diamonds"}]
 		if target == "showdown":
 			game["community_cards"].append_array([{"rank":9,"suit":"hearts"},{"rank":2,"suit":"clubs"}])
+			game["presentation"] = {"recap":{"visible":true,"winners":[{"id":"fixture-1"}],"amount":450}}
 		game["stage"] = "Showdown" if target == "showdown" else "Flop"
 		game["pot"] = 0 if target == "showdown" else 450
 		game["next_to_act"] = null

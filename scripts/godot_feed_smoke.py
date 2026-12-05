@@ -98,14 +98,18 @@ def main():
                 first.play_turn()
                 first.play_river()
                 first.determine_winner()
-                expect(r"showdown hand=1 fresh=true ranks=8 .* cue=-1 speaker=-1")
+                amount = first.state_snapshot()["presentation"]["recap"]["amount"]
+                assert amount > 0
+                expect(rf"showdown hand=1 fresh=true ranks=8 hud=\[HAND 1   /   SHOWDOWN / "
+                       rf"(?:[A-Z]+ WINS   /   {amount} CHIPS|[A-Z +]+   /   {amount} TOTAL PAID)\]"
+                       r" cue=-1 speaker=-1")
                 server.close()
                 expect(r"wide hand=1 fresh=false ranks=0 hud=\[FEED PAUSED / TABLE CAM\] cue=-1 speaker=-1 chip=-1 splash=0")
                 recovered.start()
                 Thread(target=second.play_pre_flop, daemon=True).start()
                 expect(r"wide hand=1 fresh=true ranks=0")
                 expect(r"pocket([0-3]) hand=1 fresh=true ranks=2 hud=\[HAND 1   /   PRE-FLOP / POCKET CAM   /   (?:ATLAS|VEGA|NOVA|ECHO)   /   POT [0-9]+\] cue=\1")
-                print("PASS: real raise and chip splash, one camera, card counts, outage and restart", flush=True)
+                print("PASS: real raise and chip splash, one camera, card counts, payout, outage and restart", flush=True)
             finally:
                 recovered.close()
                 server.close()
