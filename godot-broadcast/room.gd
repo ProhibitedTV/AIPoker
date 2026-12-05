@@ -288,7 +288,7 @@ func _build_side_tables() -> void:
 	dice_booth = preload("res://dice_booth.gd").new()
 	dice_booth.position = booth_at
 	add_child(dice_booth)
-	_cam("side_liars_dice", booth_at + Vector3(0, 0.99, 0.85), booth_at + Vector3(0, 0.54, 0.048), 39)
+	_cam("side_liars_dice", booth_at + Vector3(0, 0.84, 0.44), booth_at + Vector3(0, 0.52, 0.09), 42)
 	var atlas := cast_players[0]
 	orbit_home = atlas.transform
 	atlas.chair.reparent(self, true)
@@ -1911,10 +1911,12 @@ func _side_smoke() -> void:
 	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"roll","pick":"pass_line","point":6,"dice":[3,3],"settled":false}
 	_apply(sample, 11800)
 	assert(cameras["side_craps"].current and dice_pit.shutter.visible and dice_pit.shown == [0,0,0])
+	assert(dice_pit.status.position.x > 0.50)
 	sample["side_table"].merge({"note":"win","total":6,"delta":10,"settled":true}, true)
 	var dice_wire: Dictionary = JSON.parse_string(JSON.stringify(sample))
 	_apply(dice_wire, 12000)
 	assert(dice_pit.shown == [3,3,0] and not dice_pit.shutter.visible and shot_line.text == "6 / WIN / +10 CHIPS")
+	assert(is_zero_approx(dice_pit.status.position.x))
 	sample["side_table"] = {"hand":1,"seat":0,"game":"sic_bo","note":"loss","pick":"big","dice":[4,4,4],"total":12,"delta":-10,"settled":true}
 	_apply(sample, 12200)
 	assert(cameras["side_sic_bo"].current and dice_pit.shown == [4,4,4])

@@ -310,3 +310,5 @@ material response, and story-specific surface detail as separate review
 passes. Repeat any pass that fails in the actual native camera; a Blender
 viewport or a pass count alone does not qualify an asset. The existing
 Rainline bodies are built in Godot, and use the same native visual review.
+
+The first interior finish pass adds modular wall cladding, acoustic ceiling framing, room-specific inlays, and a Ghost Lounge banquette and console. Static details are instanced in eight material batches. Furniture footprints participate in the existing route clearance check; no additional lights, walking modes or game mechanics are introduced.
