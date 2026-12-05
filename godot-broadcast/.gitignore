@@ -2,3 +2,6 @@
 
 # Offline light-bake preview data
 /local-bake/
+
+# Locally generated and reviewed audio (not source-controlled)
+/audio-local/

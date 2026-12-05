@@ -344,3 +344,7 @@ After Atlas accepts the model-directed spin and arrives, an engine-owned 2.4-sec
 ### Broadcast audio mix
 
 With `--native-audio`, an original seamless 16-second stereo tonal atmosphere plays independently of the camera. Distinct chip, check and fold cues follow new validated poker actions; spatial card, machine and footstep cues are stronger. The native smoke checks loop integrity, PCM level and duplicate suppression. Actual OBS loudness still needs a recorded listening test; no speech or licensed soundtrack is included.
+
+### Reviewed offline audio bank
+
+The former oscillator mix is removed. `--native-audio` reads fixed-name 48 kHz PCM16 WAV assets from `RAINLINE_AUDIO_DIR` (or `godot-broadcast/audio-local`). Only files whose SHA-256 matches the reviewed, rights-checked bank.json load. Absent assets stay silent; cue audits record event dispatch even when no asset exists. Local audio generation is offline and must finish before starting the game. Use `scripts/rainline_audio.py` to generate/master candidates, listen to them, and approve them explicitly. Do not present event audits as proof of playback.
