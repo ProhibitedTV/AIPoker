@@ -1,10 +1,12 @@
 extends Node3D
-## Shared dice pit: engine-published dice only, no presentation RNG.
+## Shared dice pit: replay the exact solver poses, not a picked destination.
 const Shell = preload("res://machined_shell.gd")
 const LOCATION := Vector3(5.0, 0, 20.9)
 const PIPS := [[], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]]
 var dice: Array[MeshInstance3D] = []
-var pips: Array[Array] = []
+const NORMALS := preload("res://physical_dice_throw.gd").NORMALS
+var shooter: Node3D
+var shaker: MeshInstance3D
 var shown: Array[int] = [0,0,0]
 var shutter: MeshInstance3D
 var title: Label3D
@@ -75,10 +77,23 @@ func _ready() -> void:
 	for i in range(3):
 		var die := _mesh(self, cube, Vector3((i-1)*0.19,1.0,0), ivory)
 		dice.append(die)
-		var dots: Array[MeshInstance3D] = []
-		for j in range(9):
-			dots.append(_mesh(die, dot, Vector3((j%3-1)*0.041,0.071,(floori(float(j)/3.0)-1)*0.041), ink))
-		pips.append(dots)
+		for value in range(1,7):
+			var face := Node3D.new()
+			face.quaternion = Quaternion(Vector3.UP, NORMALS[value-1])
+			die.add_child(face)
+			for j in PIPS[value]:
+				_mesh(face, dot, Vector3((j%3-1)*0.041,0.071,(floori(float(j)/3.0)-1)*0.041), ink)
+	shooter = Node3D.new()
+	shooter.position = Vector3(-0.83,1.26,0)
+	add_child(shooter)
+	_mesh(shooter, Shell.chamfered(Vector3(0.23,0.063,0.49),0.014), Vector3(-0.16,0.01,0), rim)
+	for z in [-0.27,0.0,0.27]:
+		_mesh(shooter, Shell.chamfered(Vector3(0.16,0.052,0.042),0.012), Vector3(-0.02,0.026,z), shell)
+	var glass := _mat("#92bec5")
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color.a = 0.13
+	glass.roughness = 0.12
+	shaker = _mesh(self,Shell.chamfered(Vector3(0.98,0.53,0.75),0.033),Vector3(0,1.20,0),glass)
 	clear()
 
 func _faces(raw: Variant, count: int) -> bool:
@@ -91,16 +106,64 @@ func _faces(raw: Variant, count: int) -> bool:
 	for i in range(3):
 		shown[i] = int(raw[i]) if valid and i < count else 0
 		dice[i].visible = shown[i] > 0
-		dice[i].position.x = (i-(count-1)*0.5)*0.19
-		for j in range(9):
-			pips[i][j].visible = j in PIPS[shown[i]]
+		if shown[i] > 0:
+			dice[i].position = Vector3((i-(count-1)*0.5)*0.19,0.9985,0)
+			dice[i].quaternion = Quaternion(NORMALS[shown[i]-1],Vector3.UP)
 	return valid
+
+func _valid_pose(raw: Variant) -> bool:
+	if not raw is Array or raw.size() != 7:
+		return false
+	for value in raw:
+		if not (value is float or value is int) or not is_finite(float(value)) or absf(float(value)) > 10.0:
+			return false
+	var q := Quaternion(raw[3],raw[4],raw[5],raw[6])
+	return absf(q.length_squared() - 1.0) < 0.01
+
+func _poses(a: Variant, b: Variant, weight: float, count: int) -> bool:
+	if not a is Array or not b is Array or a.size() != count or b.size() != count:
+		return false
+	for i in range(count):
+		if not _valid_pose(a[i]) or not _valid_pose(b[i]):
+			return false
+	for i in range(3):
+		dice[i].visible = i < count
+		if i < count:
+			var f: Array = a[i]
+			var t: Array = b[i]
+			var q := Quaternion(f[3],f[4],f[5],f[6]).normalized()
+			var next := Quaternion(t[3],t[4],t[5],t[6]).normalized()
+			dice[i].position = Vector3(f[0],f[1],f[2]).lerp(Vector3(t[0],t[1],t[2]),weight)
+			dice[i].quaternion = q.slerp(next,weight)
+	return true
+
+func _play_motion(frame: Dictionary, now: int, count: int) -> bool:
+	var motion: Variant = frame.get("motion")
+	if not motion is Dictionary:
+		return false
+	var frames: Variant = motion.get("frames")
+	var step: Variant = motion.get("step_ms")
+	if not frames is Array or frames.size() < 2 or frames.size() > 152 or not (step is int or step is float) or not is_finite(float(step)) or absf(float(step)-1000.0/30.0) > 0.01:
+		return false
+	var started: Variant = frame.get("roll_started_ms")
+	var elapsed := float(now-roll_at)
+	if (started is int or started is float) and is_finite(float(started)) and started > 0:
+		elapsed = Time.get_unix_time_from_system()*1000.0-float(started)
+	var k := clampf(elapsed/float(step),0,frames.size()-1)
+	if not _poses(frames[floori(k)],frames[mini(floori(k)+1,frames.size()-1)],fmod(k,1.0),count):
+		return false
+	shooter.visible = count == 2 and elapsed < 440.0
+	shooter.position.x = -0.83 - 0.33*smoothstep(0,440,elapsed)
+	shaker.visible = count == 3
+	return true
 
 func clear() -> void:
 	active = false
 	roll_at = -1
 	_faces(null, 3)
 	shutter.hide()
+	shooter.hide()
+	shaker.hide()
 	title.text = "RAINLINE DICE PIT"
 	status.text = ""
 	cue.text = ""
@@ -117,15 +180,33 @@ func present(frame: Dictionary, now: int) -> String:
 	if is_craps and (point is int or point is float) and is_finite(float(point)) and floor(float(point)) == point and int(point) in [4,5,6,8,9,10]:
 		point_copy = "POINT %d" % int(point)
 	cue.text = ("PASS LINE / " + point_copy) if is_craps else "PICK " + pick.to_upper()
+	shooter.hide()
+	shaker.hide()
+	if note in ["no_roll","aborted"]:
+		roll_at = -1
+		_faces(null,count)
+		shutter.hide()
+		var invalid: Variant = frame.get("resting_poses")
+		_poses(invalid,invalid,0,count)
+		status.text = "NO ROLL / RETRYING" if note == "no_roll" else "ROUND ENDED / NO RESULT"
+		return status.text
 	if note in ["pick", "roll"]:
 		_faces(null, count)
 		shutter.visible = note == "roll"
 		if note == "roll":
 			if roll_at < 0:
 				roll_at = now
-			shutter.rotation.y = float(now-roll_at)*0.006
-			shutter.position.y = 1.05 + 0.035*sin(float(now-roll_at)*0.018)
-		status.text = "DICE IN MOTION" if note == "roll" else "READY"
+			if _play_motion(frame, now, count):
+				shutter.hide()
+			elif frame.has("motion"):
+				shutter.hide()
+				status.text = "THROW REPLAY UNAVAILABLE"
+				return status.text
+			else:
+				# Old deterministic fixtures retain their compatibility path.
+				shutter.rotation.y = float(now-roll_at)*0.006
+				shutter.position.y = 1.05 + 0.035*sin(float(now-roll_at)*0.018)
+		status.text = ("PHYSICAL DICE IN MOTION" if frame.has("motion") else "DICE IN MOTION") if note == "roll" else "READY"
 		return status.text + " / " + cue.text
 	roll_at = -1
 	shutter.hide()
@@ -138,6 +219,17 @@ func present(frame: Dictionary, now: int) -> String:
 		_faces(null, count)
 		status.text = "RESULT UNAVAILABLE"
 		return status.text
+	if frame.has("resting_poses"):
+		var poses: Variant = frame["resting_poses"]
+		if not _poses(poses,poses,0,count):
+			_faces(null,count)
+			status.text = "RESULT UNAVAILABLE"
+			return status.text
+		for i in range(count):
+			if (dice[i].basis * NORMALS[shown[i]-1]).dot(Vector3.UP) < 0.95:
+				_faces(null,count)
+				status.text = "RESULT UNAVAILABLE"
+				return status.text
 	status.text = "%d" % total
 	if frame.get("settled") == true:
 		var delta: Variant = frame.get("delta")

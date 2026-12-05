@@ -101,7 +101,7 @@ def test_combined_headless_runner_finishes_drink_before_side_game(monkeypatch):
     settings = SimpleNamespace(continuous_play=True, side_tables_3d=True, table_size=4,
                                stage_delay_ms=0, between_hands_delay_ms=100)
     monkeypatch.setattr(main, "_sleep_ms", lambda ms: events.append(ms))
-    monkeypatch.setattr(side_tables, "run_side_table", lambda *_: events.append("side"))
+    monkeypatch.setattr(side_tables, "run_side_table", lambda *_, **__: events.append("side"))
     with pytest.raises(KeyboardInterrupt):
         main.run_headless(game, settings)
     assert events == [0, "settle", "order", 4100, "side", 100]
@@ -324,7 +324,7 @@ def test_optional_side_game_failure_clears_feed_and_keeps_poker_running(monkeypa
     settings = SimpleNamespace(continuous_play=True, side_tables_3d=True, table_size=4,
                                stage_delay_ms=0, between_hands_delay_ms=0)
     monkeypatch.setattr(main, "_sleep_ms", lambda _: None)
-    def fail(_game, publish, _wait):
+    def fail(_game, publish, _wait, **_options):
         publish({"game": "slots"})
         raise RuntimeError("fixture")
     monkeypatch.setattr(side_tables, "run_side_table", fail)

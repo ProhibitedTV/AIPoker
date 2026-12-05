@@ -1,6 +1,7 @@
 """Start the private Rainline engine and Godot viewer; never start OBS."""
 
 import argparse
+import os
 from pathlib import Path
 import shutil
 import signal
@@ -151,6 +152,7 @@ def main(argv=None):
                 [*engine_command(args), "--rainline-owner-file", str(owner_file)],
                 cwd=ROOT,
                 creationflags=flags,
+                env={**os.environ, "RAINLINE_GODOT_BIN": str(Path(godot).resolve())},
             )
             checks = wait_for_engine(
                 engine,

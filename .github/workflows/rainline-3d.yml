@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libgl1 libglib2.0-0 lua5.4
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements.txt -r requirements-dev.txt
       - name: Check OBS guard decisions
         run: lua5.4 tests/rainline_obs_guard_test.lua
       - name: Install checksum-pinned Godot 4.7.2
@@ -55,5 +55,7 @@ jobs:
           if grep -E 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/rainline-smoke.log"; then exit 1; fi
           grep -F 'ACTION SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
           grep -F 'SIDE TABLE SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
+      - name: Verify real dice throws and their settled faces
+        run: python -m pytest -q tests/test_physical_dice.py
       - name: Rehearse rail and all seven side games
         run: timeout 540 python scripts/godot_rainline_rehearsal.py --full-poker

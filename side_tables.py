@@ -130,9 +130,12 @@ def slot_beats(rng):
 
 def beat_seconds(game_name, beat):
     if game_name in ("craps", "sic_bo"):
+        if "motion" in beat:
+            motion = beat["motion"]
+            return (len(motion["frames"]) - 1) * motion["step_ms"] / 1000 + 0.55
         return 3.6 if beat["settled"] else (1.25 if beat["note"] == "roll" else 1.0)
     if game_name == "roulette":
-        return 4.5 if beat["settled"] else (2.7 if beat["note"] == "spin" else 1.4)
+        return 4.5 if beat["settled"] else (6.65 if beat["note"] == "spin" else 1.4)
     if game_name == "slots":
         if beat["settled"]:
             return 4.0
@@ -179,7 +182,7 @@ def _table_vote(players, target, provider):
     return dict(votes, eligible=len(eligible), passed=votes["move"] * 2 > len(eligible))
 
 
-def run_side_table(game, publish, wait, provider=request_choice):
+def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=None):
     """Offer one seat per settled Hold'em hand; keep side chips separate."""
     if game.hand_in_progress or game.stage != "Showdown" or game.next_to_act is not None or game.hand_number <= 0:
         return False
@@ -229,7 +232,8 @@ def run_side_table(game, publish, wait, provider=request_choice):
             return None
         return guarded_provider(model, player.profile.persona, game_name, context, actions, deadline=deadline)
 
-    rng = random.Random(f"{game.rng_seed}:rainline-side-table:{hand}:{game_name}")
+    rng = (random.Random() if game.rng_seed is None
+           else random.Random(f"{game.rng_seed}:rainline-side-table:{hand}:{game_name}"))
     seats = None
     if game_name == "liars_dice":
         rival_model = opponent.resolved_model
@@ -264,7 +268,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
         pick = choose(player.seat, {"fictional_stake": DICE_STAKE}, allowed)
         if pick not in allowed or pick == "leave":
             return False
-        beats = (craps_beats if game_name == "craps" else sic_bo_beats)(rng, pick)
+        beats = (craps_beats if game_name == "craps" else sic_bo_beats)(rng, pick, roller=dice_roller)
     elif game_name == "roulette":
         pick = choose(player.seat, {"fictional_stake": ROULETTE_STAKE, "wheel": "single_zero"}, ROULETTE_PICKS)
         if pick not in ROULETTE_PICKS or pick == "leave":
@@ -308,6 +312,8 @@ def run_side_table(game, publish, wait, provider=request_choice):
             if not still_settled():
                 return False
             frame = {"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat}
+            if "motion" in beat:
+                frame["roll_started_ms"] = time_ns() // 1_000_000
             if seats is not None:
                 frame["opponent"] = seats[1]
             if travel:

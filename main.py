@@ -396,7 +396,10 @@ def _sleep_ms(milliseconds):
 
 def run_headless(game, settings):
     """Drive the same engine as the GUI for OBS-only 24/7 operation."""
+    from physical_dice import GodotDiceRoller
     from side_tables import run_side_table
+
+    dice_roller = GodotDiceRoller()
 
     def publish_side_table(frame):
         with game._lock:
@@ -433,7 +436,7 @@ def run_headless(game, settings):
             if ordered:
                 _sleep_ms(4100)
             try:
-                run_side_table(game, publish_side_table, time.sleep)
+                run_side_table(game, publish_side_table, time.sleep, dice_roller=dice_roller)
             except KeyboardInterrupt:
                 raise
             except Exception as exc:

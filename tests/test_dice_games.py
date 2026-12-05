@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from dice_games import craps_beats, sic_bo_beats, MAX_CRAPS_ROLLS
+from dice_games import craps_beats, sic_bo_beats
 from game import PokerGame
 from settings import default_profiles
 from side_tables import run_side_table
@@ -21,9 +21,9 @@ class Fixed:
     ([3,4], ["win"], 10), ([1,1], ["loss"], -10),
     ([3,3,2,2,3,3], ["point","continue","win"], 10),
     ([2,2,3,4], ["point","loss"], -10),
-    ([3,3] + [2,2]*(MAX_CRAPS_ROLLS-1), ["point"]+["continue"]*(MAX_CRAPS_ROLLS-2)+["void"], 0),
+    ([3,3] + [2,2]*9 + [3,3], ["point"]+["continue"]*9+["win"], 10),
 ])
-def test_craps_point_and_bounded_void(values, notes, delta):
+def test_craps_point_runs_to_a_real_result(values, notes, delta):
     beats = list(craps_beats(Fixed(values), "pass_line"))
     revealed = [b for b in beats if "dice" in b]
     assert [b["note"] for b in revealed] == notes
@@ -69,3 +69,26 @@ def test_dice_rounds_are_independent_of_poker(key,pick):
         assert not run_side_table(game, frames.append, lambda _: None, decide)
     finally:
         game.close()
+
+
+def test_physical_craps_uses_resting_faces_and_retries_without_advancing():
+    frames = [[[0, 1, 0, 0, 0, 0, 1]] * 2] * 2
+    outcomes = iter([None, [3, 3], [4, 3]])
+    def roller(game, seed):
+        assert game == "craps" and 0 <= seed < 2**62
+        faces = next(outcomes)
+        return {"status": "settled" if faces else "no_roll", "faces": faces,
+                "frames": frames, "step_ms": 1000/30}
+    beats = list(craps_beats(random.Random(7), "pass_line", roller=roller))
+    assert [(b["roll_index"], b["attempt"]) for b in beats if b["note"] == "roll"] == [(1, 1), (1, 2), (2, 1)]
+    assert all("dice" not in b and "delta" not in b for b in beats if b["note"] in ("roll", "no_roll"))
+    assert beats[-1]["dice"] == [4, 3] and beats[-1]["note"] == "loss"
+    assert beats[-1]["resting_poses"] == frames[-1]
+
+
+def test_physics_failure_cannot_invent_a_payout():
+    def roller(game, seed):
+        return {"status": "no_roll", "frames": [[], []], "step_ms": 1000/30}
+    beats = list(sic_bo_beats(random.Random(8), "big", roller=roller))
+    assert [b["note"] for b in beats] == ["pick", "roll", "no_roll", "roll", "no_roll", "roll", "no_roll", "aborted"]
+    assert beats[-1]["delta"] == 0 and "dice" not in beats[-1]

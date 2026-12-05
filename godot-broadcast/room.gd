@@ -2073,7 +2073,10 @@ func _side_smoke() -> void:
 	# Round-trip JSON numbers, which arrive in Godot as floats on HTTP.
 	var wire: Dictionary = JSON.parse_string(JSON.stringify(sample))
 	_apply(wire, 9100)
+	assert(roulette.landed == -1 and shot_line.text == "BALL SETTLING")
+	_select(10350)
 	assert(roulette.landed == 32 and roulette.ball.visible and shot_line.text == "32 / RED / WIN / +10 CHIPS")
+	preload("res://roulette_ball_motion.gd").smoke()
 	live = true
 	_select(11700)
 	assert(cameras["wide"].current and not roulette.ball.visible and roulette.result.text.is_empty())
@@ -2085,6 +2088,25 @@ func _side_smoke() -> void:
 	var dice_wire: Dictionary = JSON.parse_string(JSON.stringify(sample))
 	_apply(dice_wire, 12000)
 	assert(dice_pit.shown == [3,3,0] and not dice_pit.shutter.visible and shot_line.text == "6 / WIN / +10 CHIPS")
+	var q := Quaternion(Vector3.BACK,Vector3.UP)
+	var launch := [[-0.76,1.25,-0.11,0,0,0,1],[-0.76,1.25,0.11,0,0,0,1]]
+	var landing := [[0.65,0.9985,-0.18,q.x,q.y,q.z,q.w],[0.31,0.9985,0.28,q.x,q.y,q.z,q.w]]
+	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"roll","pick":"pass_line",
+		"point":6,"motion":{"frames":[launch,landing],"step_ms":1000.0/30.0},"settled":false}
+	_apply(sample,12010)
+	assert(cameras["side_craps"].current and not dice_pit.shutter.visible and dice_pit.dice[0].visible)
+	assert(dice_pit.dice[0].position.distance_to(Vector3(-0.76,1.25,-0.11)) < 0.001)
+	_select(12050)
+	assert(dice_pit.dice[0].position.distance_to(Vector3(0.65,0.9985,-0.18)) < 0.001)
+	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"win","pick":"pass_line",
+		"point":6,"dice":[3,3],"total":6,"delta":10,"resting_poses":landing,"settled":true}
+	_apply(sample,12100)
+	assert(shot_line.text == "6 / WIN / +10 CHIPS")
+	assert((dice_pit.dice[0].basis*Vector3.BACK).dot(Vector3.UP) > 0.99)
+	sample["side_table"].merge({"dice":[2,4]},true)
+	_apply(sample,12110)
+	assert(shot_line.text == "RESULT UNAVAILABLE" and not dice_pit.dice[0].visible)
+	print("PHYSICAL DICE REPLAY SMOKE PASS: visible launch, recorded pose, correct pip, mismatched face rejected")
 	sample["side_table"] = {"hand":1,"seat":0,"game":"sic_bo","note":"loss","pick":"big","dice":[4,4,4],"total":12,"delta":-10,"settled":true}
 	_apply(sample, 12200)
 	assert(cameras["side_sic_bo"].current and dice_pit.shown == [4,4,4])
@@ -2482,6 +2504,13 @@ func _capture(spec: String) -> void:
 			game["side_table"].erase("dice")
 			game["side_table"].erase("total")
 			game["side_table"].erase("delta")
+			for option in OS.get_cmdline_user_args():
+				if option.begins_with("--dice-motion-file="):
+					var motion_path := option.trim_prefix("--dice-motion-file=")
+					var motion: Variant = JSON.parse_string(FileAccess.get_file_as_string(motion_path))
+					assert(motion is Dictionary and motion.has("frames") and motion.has("step_ms"),
+						"Dice motion evidence missing or malformed")
+					game["side_table"]["motion"] = motion
 	elif target == "side_roulette":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
@@ -2569,6 +2598,9 @@ func _capture(spec: String) -> void:
 		_select(roundi(float(duration)*(0.67 if entry else 0.46)))
 	elif target == "side_slots":
 		_select(360)
+	elif target in ["side_craps","side_sic_bo"] and game["side_table"].has("motion"):
+		_select(225)
+		assert(dice_pit.dice[0].visible and shot_line.text.begins_with("PHYSICAL DICE IN MOTION"))
 	elif target != "wide":
 		_select(2500)
 	assert(cameras["wide" if target == "servicewide" else target].current)
