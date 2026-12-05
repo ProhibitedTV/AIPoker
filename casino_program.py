@@ -340,8 +340,11 @@ def _banker_draws(banker_total, player_third, *, standard_aces=False):
     return False
 
 
-def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None, standard_aces=False):
+def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None, standard_aces=False, punto_banco=False):
     """Play one deterministic, AI-only baccarat round and return replay data."""
+    if punto_banco and (type(unit) is not int or unit <= 0 or unit % 20):
+        raise ValueError("Punto banco stakes must be positive multiples of 20")
+    standard_aces = standard_aces or punto_banco
     rng = rng or random.Random()
     deck = list(deck) if deck is not None else _fresh_deck(rng)
     participants = [_participant(player, bankrolls.get(str(_profile_id(player)), 0)) for player in players]
@@ -359,12 +362,14 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
     def score(cards):
         return baccarat_value(cards, standard_aces=standard_aces)
 
-    player_hand = [_deal(deck), _deal(deck)]
-    banker_hand = [_deal(deck), _deal(deck)]
-    events = [
-        *({"type": "casino_card", "game": "baccarat", "role": "player", "card": _card_dict(card)} for card in player_hand),
-        *({"type": "casino_card", "game": "baccarat", "role": "banker", "card": _card_dict(card)} for card in banker_hand),
-    ]
+    player_hand, banker_hand = [], []
+    events = []
+    lanes = ((player_hand, "player"), (banker_hand, "banker"))
+    opening_order = lanes * 2 if punto_banco else (lanes[0], lanes[0], lanes[1], lanes[1])
+    for hand, role in opening_order:
+        card = _deal(deck)
+        hand.append(card)
+        events.append({"type": "casino_card", "game": "baccarat", "role": role, "card": _card_dict(card)})
     natural = score(player_hand) >= 8 or score(banker_hand) >= 8
     player_third = None
     if not natural and score(player_hand) <= 5:
@@ -401,7 +406,7 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
             delta = unit * 8 if side == "tie" else 0
             outcome = "tie_hit" if side == "tie" else "tie_push"
         elif side == winning_side:
-            delta = unit
+            delta = unit - unit // 20 if punto_banco and side == "banker" else unit
             outcome = "win"
         else:
             delta = -unit

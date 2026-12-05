@@ -13,7 +13,7 @@ Rainline is a 3D cyberpunk casino broadcast for OBS. Four androids play Texas Ho
 ## What works on `main`
 
 - **Default show:** Four-seat Hold’em with a 1080p Godot viewer. The launcher caps the viewer at 30 FPS by default.
-- **Optional breaks:** Blackjack, Baccarat, Orbit slots, Liar’s Dice, European Roulette, Craps, and Sic Bo. `--3d-side-tables` enables them. The models vote after Hold’em settles; a strict majority of eligible seats is required to move, and the selected player can still decline. Each side round returns to Hold’em.
+- **Optional breaks:** Blackjack, Baccarat, Orbit slots, Liar’s Dice, European Roulette, Craps, and Sic Bo. `--3d-side-tables` enables them. The models vote after Hold’em settles; a strict majority of eligible seats is required to move, and the selected player can still decline. Each side round returns to Hold’em. The 3D Baccarat table deals in Player/Banker order and deducts a 5% commission from winning Banker picks.
 - **Venue:** The poker club and Mira-7’s bar connect to the Pit, Orbit Arcade, Ghost Lounge, and Grand Concourse. Atlas has an animated trip to Orbit; most transitions still use camera cuts. [Reserved rooms](docs/rainline-floor-plan.md) are built scenery, not playable tables.
 - **Lighting:** `--rtx` enables the Forward+ profile with [baked architectural lighting](docs/rainline-light-bake.md), bloom and ambient occlusion. Compatibility is the default. Test Godot, OBS and Ollama together before relying on an unattended broadcast.
 
