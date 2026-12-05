@@ -149,6 +149,12 @@ side picks; the house handles the deck, scoring and fictional result. An
 offline model cannot start a side game; inside blackjack a timed-out choice
 stands and is labeled. Side results do not alter poker stacks. The scene
 shows only the currently revealed cards and returns to poker afterward.
+Blackjack lays out individual holographic cards and labels soft totals. The
+dealer’s second slot holds an opaque, rankless back until the feed publishes
+the reveal, then shows the running dealer total. Hit, stand, reveal and the
+settled result have separate readable beats. Capture the upcard view with
+`--capture=side_blackjack:/absolute/file.png`, or add `--blackjack-reveal`
+for the matched dealer reveal.
 At Orbit the AI chooses one spin or leaves. Three reels stop in sequence and
 the result uses a fixed 10 fictional chips per round, with no persistent slot
 balance, viewer input, or real-money functionality. The other three cabinets

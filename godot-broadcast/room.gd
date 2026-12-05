@@ -256,6 +256,10 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 	_select(now)
 
 var dice_booth: Node3D
+var blackjack_cards: Array[Array] = []
+var blackjack_totals: Array[Label3D] = []
+var blackjack_showing := false
+var blackjack_cards_key := ""
 
 func _build_side_tables() -> void:
 	var booth_at := LoungeZone.TABLE
@@ -267,7 +271,11 @@ func _build_side_tables() -> void:
 	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
 	for game_name in ["blackjack", "baccarat"]:
 		var spot: Vector3 = CasinoFloor.BLACKJACK if game_name == "blackjack" else CasinoFloor.BACCARAT
-		_cam("side_" + game_name, spot + Vector3(-0.19,2.23 if game_name == "baccarat" else 2.15,1.74), spot + Vector3(0,0.82,0), 43)
+		if game_name == "blackjack":
+			_cam("side_blackjack", spot + Vector3(-0.19, 2.33, 1.05), spot + Vector3(0, 0.82, 0.02), 42)
+			_build_blackjack_cards(spot)
+			continue
+		_cam("side_" + game_name, spot + Vector3(-0.19,2.23,1.74), spot + Vector3(0,0.82,0), 43)
 		var rows: Array[Label3D] = []
 		for i in range(2):
 			var row := Label3D.new()
@@ -282,6 +290,92 @@ func _build_side_tables() -> void:
 			rows.append(row)
 		side_labels["side_" + game_name] = rows
 
+func _build_blackjack_cards(spot: Vector3) -> void:
+	for lane in range(2):
+		var z := CasinoFloor.PLAYER_ROW_Z if lane == 0 else CasinoFloor.HOUSE_ROW_Z
+		var cards: Array[Label3D] = []
+		for i in range(12):
+			var face := _card(spot + Vector3(0, 0.876, z))
+			cards.append(face)
+		blackjack_cards.append(cards)
+		var strip := _glyph(self, "BlackjackTotal%d" % lane, spot + Vector3(-0.49, 0.887, z+0.047), 0.00068)
+		strip.font_size = 65
+		strip.modulate = Color("#e8d3ae") if lane == 1 else Color("#a1ffdf")
+		blackjack_totals.append(strip)
+
+func _blackjack_total(raw: Variant) -> String:
+	if not raw is Dictionary:
+		return "—"
+	var value := _display_count(raw.get("value"))
+	if not value.is_valid_int() or value.to_int() > 100:
+		return "—"
+	return ("SOFT " if raw.get("soft") == true else "") + value
+
+func _blackjack_clear() -> void:
+	if not blackjack_showing:
+		return
+	for lane in blackjack_cards:
+		for face: Label3D in lane:
+			_write_card(face, null)
+			_present_card(face, false, false)
+	for totals in blackjack_totals:
+		totals.hide()
+	blackjack_showing = false
+	blackjack_cards_key = ""
+
+func _render_blackjack(frame: Dictionary) -> void:
+	blackjack_showing = true
+	var hidden: bool = frame.get("dealer_hole_hidden") == true
+	var settled: bool = frame.get("settled") == true
+	var key := str([frame.get("left"), frame.get("right"), hidden])
+	var update_cards := key != blackjack_cards_key
+	blackjack_cards_key = key
+	for lane in range(2):
+		var hole := lane == 1 and hidden
+		if update_cards:
+			var source: Variant = frame.get("left" if lane == 0 else "right")
+			var shown: Array = source.slice(0, 12) if source is Array else []
+			# Do not even write a rank/suit to the covered card. Ignore extra
+			# dealer ranks if a contradictory feed says the hole is still hidden.
+			if hole:
+				shown = shown.slice(0, 1)
+			var count := shown.size() + int(hole)
+			var space := minf(0.141, 0.765 / maxf(1.0, count - 1.0))
+			var scale_factor := minf(0.60, space / 0.235)
+			for i in range(blackjack_cards[lane].size()):
+				var face: Label3D = blackjack_cards[lane][i]
+				var mesh: MeshInstance3D = face.get_parent()
+				_write_card(face, shown[i] if i < shown.size() else null)
+				_present_card(face, i < shown.size(), true)
+				mesh.position.x = CasinoFloor.BLACKJACK.x + 0.17 + (i - (count - 1.0)*0.5) * space
+				mesh.scale = Vector3.ONE * scale_factor
+				# Render the empty placeholder with the same opaque sealed material.
+				if hole and i == 1 and shown.size() == 1:
+					_present_card(face, false, false)
+					mesh.visible = true
+		var panel := blackjack_totals[lane]
+		panel.text = ("UP " + _blackjack_total(frame.get("dealer_up_total")) if hole else
+			_blackjack_total(frame.get("player_total" if lane == 0 else "dealer_total")))
+		panel.show()
+	var note := str(frame.get("note", ""))
+	var word: String = {"left_card":"PLAYER CARD", "hit":"HIT", "stand":"STAND",
+		"win":"PLAYER WINS", "loss":"DEALER WINS", "push":"PUSH",
+		"blackjack":"BLACKJACK", "dealer_blackjack":"DEALER BLACKJACK",
+		"bust":"PLAYER BUSTS", "dealer_bust":"DEALER BUSTS"}.get(note, "BLACKJACK")
+	var dealer: Variant = frame.get("right")
+	if note == "right_card":
+		word = "DEALER SHOWS UPCARD" if hidden else ("DEALER REVEALS" if dealer is Array and dealer.size() == 2 else "DEALER DRAWS")
+	if frame.get("source") == "offline_fallback":
+		word = "STAND / MODEL OFFLINE"
+	elif note == "stand" and frame.get("source") == "house_rule":
+		word = "PLAYER COMPLETE"
+	if settled and (frame.get("delta") is float or frame.get("delta") is int):
+		word += " / %+d CHIPS" % clampi(int(frame["delta"]), -800, 800)
+	score_line.text = "BLACKJACK   /   " + NAMES[int(frame["seat"])]
+	shot_line.text = word
+	action_line.hide()
+	captions.hide()
+
 func _side_shot(fresh: bool) -> String:
 	if not fresh or str(state.get("stage", "")).to_lower() != "showdown" or state.get("next_to_act") != null:
 		return ""
@@ -289,7 +383,7 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if shot not in ["side_slots", "side_liars_dice"] and not side_labels.has(shot):
+	if shot not in ["side_slots", "side_liars_dice", "side_blackjack"] and not side_labels.has(shot):
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
@@ -344,6 +438,8 @@ func _render_dice(frame: Dictionary) -> void:
 	captions.hide()
 
 func _render_side(shot: String, now: int) -> void:
+	if shot != "side_blackjack":
+		_blackjack_clear()
 	if shot != "side_liars_dice":
 		dice_booth.clear_presentation()
 	for key in side_labels:
@@ -371,6 +467,9 @@ func _render_side(shot: String, now: int) -> void:
 	if shot == "side_liars_dice":
 		_render_dice(state["side_table"])
 		return
+	if shot == "side_blackjack":
+		_render_blackjack(state["side_table"])
+		return
 	if shot.is_empty():
 		return
 	var f: Dictionary = state["side_table"]
@@ -387,9 +486,8 @@ func _render_side(shot: String, now: int) -> void:
 	}.get(f.get("note"), "ROUND")
 	if f.get("source") == "offline_fallback":
 		word += " / MODEL OFFLINE"
-	var is_blackjack := shot == "side_blackjack"
-	score_line.text = ("BLACKJACK" if is_blackjack else "BACCARAT") + "   /   " + NAMES[int(f["seat"])]
-	var suffix := " / %s" % ("TABLE DEAL" if is_blackjack else "TWO HANDS")
+	score_line.text = "BACCARAT   /   " + NAMES[int(f["seat"])]
+	var suffix := " / TWO HANDS"
 	if f.get("settled") == true and (f.get("delta") is int or f.get("delta") is float):
 		var delta := clampi(int(f["delta"]),-800,800)
 		suffix = " / %+d CHIPS" % delta
@@ -1379,18 +1477,33 @@ func _demo_splash(seat: int) -> void:
 func _side_smoke() -> void:
 	var sample := _fixture()
 	sample["side_table"] = {"hand":1, "seat":0, "game":"blackjack", "note":"hit",
-		"left":[{"rank":5,"suit":"hearts"}], "right":[{"rank":6,"suit":"clubs"}]}
+		"left":[{"rank":5,"suit":"hearts"}], "right":[{"rank":6,"suit":"clubs"}],
+		"dealer_hole_hidden":true,"player_total":{"value":5,"soft":false},"dealer_up_total":{"value":6,"soft":false}}
 	_apply(sample, 0)
 	assert(not cameras["side_blackjack"].current)
 	sample["stage"] = "Showdown"
 	sample["next_to_act"] = null
 	_apply(sample, 100)
 	assert(cameras["side_blackjack"].current)
-	assert(side_labels["side_blackjack"][0].text == "5♥")
+	assert(blackjack_cards[0][0].text == "5")
+	assert(blackjack_cards[1][1].get_parent().visible and not blackjack_cards[1][1].visible)
+	assert(blackjack_cards[1][1].text.is_empty() and blackjack_cards[1][1].get_parent().material_override == back_material)
+	assert(blackjack_totals[1].text == "UP 6")
+	# Even a malformed covered frame cannot paint a second dealer face.
+	sample["side_table"]["right"].append({"rank":14,"suit":"spades"})
+	_apply(sample, 300)
+	assert(blackjack_cards[1][1].text.is_empty() and not blackjack_cards[1][1].visible)
+	sample["side_table"].merge({"dealer_hole_hidden":false,"note":"right_card",
+		"right":[{"rank":6,"suit":"clubs"},{"rank":14,"suit":"spades"}],
+		"dealer_total":{"value":17,"soft":true}}, true)
+	_apply(sample, 400)
+	assert(blackjack_cards[1][1].visible and blackjack_cards[1][1].text == "A")
+	assert(blackjack_totals[1].text == "SOFT 17" and shot_line.text == "DEALER REVEALS")
 	sample["side_table"]["game"] = "baccarat"
 	sample["side_table"]["note"] = "banker"
 	_apply(sample, 700)
 	assert(cameras["side_baccarat"].current and shot_line.text.begins_with("PICKS BANKER"))
+	assert(not blackjack_cards[1][1].get_parent().visible and not blackjack_totals[1].visible)
 	sample["side_table"] = {"hand":1, "seat":0, "game":"slots", "note":"spin", "reels":[]}
 	_apply(sample, 900)
 	assert(cameras["side_slots"].current and shot_line.text == "AI CHOSE TO SPIN")
@@ -1576,6 +1689,13 @@ func _capture(spec: String) -> void:
 			"left":[{"rank":7,"suit":"hearts"},{"rank":11,"suit":"clubs"}],
 			"right":[{"rank":4,"suit":"spades"},{"rank":5,"suit":"diamonds"}] if baccarat
 				else [{"rank":10,"suit":"spades"}]}
+		if not baccarat:
+			game["side_table"].merge({"player_total":{"value":17,"soft":false},"dealer_hole_hidden":true,
+				"dealer_up_total":{"value":10,"soft":false}}, true)
+			if "--blackjack-reveal" in OS.get_cmdline_user_args():
+				game["side_table"].merge({"note":"right_card","dealer_hole_hidden":false,
+					"dealer_total":{"value":17,"soft":false}}, true)
+				game["side_table"]["right"].append({"rank":7,"suit":"clubs"})
 	elif target == "side_liars_dice":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null

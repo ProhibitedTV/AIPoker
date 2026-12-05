@@ -167,3 +167,25 @@ def test_orbit_spin_does_not_touch_poker_stacks_and_clears_after_result():
         assert [p.chips for p in game.players] == before
     finally:
         game.close()
+
+
+def test_blackjack_visible_totals_never_include_the_hole_card():
+    game = cast()
+    try:
+        decisions = iter(("hit", "stand"))
+        deck = [(14, "hearts"), (6, "clubs"), (7, "spades"), (10, "hearts"), (9, "clubs")]
+        beats = list(beats_for(play_blackjack_round(
+            game.players[:1], {}, deck=deck, choose=lambda *_: next(decisions))))
+        up = beats[2]
+        assert up["player_total"] == {"value": 17, "soft": True}
+        assert up["dealer_hole_hidden"] and up["dealer_total"] is None
+        assert up["dealer_up_total"] == {"value": 7, "soft": False}
+        for beat in beats[2:6]:
+            assert beat["right"] == [{"rank": 7, "suit": "spades"}]
+            assert beat["dealer_total"] is None and beat["dealer_hole_hidden"]
+        assert beats[4]["player_total"] == {"value": 16, "soft": False}
+        assert not beats[6]["dealer_hole_hidden"]
+        assert beats[6]["right"][1] == {"rank": 10, "suit": "hearts"}
+        assert beats[6]["dealer_total"] == {"value": 17, "soft": False}
+    finally:
+        game.close()
