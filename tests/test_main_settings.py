@@ -370,3 +370,35 @@ def test_3d_launch_keeps_the_opt_in_side_room_flags(tmp_path):
     assert settings.headless and settings.table_size == 4
     assert settings.side_tables_3d and settings.model_lounge_orders
     assert not settings.casino_program_enabled
+
+
+def test_reused_live_pid_can_be_reclaimed_but_unknown_identity_blocks(tmp_path):
+    import os
+
+    path = tmp_path / "aipoker.pid"
+    path.write_text("1412\n", encoding="utf-8")
+    os.utime(path, (1000, 1000))
+    alive = lambda _pid: True
+    for created in (None, 999, 1001):
+        with pytest.raises(RuntimeError, match="PID 1412"):
+            acquire_instance_lock(path, pid=1234, pid_checker=alive,
+                                  creation_checker=lambda _pid: created)
+        assert path.read_text().strip() == "1412"
+    lock = acquire_instance_lock(path, pid=1234, pid_checker=alive,
+                                 creation_checker=lambda _pid: 1100)
+    assert path.read_text().strip() == "1234"
+    lock.release()
+    assert not path.exists()
+
+
+def test_windows_native_creation_time_for_own_process():
+    import os
+    import sys
+    import time
+    from main import _windows_process_created_at
+
+    if sys.platform != "win32":
+        pytest.skip("Windows process API")
+    created = _windows_process_created_at(os.getpid())
+    assert created is not None and 0 < created <= time.time() + 2
+    assert _windows_process_created_at(0) is None

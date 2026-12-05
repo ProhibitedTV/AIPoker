@@ -82,7 +82,49 @@ def _pid_is_running(pid):
     return True
 
 
-def acquire_instance_lock(lock_path, allow_multiple=False, pid=None, pid_checker=None):
+def _windows_process_created_at(pid):
+    """Return Unix creation time, or None when process identity cannot be queried."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+    kernel.GetProcessTimes.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
+    if not 0 < pid <= 0xFFFFFFFF:
+        return None
+    handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        created, exited, cpu_kernel, cpu_user = (wintypes.FILETIME() for _ in range(4))
+        if not kernel.GetProcessTimes(handle, *(ctypes.byref(value) for value in
+                                              (created, exited, cpu_kernel, cpu_user))):
+            return None
+        ticks = (created.dwHighDateTime << 32) | created.dwLowDateTime
+        return (ticks - 116444736000000000) / 10_000_000
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _lock_owner_is_running(pid, path, pid_checker, creation_checker):
+    if not pid_checker(pid):
+        return False
+    created = creation_checker(pid)
+    # Fail closed on access denial or ambiguous timestamps. A process born
+    # strictly after the old lock cannot have written that lock.
+    try:
+        return created is None or created <= path.stat().st_mtime + 2.0
+    except OSError:
+        return True
+
+
+def acquire_instance_lock(lock_path, allow_multiple=False, pid=None, pid_checker=None, creation_checker=None):
     """Create a PID lock so OBS/audio don't accidentally point at split processes."""
     if allow_multiple or not lock_path:
         return None
@@ -90,6 +132,7 @@ def acquire_instance_lock(lock_path, allow_multiple=False, pid=None, pid_checker
     path.parent.mkdir(parents=True, exist_ok=True)
     pid = int(pid or os.getpid())
     pid_checker = pid_checker or _pid_is_running
+    creation_checker = creation_checker or _windows_process_created_at
 
     for _ in range(2):
         try:
@@ -100,7 +143,7 @@ def acquire_instance_lock(lock_path, allow_multiple=False, pid=None, pid_checker
                 existing_pid = int(existing_raw)
             except (OSError, ValueError):
                 existing_pid = 0
-            if existing_pid and pid_checker(existing_pid):
+            if existing_pid and _lock_owner_is_running(existing_pid, path, pid_checker, creation_checker):
                 raise RuntimeError(
                     f"AI Poker already appears to be running as PID {existing_pid}. "
                     f"Stop that process or relaunch with --allow-multiple if this is intentional."
