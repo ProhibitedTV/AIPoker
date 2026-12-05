@@ -1,0 +1,66 @@
+name: Rainline native visual evidence
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'godot-broadcast/**'
+      - 'scripts/rainline_capture_review.py'
+      - '.github/workflows/rainline-native-visual.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rainline-native-visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install virtual display and software graphics
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth openbox libgl1 libgl1-mesa-dri libglib2.0-0
+          python -m pip install Pillow
+      - name: Install checksum-pinned Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          mkdir -p "$RUNNER_TEMP/rainline-godot"
+          cd "$RUNNER_TEMP/rainline-godot"
+          curl --fail --show-error --silent --location --retry 2 --max-time 90 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$archive"
+          printf '%s  %s\n' 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4' "$archive" | sha256sum -c -
+          unzip -q "$archive"
+          mv Godot_v4.7.2-stable_linux.x86_64 godot
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Capture actual 1080p side-game fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/rainline-data" XDG_CACHE_HOME="$RUNNER_TEMP/rainline-cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+          xvfb-run -a -s "-screen 0 1920x1080x24" bash -c '
+            set -euo pipefail
+            openbox >/tmp/rainline-openbox.log 2>&1 &
+            python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native" --suite side-games --contact-sheet
+          '
+      - name: Upload actual frames and capture manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rainline-native-side-games
+          path: ${{ runner.temp }}/rainline-native
+          if-no-files-found: warn
+          retention-days: 14
