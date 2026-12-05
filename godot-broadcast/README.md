@@ -302,3 +302,11 @@ the new boots follow the existing stride. No new textures, lights, skeletons,
 or simulation work are needed to display them. The `cast-fit` capture suite
 includes the four seated portraits and Atlas’s Orbit walk; the room smoke
 checks normal orientation and boot height through a stride.
+
+Blender blockouts are not shipping assets. Require at least five material
+refinement passes for every Blender-made asset before acceptance: record
+silhouette and scale, articulation and clearances, modeled panel forms,
+material response, and story-specific surface detail as separate review
+passes. Repeat any pass that fails in the actual native camera; a Blender
+viewport or a pass count alone does not qualify an asset. The existing
+Rainline bodies are built in Godot, and use the same native visual review.

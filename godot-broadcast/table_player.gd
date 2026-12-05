@@ -33,14 +33,16 @@ var shell: StandardMaterial3D
 var inlay: StandardMaterial3D
 var signal_ink: StandardMaterial3D
 var joint: StandardMaterial3D
+var wear_ink: StandardMaterial3D
 var visor: StandardMaterial3D
 var trim: StandardMaterial3D
 var gasket: StandardMaterial3D
 
 func build(index: int) -> void:
 	profile = index
-	shell = Finish.apply(_material(SHELLS[index], 0.48, 0.68),"metal")
-	inlay = Finish.apply(_material(INLAYS[index], 0.42, 0.65),"metal")
+	# Anodized shell, satin armor and exposed steel catch the same lighting differently.
+	shell = Finish.apply(_material(SHELLS[index], [0.44,0.37,0.49,0.41][index], [0.57,0.72,0.47,0.66][index]),"metal")
+	inlay = Finish.apply(_material(INLAYS[index], [0.43,0.31,0.48,0.37][index], [0.62,0.62,0.49,0.64][index]),"metal")
 	signal_ink = _material(SIGNALS[index], 0.55, 0.16)
 	signal_ink.emission_enabled = true
 	signal_ink.emission = Color(SIGNALS[index])
@@ -56,6 +58,7 @@ func build(index: int) -> void:
 	visor.clearcoat_roughness = 0.12
 	trim = Finish.apply(_material(["#b8886a","#7bada8","#957d9f","#8797ba"][index],0.40,0.73),"metal")
 	gasket = Finish.apply(_material("#0f1522",0.89,0.0),"rubber")
+	wear_ink = _material(["#c39c70","#8bafb1","#aa82ac","#9ba8bd"][index],0.52,0.55)
 	_build_chair()
 	torso = Node3D.new()
 	add_child(torso)
@@ -154,7 +157,7 @@ func _set_segment(node: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var axis := b-a
 	node.position = (a+b)*0.5
 	node.quaternion = Quaternion(Vector3.UP,axis.normalized())
-	node.scale.y = axis.length()/node.mesh.height
+	node.scale.y = axis.length()/float(node.get_meta("rest_span"))
 
 func reset_orbit_stride() -> void:
 	if not traveling:
@@ -337,6 +340,7 @@ func _build_body() -> void:
 	body_armor = _mesh(torso,Chassis.armor(profile,broad),Vector3.ZERO,inlay)
 	body_armor.name = "ProfileArmor"
 	_mesh(torso,Chassis.fasteners(profile),Vector3.ZERO,trim).name = "FastenerBatch"
+	_mesh(torso,Chassis.edge_wear(profile,broad),Vector3.ZERO,wear_ink).name = "ContactWearBatch"
 	_oval(torso,Vector3(0,0.523,-0.008),Vector3(0.133,0.072,0.118),joint)
 	_taper(torso,Vector3(0,0.588,-0.017),0.073,0.083,0.17,inlay)
 	for y in [0.55,0.586,0.62]:
@@ -348,14 +352,14 @@ func _build_body() -> void:
 		var boot := Vector3(0.219*side,0.075,-0.400)
 		var leg_width: float = [1.0,0.89,0.92,0.97][profile]
 		legs[int(side)] = {"hip":hip, "knee":knee, "ankle":ankle, "boot":boot,
-			"thigh":_segment(self,hip,knee,0.109*leg_width,0.094*leg_width,shell),
+			"thigh":_fitted_limb(self,hip,knee,0.109*leg_width,0.094*leg_width,side,shell),
 			"cap":_oval(self,knee,Vector3(0.094*leg_width,0.098,0.100),inlay),
-			"shin":_segment(self,knee,ankle,0.087*leg_width,0.058*leg_width,trim),
+			"shin":_fitted_limb(self,knee,ankle,0.087*leg_width,0.058*leg_width,side,trim),
 			"foot":_mesh(self,Chassis.boot(profile,side),boot,shell)}
 		var shoulder := Vector3(0.224*broad*side,0.396,0.005)
 		var elbow := Vector3(0.310*side,0.205,-0.138)
 		var wrist := Vector3(0.222*side,0.291,-0.438)
-		var upper := _segment(torso,shoulder,elbow,0.093,0.066,shell)
+		var upper := _fitted_limb(torso,shoulder,elbow,0.093,0.066,side,shell)
 		var elbow_ball := _oval(torso,elbow,Vector3(0.073,0.072,0.068),joint)
 		var palm_rig := Node3D.new()
 		torso.add_child(palm_rig)
@@ -365,13 +369,13 @@ func _build_body() -> void:
 		else:
 			right_forearm = palm_rig
 		var palm := wrist - elbow
-		var lower := _segment(palm_rig,Vector3.ZERO,palm,0.079,0.043,inlay)
+		var lower := _fitted_limb(palm_rig,Vector3.ZERO,palm,0.079,0.043,side,inlay)
 		var arm := _build_hand(palm_rig,palm,int(side))
 		arm.merge({"upper":upper,"lower":lower,"elbow_ball":elbow_ball,"shoulder":shoulder,"elbow":elbow})
 		arms[int(side)] = arm
-		var pauldron := _oval(torso,shoulder+Vector3(0.015*side,0.03,0.008),
-			Vector3(0.107 if profile != 0 else 0.147,0.087,0.128),inlay)
-		pauldron.rotation.z = side * 0.32
+		var pauldron := _mesh(torso,Chassis.shoulder(profile,side),shoulder+Vector3(0.021*side,0.039,0.017),inlay)
+		pauldron.name = "FittedPauldron"
+		pauldron.rotation.y = side*([0.02,0.17,0.22,0.09][profile] as float)
 		_segment(torso,Vector3(0.095*side,0.457,0.117),Vector3(0.117*side,0.23,0.145),0.010,0.010,signal_ink)
 		_segment(torso,Vector3(0.069*side,0.345,-0.185),Vector3(0.167*side,0.435,-0.113),0.009,0.012,signal_ink)
 
@@ -491,24 +495,26 @@ func _build_silhouette() -> void:
 	# All additions are above the shoulders, on existing rigs, outside arm probes.
 	match profile:
 		0: # Atlas: squared foundry crown and broad, stepped shoulder caps.
-			_plate(helmet,Vector3(0,0.078,0.025),Vector3(0.294,0.208,0.245),0.035,shell)
+			var crown := _mesh(helmet,Chassis.shoulder(0,1),Vector3(0,0.102,0.029),shell)
+			crown.scale = Vector3(1.04,1.36,0.98)
+			crown.rotation.x = -0.09
 			_plate(helmet,Vector3(0,0.075,-0.145),Vector3(0.256,0.069,0.066),0.014,trim)
 			for side in [-1.0,1.0]:
-				_plate(torso,Vector3(side*0.275,0.475,0.018),Vector3(0.234,0.12,0.267),0.024,shell)
-				_plate(torso,Vector3(side*0.279,0.541,0.018),Vector3(0.201,0.012,0.226),0.004,trim)
+				var saddle := _plate(torso,Vector3(side*0.270,0.475,0.012),Vector3(0.161,0.032,0.212),0.010,trim)
+				saddle.rotation.z = -side*0.23
 				for vent in range(3):
 					_box(helmet,Vector3(side*0.148,0.045+vent*0.029,0.03),Vector3(0.008,0.010,0.112),gasket)
 		1: # Vega: swept crest and low, tapered flight shoulders.
 			for side in [-1.0,1.0]:
 				var fin := _plate(helmet,Vector3(side*0.073,0.116,0.129),Vector3(0.032,0.120,0.216),0.012,shell)
 				fin.rotation.x = -0.40
-				var cap := _plate(torso,Vector3(side*0.24,0.43,0.036),Vector3(0.13,0.067,0.31),0.022,trim)
-				cap.rotation.z = side*0.32
+				var cap := _plate(torso,Vector3(side*0.248,0.464,0.037),Vector3(0.086,0.024,0.241),0.009,trim)
+				cap.rotation.y = side*0.24
 				_segment(helmet,Vector3(side*0.115,0.087,-0.113),Vector3(side*0.118,0.076,0.11),0.017,0.021,gasket)
 		2: # Nova: peaked hood, recessed face and high segmented mantle.
 			for side in [-1.0,1.0]:
-				var mantle := _plate(torso,Vector3(side*0.201,0.493,0.055),Vector3(0.172,0.161,0.223),0.028,inlay)
-				mantle.rotation.z = side*0.48
+				var mantle := _plate(torso,Vector3(side*0.197,0.491,0.042),Vector3(0.122,0.054,0.188),0.020,trim)
+				mantle.rotation.z = -side*0.48
 				_segment(helmet,Vector3(side*0.124,0.084,-0.11),Vector3(side*0.088,-0.104,-0.16),0.019,0.015,gasket)
 		3: # Echo: circular receiver housings and asymmetric communications pack.
 			for side in [-1.0,1.0]:
@@ -568,3 +574,11 @@ func _segment(parent: Node3D, start: Vector3, finish: Vector3, near_width: float
 	var instance := _taper(parent,(start+finish)*0.5,far_width,near_width,axis.length(),material)
 	instance.quaternion = Quaternion(Vector3.UP,axis.normalized())
 	return instance
+
+func _fitted_limb(parent: Node3D, a: Vector3, b: Vector3, near: float, far: float, side: float, material: Material) -> MeshInstance3D:
+	var axis := b-a
+	var span := axis.length()
+	var casing := _mesh(parent,Chassis.limb(span,near,far,profile,side),(a+b)*0.5,material)
+	casing.quaternion = Quaternion(Vector3.UP,axis.normalized())
+	casing.set_meta("rest_span",span)
+	return casing

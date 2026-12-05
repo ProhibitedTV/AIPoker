@@ -83,3 +83,83 @@ static func boot(profile: int, side: float) -> ArrayMesh:
 		[Vector3(0,-0.041,-0.011),Vector3(width,0.052,0.249),0.016],
 		[Vector3(0,0.007,-0.012),Vector3(width*0.94,0.090,0.225),0.025,Vector3(-0.10,side*0.055,0)],
 	])
+
+static func limb(span: float, near: float, far: float, profile: int, outer_side: float) -> ArrayMesh:
+	# A closed asymmetric casing: narrow just at the joint, with a load-bearing
+	# outer flank and relief on the inner elbow/knee. Not a scaled cylinder.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var levels := [-0.50,-0.408,-0.275,0.085,0.315,0.431,0.50]
+	var bulge := [0.50,0.70,0.97,1.0,0.91,0.73,0.50]
+	var rings: Array[PackedVector3Array] = []
+	var oval: float = [0.82,0.65,0.73,0.83][profile]
+	for r in range(levels.size()):
+		var u: float = levels[r]+0.50
+		var radius: float = lerpf(near,far,u)*bulge[r]
+		var bend: float = outer_side*sin(u*PI)*radius*0.13
+		var ring := PackedVector3Array()
+		for j in range(12):
+			var a := TAU*(j+0.5)/12.0
+			var edge: float = 0.91 if j in [2,3,8,9] else 1.0
+			ring.append(Vector3(cos(a)*radius*edge+bend,levels[r]*span,sin(a)*radius*oval))
+		rings.append(ring)
+	_join_rings(tool,rings)
+	return tool.commit()
+
+static func shoulder(profile: int, side: float) -> ArrayMesh:
+	# Scapula-height plates broad at the socket, rolling down toward the arm.
+	var width: float = [0.146,0.101,0.113,0.122][profile]
+	var depth: float = [0.142,0.135,0.124,0.127][profile]
+	var heights := [-0.046,-0.025,0.014,0.055,0.071]
+	var extents := [0.61,0.95,1.0,0.86,0.67]
+	var rings: Array[PackedVector3Array] = []
+	for i in range(heights.size()):
+		var ring := PackedVector3Array()
+		for j in range(12):
+			var angle := TAU*(j+0.5)/12.0
+			var across: float = cos(angle)*width*extents[i]
+			var direction := sin(angle)
+			var y: float = heights[i]-side*across*(0.18 if profile == 0 else 0.34)
+			var z: float = direction*depth*extents[i]+across*side*([0.04,0.26,0.18,0.14][profile] as float)
+			ring.append(Vector3(across,y,z))
+		rings.append(ring)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_join_rings(tool,rings)
+	return tool.commit()
+
+static func _join_rings(tool: SurfaceTool, rings: Array[PackedVector3Array]) -> void:
+	var count := rings[0].size()
+	for r in range(rings.size()-1):
+		for j in range(count):
+			var k := (j+1)%count
+			var a := rings[r][j]
+			var b := rings[r][k]
+			var c := rings[r+1][k]
+			var d := rings[r+1][j]
+			var out := Vector3(a.x+b.x+c.x+d.x,0,a.z+b.z+c.z+d.z)
+			Machined._face(tool,a,b,c,out)
+			Machined._face(tool,a,c,d,out)
+	for r in [0,rings.size()-1]:
+		var ring := rings[r]
+		var center := Vector3.ZERO
+		for vertex in ring:
+			center += vertex
+		center /= float(count)
+		var out := Vector3.DOWN if r == 0 else Vector3.UP
+		for j in range(count):
+			Machined._face(tool,center,ring[j],ring[(j+1)%count],out)
+
+static func edge_wear(profile: int, width: float) -> ArrayMesh:
+	# Broken, non-luminous edge marks, concentrated on service-contact corners.
+	var chips := []
+	var side := -1.0 if profile in [0,3] else 1.0
+	for i in range(4):
+		var shift := float(i)
+		var length: float = [0.031,0.018,0.026,0.012][i]
+		chips.append([Vector3(side*(0.090+shift*0.016)*width,0.409+shift*0.006,-0.192+shift*0.004),
+			Vector3(length,0.0035,0.0028),0.0009,Vector3(0.0,side*0.22,0.29+shift*0.04)])
+	for i in range(3):
+		chips.append([Vector3(-side*(0.06+float(i)*0.018),0.319-float(i)*0.017,0.170),
+			Vector3(0.014+float(i)*0.008,0.003,0.003),0.001,Vector3(0,0,-0.42)])
+	return plates(chips)
