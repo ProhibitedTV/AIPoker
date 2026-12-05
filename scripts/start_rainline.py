@@ -21,6 +21,7 @@ FEED = "http://127.0.0.1:8765"
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-ollama", action="store_true", help="Wait for a real Ollama poker decision before opening the viewer")
     parser.add_argument("--config", type=Path, help="Optional settings file (default: config.json in the repository)")
     parser.add_argument("--godot", help="Godot 4 executable or full path")
     parser.add_argument("--preview-720p", action="store_true", help="Use a smaller local preview instead of the 1080p capture window")
@@ -68,16 +69,16 @@ def viewer_command(godot, args):
     return command
 
 
-def wait_for_engine(engine, timeout=25):
+def wait_for_engine(engine, timeout=25, strict_ollama=False):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if engine.poll() is not None:
             raise RuntimeError(f"Rainline engine exited before startup (code {engine.returncode}).")
-        checks = check_rainline_feed(FEED, expected_pid=engine.pid)
+        checks = check_rainline_feed(FEED, expected_pid=engine.pid, strict_ollama=strict_ollama)
         if all(check.status != "fail" for check in checks):
             return checks
         time.sleep(0.25)
-    raise RuntimeError("Rainline did not open a valid feed in time. Check the engine output above.")
+    raise RuntimeError("Rainline did not produce a valid feed and verified Ollama decision in time." if strict_ollama else "Rainline did not open a valid feed in time. Check the engine output above.")
 
 
 def stop_child(child, *, engine=False):
@@ -123,7 +124,7 @@ def main(argv=None):
     try:
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
         engine = subprocess.Popen(engine_command(args), cwd=ROOT, creationflags=flags)
-        print_human(wait_for_engine(engine))
+        print_human(wait_for_engine(engine, timeout=90, strict_ollama=True) if args.require_ollama else wait_for_engine(engine))
         print("Capture the Godot window in OBS. This launcher does not start OBS or stream.", flush=True)
         viewer = subprocess.Popen(viewer_command(godot, args), cwd=ROOT)
         while True:
