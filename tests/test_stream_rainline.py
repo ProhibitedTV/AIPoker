@@ -71,3 +71,73 @@ def test_authored_only_mode_keeps_model_gameplay_but_never_publishes_model_line(
         assert ("PRIVATE MODEL TEXT" in json.dumps(events)) == allow
         if not allow:
             assert "PRIVATE MODEL TEXT" not in json.dumps(game.state_snapshot())
+
+
+def test_casino_rehearsal_uses_native_games_but_not_personal_settings(tmp_path):
+    from pathlib import Path
+    from main import build_settings, parse_args
+
+    private = tmp_path / "config.json"
+    original = '{"table_size": 6, "starting_chips": 9999, "overlay_host": "0.0.0.0", "rvc_enabled": true}'
+    private.write_text(original, encoding="utf-8")
+    first = stream_rainline.prepare(tmp_path, "qwen2.5:7b", 30, "godot", casino_rehearsal=True)
+    second = stream_rainline.prepare(tmp_path, "qwen2.5:7b", 30, "godot", casino_rehearsal=True)
+    opts = start_rainline.parse_args(first)
+    assert opts.side_tables and opts.model_lounge_orders
+    assert opts.require_ollama and opts.native_audio and opts.rtx and opts.fps == 30
+    assert first[1] != second[1] and first[-1] != second[-1]
+    assert not opts.recording_telemetry.exists()
+    argv = start_rainline.engine_command(opts)
+    settings = build_settings(parse_args(argv[2:]))
+    assert settings.side_tables_3d and settings.model_lounge_orders and settings.ai_lounge_enabled
+    assert settings.table_size == 4 and settings.overlay_host == "127.0.0.1"
+    assert settings.starting_chips != 9999
+    assert not settings.casino_program_enabled and not settings.casino_bumpers_enabled
+    assert not settings.allow_model_table_talk and not settings.rvc_enabled
+    assert not settings.voice_clips_enabled and not settings.music_enabled
+    paths = [settings.checkpoint_path, settings.hand_history_path, settings.stats_path,
+             settings.audio_cache_path, settings.voice_clip_cache_path]
+    assert {Path(p).parent for p in paths} == {Path(settings.checkpoint_path).parent}
+    assert all(not Path(p).exists() for p in paths)
+    assert Path(settings.checkpoint_path).parent.parent == tmp_path / "data"
+    assert private.read_text(encoding="utf-8") == original
+
+
+def test_casino_rehearsal_cannot_be_combined_with_unattended(tmp_path):
+    import pytest
+
+    with pytest.raises(SystemExit) as error:
+        stream_rainline.main(["--casino-rehearsal", "--unattended"])
+    assert error.value.code == 2
+    with pytest.raises(ValueError):
+        stream_rainline.prepare(tmp_path, "qwen2.5:7b", 30, "godot",
+                                casino_rehearsal=True, unattended=True)
+    assert not list(tmp_path.iterdir())
+
+
+def test_casino_rehearsal_refuses_to_launch_without_the_local_model(tmp_path, monkeypatch, capsys):
+    from unittest.mock import MagicMock, Mock
+    import requests
+    import shutil
+
+    monkeypatch.setattr(stream_rainline, "ROOT", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(shutil, "which", lambda _: "godot")
+    probe = MagicMock()
+    probe.__enter__.return_value.connect_ex.return_value = 1
+    monkeypatch.setattr(stream_rainline.socket, "socket", Mock(return_value=probe))
+    session = MagicMock()
+    session.__enter__.return_value.get.return_value.json.return_value = {"models": []}
+    monkeypatch.setattr(requests, "Session", Mock(return_value=session))
+    prepare = Mock()
+    monkeypatch.setattr(stream_rainline, "prepare", prepare)
+    for key in ("OLLAMA_API_URL", "OLLAMA_LIST_URL", "OLLAMA_GENERATE_URL"):
+        monkeypatch.setenv(key, "http://unused.invalid")
+
+    assert stream_rainline.main(["--casino-rehearsal"]) == 2
+    assert "Model not installed: qwen2.5:7b" in capsys.readouterr().err
+    session.__enter__.return_value.get.assert_called_once_with(
+        "http://127.0.0.1:11434/api/tags", timeout=5
+    )
+    prepare.assert_not_called()
+    assert not list(tmp_path.iterdir())
