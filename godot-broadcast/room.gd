@@ -1,6 +1,8 @@
 extends Node3D
 
 const OrbitWalk = preload("res://orbit_walk.gd")
+const NativeCasinoAudio = preload("res://native_casino_audio.gd")
+var native_audio: Node3D
 const VOTE_TABLES := {"slots":"ORBIT ARCADE", "blackjack":"BLACKJACK", "baccarat":"BACCARAT",
 	"liars_dice":"LIAR’S DICE", "roulette":"ROULETTE", "craps":"CRAPS", "sic_bo":"SIC BO"}
 const VenueLightBake = preload("res://venue_light_bake.gd")
@@ -161,6 +163,14 @@ func _ready() -> void:
 		return
 	live = "--live" in args
 	if live:
+		if "--native-audio" in args:
+			native_audio = NativeCasinoAudio.new()
+			add_child(native_audio)
+			native_audio.setup({"holdem":Vector3.ZERO,"blackjack":CasinoFloor.BLACKJACK,
+				"baccarat":CasinoFloor.BACCARAT,"roulette":roulette.position,
+				"craps":dice_pit.position,"sic_bo":dice_pit.position,
+				"slots":Vector3(CasinoFloor.SLOT_X[0],0,CasinoFloor.SLOT_Z),
+				"liars_dice":dice_booth.position})
 		print("RAINLINE RENDER CAP: ", Engine.max_fps, " fps (0 = uncapped)")
 	audit_feed = live and "--audit-feed" in args
 	if live:
@@ -803,6 +813,8 @@ func _select(now: int) -> void:
 		_display_count(state.get("hand_number")), phase, talk_seat)
 	_present_caption(talk.speaker, talk.line)
 	_update_lounge_panel(now, fresh)
+	if native_audio != null:
+		native_audio.observe(state, fresh, side if not orbit_walk_shot else "")
 	if audit_feed:
 		var active := 0
 		for other in cameras.values():
@@ -1496,6 +1508,7 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	NativeCasinoAudio.smoke()
 	var profile := Environment.new()
 	_apply_rtx_effects(profile)
 	assert(profile.glow_enabled and profile.glow_hdr_threshold > 1.0 and profile.glow_bloom == 0.0)

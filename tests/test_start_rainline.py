@@ -64,3 +64,11 @@ def test_live_lighting_override_does_not_change_engine_or_renderer():
     assert command.count("--no-baked-venue") == 1
     command.remove("--no-baked-venue")
     assert command == expected
+
+
+def test_native_audio_is_opt_in_and_viewer_only():
+    normal = start_rainline.parse_args([])
+    enabled = start_rainline.parse_args(["--native-audio"])
+    assert start_rainline.engine_command(normal) == start_rainline.engine_command(enabled)
+    assert "--native-audio" not in start_rainline.viewer_command("godot", normal)
+    assert "--native-audio" in start_rainline.viewer_command("godot", enabled)

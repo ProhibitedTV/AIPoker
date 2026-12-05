@@ -327,3 +327,6 @@ material response, and story-specific surface detail as separate review
 passes. Repeat any pass that fails in the actual native camera; a Blender
 viewport or a pass count alone does not qualify an asset. The existing
 Rainline bodies are built in Godot, and use the same native visual review.
+
+### Native spatial audio foundation (opt-in)
+Add `--native-audio` to the Python launcher or Godot live user arguments. The native viewer creates three bounded positional ambience emitters (bar, Pit and Orbit) and one reused positional game cue. Sounds are original deterministic synthesized PCM, not imported music, dialogue or licensed recordings. Card street changes and selected sequential side-game beats trigger cues; repeated polls, sequence gaps, stale feed and reconnects do not replay old sounds. The audio follows the active Godot camera. No sounds play in the default viewer or static capture suites. Validate sound balance and actual OBS application audio capture with a supervised local recording; the headless smoke checks data and event deduplication, not acoustic quality or device routing.
