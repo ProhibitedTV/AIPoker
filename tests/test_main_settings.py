@@ -334,6 +334,7 @@ def test_3d_feed_can_disable_browser_page_without_disabling_state(legacy):
 
 def test_3d_launch_main_wires_feed_only_server(tmp_path, monkeypatch):
     import json
+    import os
 
     import main as app
 
@@ -357,7 +358,12 @@ def test_3d_launch_main_wires_feed_only_server(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "OverlayServer", ephemeral)
     monkeypatch.setattr(app, "run_headless", lambda game, settings: 0)
     monkeypatch.setattr("ollama_integration.get_available_models", lambda *a, **kw: [])
-    assert app.main(["--config", str(config), "--broadcast-3d", "--no-music", "--no-voice-clips"]) == 0
+    owner_file = tmp_path / "owner.pid"
+    assert app.main([
+        "--config", str(config), "--broadcast-3d", "--no-music", "--no-voice-clips",
+        "--rainline-owner-file", str(owner_file),
+    ]) == 0
+    assert owner_file.read_text(encoding="ascii") == f"{os.getpid()}\n"
     assert options["legacy_viewer_enabled"] is False
     assert options["host"] == "127.0.0.1" and options["port"] == 8765
 

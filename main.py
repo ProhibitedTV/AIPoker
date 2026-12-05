@@ -174,6 +174,7 @@ def parse_args(argv=None):
     parser.add_argument("--config", default="config.json", help="JSON settings file")
     parser.add_argument("--broadcast-3d", action="store_true",
                         help="Run the four-seat Rainline engine and local Godot feed (no legacy viewer)")
+    parser.add_argument("--rainline-owner-file", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--3d-side-tables", dest="side_tables_3d", action="store_true", help="Offer seven AI-only fictional side games between settled Hold’em hands")
     parser.add_argument("--model-lounge-orders", action="store_true", help="Let one local AI per settled four-seat headless hand order a fictional drink or pass")
     parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
@@ -237,6 +238,8 @@ def parse_args(argv=None):
     continuous.add_argument("--continuous-play", action="store_true")
     continuous.add_argument("--single-hand", action="store_true")
     args = parser.parse_args(argv)
+    if args.rainline_owner_file is not None and not args.broadcast_3d:
+        parser.error("--rainline-owner-file requires --broadcast-3d")
     if args.broadcast_3d:
         if args.players not in (None, 4) or args.no_overlay or args.overlay_port not in (None, 8765):
             parser.error("--broadcast-3d requires four seats and the local feed on port 8765")
@@ -503,7 +506,8 @@ def main(argv=None):
     )
     game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
     if args.broadcast_3d:
-        game.build_info.update(broadcast_mode="rainline_3d", feed_owner_pid=os.getpid())
+        owner_pid = os.getpid()
+        game.build_info.update(broadcast_mode="rainline_3d", feed_owner_pid=owner_pid)
     game.build_info["overlay_port"] = int(settings.overlay_port)
     game.build_info["overlay_host"] = str(settings.overlay_host)
     commentary = CommentaryService(
@@ -602,6 +606,11 @@ def main(argv=None):
             safe_print(f"Legacy 2D overlay: {overlay.url}")
 
     try:
+        if args.rainline_owner_file is not None:
+            # Record the actual Python process, not a Windows venv redirector.
+            # Only an exclusive file in the launcher's new temp directory is used.
+            with args.rainline_owner_file.open("x", encoding="ascii") as owner_file:
+                owner_file.write(f"{owner_pid}\n")
         if settings.headless:
             return run_headless(game, settings)
         return run_gui(game, settings, audio_service=audio, app=app)

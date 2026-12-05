@@ -7,6 +7,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 if __package__:
@@ -69,16 +70,35 @@ def viewer_command(godot, args):
     return command
 
 
-def wait_for_engine(engine, timeout=25, strict_ollama=False):
+def wait_for_engine(engine, timeout=25, strict_ollama=False, owner_file=None):
     deadline = time.monotonic() + timeout
+    expected_pid = engine.pid if owner_file is None else None
+    last_failures = []
     while time.monotonic() < deadline:
         if engine.poll() is not None:
             raise RuntimeError(f"Rainline engine exited before startup (code {engine.returncode}).")
-        checks = check_rainline_feed(FEED, expected_pid=engine.pid, strict_ollama=strict_ollama)
-        if all(check.status != "fail" for check in checks):
+        if expected_pid is None:
+            try:
+                payload = owner_file.read_text(encoding="ascii")
+                # The child may still be writing the file. Only accept a complete PID.
+                if payload.endswith("\n"):
+                    pid = int(payload)
+                    if pid > 0:
+                        expected_pid = pid
+            except (OSError, ValueError):
+                pass
+            if expected_pid is None:
+                time.sleep(0.25)
+                continue
+        checks = check_rainline_feed(FEED, expected_pid=expected_pid, strict_ollama=strict_ollama)
+        last_failures = [check.detail for check in checks if check.status == "fail"]
+        if not last_failures:
             return checks
         time.sleep(0.25)
-    raise RuntimeError("Rainline did not produce a valid feed and verified Ollama decision in time." if strict_ollama else "Rainline did not open a valid feed in time. Check the engine output above.")
+    if expected_pid is None:
+        raise RuntimeError("Rainline engine did not report its process ID in time.")
+    message = "Rainline did not produce a valid feed and verified Ollama decision in time." if strict_ollama else "Rainline did not open a valid feed in time."
+    raise RuntimeError(" ".join([message, *last_failures]))
 
 
 def stop_child(child, *, engine=False):
@@ -123,8 +143,22 @@ def main(argv=None):
     engine = viewer = None
     try:
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
-        engine = subprocess.Popen(engine_command(args), cwd=ROOT, creationflags=flags)
-        print_human(wait_for_engine(engine, timeout=90, strict_ollama=True) if args.require_ollama else wait_for_engine(engine))
+        with tempfile.TemporaryDirectory(prefix="rainline-start-") as startup_dir:
+            owner_file = Path(startup_dir) / "owner.pid"
+            # On Windows Popen.pid can be the venv redirector; the child reports
+            # its own PID privately so both published endpoints must match it.
+            engine = subprocess.Popen(
+                [*engine_command(args), "--rainline-owner-file", str(owner_file)],
+                cwd=ROOT,
+                creationflags=flags,
+            )
+            checks = wait_for_engine(
+                engine,
+                timeout=90 if args.require_ollama else 25,
+                strict_ollama=args.require_ollama,
+                owner_file=owner_file,
+            )
+        print_human(checks)
         print("Capture the Godot window in OBS. This launcher does not start OBS or stream.", flush=True)
         viewer = subprocess.Popen(viewer_command(godot, args), cwd=ROOT)
         while True:
