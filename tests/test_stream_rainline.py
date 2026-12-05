@@ -23,7 +23,7 @@ def test_stream_launch_preserves_original_config_and_uses_unique_paths(tmp_path)
 def test_strict_startup_requires_live_decision(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import Mock
-    probe = Mock(side_effect=[[SimpleNamespace(status="fail")], [SimpleNamespace(status="pass")]])
+    probe = Mock(side_effect=[[SimpleNamespace(status="fail", detail="Ollama pending")], [SimpleNamespace(status="pass")]])
     monkeypatch.setattr(start_rainline, "check_rainline_feed", probe)
     monkeypatch.setattr(start_rainline.time, "sleep", lambda _: None)
     engine = Mock(pid=1234)
