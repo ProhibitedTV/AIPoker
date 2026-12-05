@@ -3,7 +3,7 @@ import json
 import random
 from time import monotonic
 
-from casino_program import play_baccarat_round, play_blackjack_round
+from casino_program import blackjack_value, play_baccarat_round, play_blackjack_round
 from liars_dice import dice_beats
 
 
@@ -54,9 +54,24 @@ def request_choice(model, persona, phase, information, allowed):
     return None
 
 
+def _blackjack_public(cards):
+    def total(visible):
+        if not visible:
+            return None
+        ranks = [card["rank"] for card in visible]
+        value = blackjack_value([(rank, "") for rank in ranks])
+        low = sum(1 if rank == 14 else min(rank, 10) for rank in ranks)
+        return {"value": value, "soft": value == low + 10}
+
+    left, right = cards["left"], cards["right"]
+    return {"player_total": total(left), "dealer_total": total(right) if len(right) >= 2 else None,
+            "dealer_up_total": total(right[:1]), "dealer_hole_hidden": len(right) == 1}
+
+
 def beats_for(result):
     """Produce bounded public snapshots, not the final result ahead of its reveal."""
     cards = {"left": [], "right": []}
+    is_blackjack = result.get("game") == "blackjack"
     for event in result["events"]:
         if event["type"] == "casino_card":
             lane = "left" if event["role"] in ("participant", "player") else "right"
@@ -67,11 +82,13 @@ def beats_for(result):
         else:
             continue
         yield {"note": note, "source": event.get("source", ""), "settled": False,
-               **{lane: list(visible) for lane, visible in cards.items()}}
+               **{lane: list(visible) for lane, visible in cards.items()},
+               **(_blackjack_public(cards) if is_blackjack else {})}
     participant = result["participants"][0]
     yield {"note": participant["outcome"], "source": "rules", "settled": True,
            "delta": participant["delta"],
-           **{lane: list(visible) for lane, visible in cards.items()}}
+           **{lane: list(visible) for lane, visible in cards.items()},
+           **(_blackjack_public(cards) if is_blackjack else {})}
 
 
 SLOT_SYMBOLS = ("diamond", "circuit", "star", "prism")
@@ -92,6 +109,13 @@ def slot_beats(rng):
 
 
 def beat_seconds(game_name, beat):
+    if game_name == "blackjack":
+        if beat["settled"]:
+            return 4.2
+        if beat["note"] in ("hit", "stand"):
+            return 1.2
+        if beat["note"] == "right_card" and len(beat.get("right", [])) == 2:
+            return 1.6
     if game_name == "liars_dice":
         if beat["settled"]:
             return 4.6
