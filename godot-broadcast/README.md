@@ -291,3 +291,22 @@ voting across consecutive side-game rounds and full-cast travel are follow-ups.
 
 Use `--capture=orbit_walk:/absolute/file.png` and optionally
 `--orbit-walk-entry` to inspect separate phases without a model service.
+
+### Fitted android chassis
+
+The seated cast shares the same proven hand and leg articulation but each
+android has its own fitted body panels: Atlas has industrial guards, Vega
+a tapered flight shell, Nova a layered collar, and Echo an asymmetric relay
+bay. The torso panels and hardware are grouped into material batches, and
+the new boots follow the existing stride. No new textures, lights, skeletons,
+or simulation work are needed to display them. The `cast-fit` capture suite
+includes the four seated portraits and Atlas’s Orbit walk; the room smoke
+checks normal orientation and boot height through a stride.
+
+Blender blockouts are not shipping assets. Require at least five material
+refinement passes for every Blender-made asset before acceptance: record
+silhouette and scale, articulation and clearances, modeled panel forms,
+material response, and story-specific surface detail as separate review
+passes. Repeat any pass that fails in the actual native camera; a Blender
+viewport or a pass count alone does not qualify an asset. The existing
+Rainline bodies are built in Godot, and use the same native visual review.

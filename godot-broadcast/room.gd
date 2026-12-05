@@ -1500,6 +1500,7 @@ func _smoke() -> void:
 	venue.verify_game_routes(casino_floor.solids)
 	_side_smoke()
 	_orbit_walk_smoke()
+	_body_fit_smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
 	_deal_smoke()
@@ -1925,6 +1926,35 @@ func _side_smoke() -> void:
 	deal = DealTimeline.new()
 	director = Director.new()
 	print("SIDE TABLE SMOKE PASS: active hand protected, payout pulses bounded, stale cues cleared")
+
+func _body_fit_smoke() -> void:
+	var widths := []
+	for player in cast_players:
+		assert(player.body_skin.get_parent() == player.torso and player.body_armor.get_parent() == player.torso)
+		var hull := player.body_skin.mesh.get_aabb()
+		widths.append(hull.size.x)
+		assert(hull.size.x < 0.58 and hull.size.y > 0.47 and hull.end.z < 0.17)
+		var surfaces := player.body_skin.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = surfaces[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = surfaces[Mesh.ARRAY_NORMAL]
+		var raw_ix: Variant = surfaces[Mesh.ARRAY_INDEX]
+		var ix: PackedInt32Array = raw_ix if raw_ix is PackedInt32Array else PackedInt32Array()
+		assert(v.size() >= 200 and v.size() == n.size())
+		var faces := ix.size() if not ix.is_empty() else v.size()
+		for j in range(0,faces,3):
+			var a := ix[j] if not ix.is_empty() else j
+			var b := ix[j+1] if not ix.is_empty() else j+1
+			var c := ix[j+2] if not ix.is_empty() else j+2
+			assert((v[b]-v[a]).cross(v[c]-v[a]).dot(n[a]) < -0.000001)
+		for stride in range(17):
+			player.pose_orbit_stride(float(stride)*0.087,1.0,1.0)
+			for leg in player.legs.values():
+				var boot: MeshInstance3D = leg["foot"]
+				var clearance := boot.position.y + boot.mesh.get_aabb().position.y
+				assert(clearance > 0.001 and clearance < 0.18)
+		player.reset_orbit_stride()
+	assert(widths[0] > widths[1] and widths[3] > widths[2])
+	print("ANDROID BODY SMOKE PASS: four fitted silhouettes, valid normals and grounded boot motion")
 
 func _orbit_walk_smoke() -> void:
 	var sample := _fixture()
