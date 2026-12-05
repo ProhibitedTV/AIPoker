@@ -5,6 +5,7 @@ from time import monotonic
 
 from casino_program import baccarat_value, blackjack_value, play_baccarat_round, play_blackjack_round
 from liars_dice import dice_beats
+from roulette import PICKS as ROULETTE_PICKS, STAKE as ROULETTE_STAKE, roulette_beats
 
 
 def _single_action(pairs):
@@ -124,6 +125,8 @@ def slot_beats(rng):
 
 
 def beat_seconds(game_name, beat):
+    if game_name == "roulette":
+        return 4.5 if beat["settled"] else (2.7 if beat["note"] == "spin" else 1.4)
     if game_name == "slots":
         if beat["settled"]:
             return 4.0
@@ -167,7 +170,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
     if not model or model == "auto":
         model = player.profile.model
     opponent = next((p for p in game.players if p.seat != player.seat and not p.eliminated), None)
-    tables = ("blackjack", "baccarat", "slots") + (("liars_dice",) if opponent is not None else ())
+    tables = ("blackjack", "baccarat", "slots", "roulette") + (("liars_dice",) if opponent is not None else ())
     game_name = provider(model, player.profile.persona, "choose_table", {}, ("poker_break", *tables))
     if game_name not in tables:
         return False
@@ -200,6 +203,11 @@ def run_side_table(game, publish, wait, provider=request_choice):
         if choose(player.seat, {"fictional_stake": SLOT_STAKE, "spins": 1}, ("spin", "leave")) != "spin":
             return False
         beats = slot_beats(rng)
+    elif game_name == "roulette":
+        pick = choose(player.seat, {"fictional_stake": ROULETTE_STAKE, "wheel": "single_zero"}, ROULETTE_PICKS)
+        if pick not in ROULETTE_PICKS or pick == "leave":
+            return False
+        beats = roulette_beats(rng, pick)
     elif game_name == "blackjack":
         beats = beats_for(play_blackjack_round([player], {}, rng=rng, unit=100, choose=choose))
     else:

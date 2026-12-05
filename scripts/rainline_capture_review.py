@@ -20,6 +20,10 @@ SIDE_GAMES = (
     ("side_baccarat", "side_baccarat", ()),
     ("baccarat-third", "side_baccarat", ("--baccarat-third",)),
     ("side_slots", "side_slots", ()),
+    ("orbit-lock", "side_slots", ("--orbit-lock",)),
+    ("orbit-spin", "side_slots", ("--orbit-spin",)),
+    ("side_roulette", "side_roulette", ()),
+    ("roulette-spin", "side_roulette", ("--roulette-spin",)),
     ("side_liars_dice", "side_liars_dice", ()),
     ("dice-call", "side_liars_dice", ("--dice-call",)),
 )
