@@ -1,14 +1,20 @@
 {
   "before": {
-    "obsRenderMsMedian": 0.788806,
-    "obsRenderMsMin": 0.633735,
-    "obsRenderMsMax": 241.03945,
-    "obsActiveFpsMin": 3.69230772923077,
+    "obsRenderMsMedian": 1.069667,
+    "obsRenderMsMin": 0.994783,
+    "obsRenderMsMax": 4.539154,
+    "obsActiveFpsMin": 30.000000300000007,
     "obsActiveFpsMax": 30.000000300000007,
-    "renderMissed": 114,
+    "renderMissed": 113,
     "renderTotal": 1801,
-    "encodeSkipped": 142,
+    "encodeSkipped": 126,
     "encodeTotal": 1801,
+    "godotFpsLast60Reports": {
+      "count": 60,
+      "min": 5.0,
+      "median": 60.0,
+      "max": 60.0
+    },
     "media": {
       "programs": [],
       "streams": [
@@ -25,20 +31,26 @@
       ],
       "format": {
         "duration": "74.900000",
-        "size": "8195332"
+        "size": "9317949"
       }
     }
   },
   "after": {
-    "obsRenderMsMedian": 0.661714,
-    "obsRenderMsMin": 0.62999,
-    "obsRenderMsMax": 7.028106,
-    "obsActiveFpsMin": 30.000000300000007,
+    "obsRenderMsMedian": 0.82578,
+    "obsRenderMsMin": 0.69177,
+    "obsRenderMsMax": 259.533446,
+    "obsActiveFpsMin": 3.461538496153847,
     "obsActiveFpsMax": 30.000000300000007,
-    "renderMissed": 111,
-    "renderTotal": 1800,
-    "encodeSkipped": 139,
-    "encodeTotal": 1800,
+    "renderMissed": 115,
+    "renderTotal": 1801,
+    "encodeSkipped": 140,
+    "encodeTotal": 1801,
+    "godotFpsLast60Reports": {
+      "count": 60,
+      "min": 3.0,
+      "median": 60.0,
+      "max": 60.0
+    },
     "media": {
       "programs": [],
       "streams": [
@@ -54,8 +66,8 @@
         }
       ],
       "format": {
-        "duration": "74.900000",
-        "size": "7847875"
+        "duration": "74.933000",
+        "size": "9038304"
       }
     }
   }

@@ -1,6 +1,8 @@
 # Rainline broadcast finish review
 
-Baseline: `7680b27` (main). These are native Godot 4.6 Compatibility-renderer
+Baseline: `866fd7e` (main, including the concurrent lounge/casino/3D-primary work).
+The pass started at `7680b27`, then merged the newer main and refreshed all evidence.
+These are native Godot 4.6 Compatibility-renderer
 frames on Windows / RTX 3060, not concept art. Every PNG is 1920×1080. The scene's
 existing capture fixtures fix the game state, camera, active player and pose;
 animated rain can differ slightly between launches. No image grading or retouching.
@@ -48,7 +50,8 @@ bumper and cup follow the existing aisle route and stand positions.
 
 - [Godot smoke output](godot-smoke.txt): all 52 rank/suit pairs, sealed backs,
   paced cuts, stale-feed fallback, service route checks, real Jolt chip contacts,
-  and four-seat arm probes. The new hood also checks closed edges and winding.
+  and four-seat arm probes, plus the upstream casino and lounge aisle checks.
+  The new hood also checks closed edges and winding.
 - [Real spectator-feed regression](feed-regression.txt): actual `PokerGame` and
   `OverlayServer`, deterministic local decisions, real raise and five-chip splash,
   community cards, showdown, server outage and restart. Audits require one rendered
@@ -77,34 +80,41 @@ multipass, high profile, two B frames, lookahead 8, AQ on, local MKV. No microph
 or desktop-audio sources; the muxer contains a silent AAC track. Existing OBS
 profiles were not changed. The recordings are local ignored artifacts, not uploads.
 
-Each final comparison recorded 74.9 seconds: approximately 15 seconds warm-up
-then 60 seconds sampled every five seconds. Both ran the normal animated preflop
-fixture preview: an initial automatic wide-to-pocket cut, then the active pocket
-shot throughout the steady sample interval, rather than a screenshot loop.
+Each final comparison used approximately 15 seconds warm-up then 60 seconds
+sampled every five seconds. Both ran the animated preflop fixture in the wide
+shot, rather than a screenshot loop. To hold that shot, temporary copies of
+each project used the same one-line benchmark override in `_select`:
+`var selected: String = "wide"` in place of `director.choose(state, now, fresh)`.
+The committed production director and its timing were not changed. Native
+Godot `--print-fps` output was logged in both runs in addition to OBS statistics.
 FFprobe confirmed actual H.264 1920×1080 at 30/1 in both files. Decoded frames at
 2 and 68 seconds were inspected to verify actual game content, not a black source.
 
 | OBS metric, steady sample interval | Before | After |
 | --- | ---: | ---: |
-| Median sampled composition time | 0.789 ms | 0.662 ms |
-| Sampled composition-time range | 0.634–241.039 ms | 0.630–7.028 ms |
-| Sampled active FPS range | 3.69–30.00 | 30.00–30.00 |
-| Frames missed by rendering (counter delta) | 114 / 1801 (6.33%) | 111 / 1800 (6.17%) |
-| Frames skipped by encoding (counter delta) | 142 / 1801 (7.88%) | 139 / 1800 (7.72%) |
+| Median sampled composition time | 1.070 ms | 0.826 ms |
+| Sampled composition-time range | 0.995–4.539 ms | 0.692–259.533 ms |
+| Sampled active FPS range | 30.00–30.00 | 3.46–30.00 |
+| Frames missed by rendering (counter delta) | 113 / 1801 (6.27%) | 115 / 1801 (6.39%) |
+| Frames skipped by encoding (counter delta) | 126 / 1801 (7.00%) | 140 / 1801 (7.77%) |
+| Godot median FPS, last 60 one-second reports | 60 | 60 |
+| Godot FPS range, last 60 reports | 5–60 | 3–60 |
 
 These frame losses fail a smooth-recording acceptance bar in **both** versions.
-Five-second samples can miss stalls, as the revised run's counters demonstrate.
+Five-second samples can miss stalls, as the baseline counters demonstrate.
 The workstation was not isolated from other activity: the initial GPU check was
 100% busy, while later spot checks during these experiments were lower. The cause
 of the stalls was not established. Differences in these short runs are not evidence
 of an FPS improvement or a graphics-cost reduction. The times above measure OBS
-composition, not Godot GPU frame time; uncapped game FPS and GPU-only timing were
-not instrumented. Wide-shot steady performance was not separately measured.
-No Windows Game Capture comparison, 30-minute soak, live-model
+composition, not Godot GPU frame time. Native Godot logs show a median 60 FPS
+in both versions at the display/vsync ceiling, with stalls down to 5 and 3 FPS;
+see [before](before-godot-fps.txt) and [after](after-godot-fps.txt). Uncapped FPS
+and GPU-only timing were not instrumented. No Windows Game Capture comparison, 30-minute soak, live-model
 run, audio acceptance or live stream was performed.
 
 Raw samples: [before](before-performance.json), [after](after-performance.json),
-[summary and media verification](performance-summary.json). A preliminary revised
-recording also stalled; the table uses the final implementation's run. Two setup
-attempts (missing portable modules and a bad recording directory) were corrected
-before these completed files. No FPS claim is inferred from screenshots.
+[summary and media verification](performance-summary.json). Earlier pilot pocket
+recordings against the older main also stalled; the table uses the refreshed
+wide comparison against `866fd7e`. Two setup attempts (missing portable modules
+and a bad recording directory) were corrected before the completed recordings.
+No FPS claim is inferred from screenshots.
