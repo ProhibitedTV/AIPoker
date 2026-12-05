@@ -121,8 +121,10 @@ def blackjack_value(cards):
     return total
 
 
-def baccarat_value(cards):
-    return sum(0 if rank >= 10 else 1 if rank == 14 else int(rank) for rank, _ in cards) % 10
+def baccarat_value(cards, *, standard_aces=False):
+    # The archived browser rotation keeps its original replay scoring.
+    return sum(1 if rank == 14 and standard_aces else 0 if rank >= 10 else int(rank)
+               for rank, _ in cards) % 10
 
 
 def _deal(deck):
@@ -321,10 +323,10 @@ def _baccarat_side_for(player_id, round_id):
     return "banker"
 
 
-def _banker_draws(banker_total, player_third):
+def _banker_draws(banker_total, player_third, *, standard_aces=False):
     if player_third is None:
         return banker_total <= 5
-    third_value = 0 if player_third[0] >= 10 else 1 if player_third[0] == 14 else int(player_third[0])
+    third_value = baccarat_value([player_third], standard_aces=standard_aces)
     if banker_total <= 2:
         return True
     if banker_total == 3:
@@ -338,7 +340,7 @@ def _banker_draws(banker_total, player_third):
     return False
 
 
-def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None):
+def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None, standard_aces=False):
     """Play one deterministic, AI-only baccarat round and return replay data."""
     rng = rng or random.Random()
     deck = list(deck) if deck is not None else _fresh_deck(rng)
@@ -354,24 +356,27 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
         if not picks:
             return None
         participants = picks
+    def score(cards):
+        return baccarat_value(cards, standard_aces=standard_aces)
+
     player_hand = [_deal(deck), _deal(deck)]
     banker_hand = [_deal(deck), _deal(deck)]
     events = [
         *({"type": "casino_card", "game": "baccarat", "role": "player", "card": _card_dict(card)} for card in player_hand),
         *({"type": "casino_card", "game": "baccarat", "role": "banker", "card": _card_dict(card)} for card in banker_hand),
     ]
-    natural = baccarat_value(player_hand) >= 8 or baccarat_value(banker_hand) >= 8
+    natural = score(player_hand) >= 8 or score(banker_hand) >= 8
     player_third = None
-    if not natural and baccarat_value(player_hand) <= 5:
+    if not natural and score(player_hand) <= 5:
         player_third = _deal(deck)
         player_hand.append(player_third)
         events.append({"type": "casino_card", "game": "baccarat", "role": "player", "card": _card_dict(player_third)})
-    if not natural and _banker_draws(baccarat_value(banker_hand), player_third):
+    if not natural and _banker_draws(score(banker_hand), player_third, standard_aces=standard_aces):
         banker_card = _deal(deck)
         banker_hand.append(banker_card)
         events.append({"type": "casino_card", "game": "baccarat", "role": "banker", "card": _card_dict(banker_card)})
-    player_total = baccarat_value(player_hand)
-    banker_total = baccarat_value(banker_hand)
+    player_total = score(player_hand)
+    banker_total = score(banker_hand)
     if player_total > banker_total:
         winning_side = "player"
     elif banker_total > player_total:
@@ -410,6 +415,7 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
     house_delta = -sum(deltas.values())
     return {
         "game": "baccarat",
+        **({"standard_aces": True} if standard_aces else {}),
         "unit": int(unit),
         "participants": participants,
         "player_hand": [_card_dict(card) for card in player_hand],

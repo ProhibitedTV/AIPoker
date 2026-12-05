@@ -72,7 +72,6 @@ var lounge_stats: Label
 var lounge_audit := false
 var lounge_zone: Node3D
 var casino_floor: Node3D
-var side_labels := {}
 var state := {}
 var feed_ms := -10000
 var live := false
@@ -260,6 +259,11 @@ var blackjack_cards: Array[Array] = []
 var blackjack_totals: Array[Label3D] = []
 var blackjack_showing := false
 var blackjack_cards_key := ""
+var baccarat_cards: Array[Array] = []
+var baccarat_totals: Array[Label3D] = []
+var baccarat_pick_rings: Array[MeshInstance3D] = []
+var baccarat_showing := false
+var baccarat_cards_key := ""
 
 func _build_side_tables() -> void:
 	var booth_at := LoungeZone.TABLE
@@ -269,26 +273,12 @@ func _build_side_tables() -> void:
 	_cam("side_liars_dice", booth_at + Vector3(0, 0.99, 0.85), booth_at + Vector3(0, 0.54, 0.048), 39)
 	var orbit := Vector3(CasinoFloor.SLOT_X[0], 0, CasinoFloor.SLOT_Z)
 	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
-	for game_name in ["blackjack", "baccarat"]:
-		var spot: Vector3 = CasinoFloor.BLACKJACK if game_name == "blackjack" else CasinoFloor.BACCARAT
-		if game_name == "blackjack":
-			_cam("side_blackjack", spot + Vector3(-0.19, 2.33, 1.05), spot + Vector3(0, 0.82, 0.02), 42)
-			_build_blackjack_cards(spot)
-			continue
-		_cam("side_" + game_name, spot + Vector3(-0.19,2.23,1.74), spot + Vector3(0,0.82,0), 43)
-		var rows: Array[Label3D] = []
-		for i in range(2):
-			var row := Label3D.new()
-			row.font_size = 64
-			row.pixel_size = 0.00164
-			row.outline_size = 9
-			row.modulate = Color("#fff4e7")
-			row.position = spot + Vector3(0.15,0.881,CasinoFloor.PLAYER_ROW_Z if i == 0 else CasinoFloor.HOUSE_ROW_Z)
-			row.rotation_degrees.x = -90.0
-			row.hide()
-			add_child(row)
-			rows.append(row)
-		side_labels["side_" + game_name] = rows
+	var blackjack_spot := CasinoFloor.BLACKJACK
+	_cam("side_blackjack", blackjack_spot + Vector3(-0.19, 2.33, 1.05), blackjack_spot + Vector3(0, 0.82, 0.02), 42)
+	_build_blackjack_cards(blackjack_spot)
+	var baccarat_spot := CasinoFloor.BACCARAT
+	_cam("side_baccarat", baccarat_spot + Vector3(-0.19, 2.56, 1.09), baccarat_spot + Vector3(0, 0.82, 0.02), 42)
+	_build_baccarat_table(baccarat_spot)
 
 func _build_blackjack_cards(spot: Vector3) -> void:
 	for lane in range(2):
@@ -376,6 +366,91 @@ func _render_blackjack(frame: Dictionary) -> void:
 	action_line.hide()
 	captions.hide()
 
+func _build_baccarat_table(spot: Vector3) -> void:
+	for lane in range(2):
+		var z := CasinoFloor.PLAYER_ROW_Z if lane == 0 else CasinoFloor.HOUSE_ROW_Z
+		var cards: Array[Label3D] = []
+		for i in range(3):
+			var x := -0.10 + 0.155 * i + (0.045 if i == 2 else 0.0)
+			var face := _card(spot + Vector3(x, 0.878, z))
+			face.get_parent().scale = Vector3.ONE * 0.58
+			cards.append(face)
+		baccarat_cards.append(cards)
+		var strip := _glyph(self, "BaccaratTotal%d" % lane, spot + Vector3(-0.493, 0.889, z + 0.048), 0.00069)
+		strip.font_size = 64
+		baccarat_totals.append(strip)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.093
+	ring.outer_radius = 0.102
+	ring.rings = 24
+	ring.ring_segments = 8
+	var mint := _mat(Color("#a6fbe4"))
+	mint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in range(3):
+		var marker := _mesh(ring, spot + Vector3((i - 1) * 0.49, 0.881, 0.32), mint)
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		marker.hide()
+		baccarat_pick_rings.append(marker)
+
+func _baccarat_clear() -> void:
+	if not baccarat_showing:
+		return
+	baccarat_showing = false
+	baccarat_cards_key = ""
+	for lane in baccarat_cards:
+		for face: Label3D in lane:
+			_write_card(face, null)
+			_present_card(face, false, false)
+	for total in baccarat_totals:
+		total.hide()
+	for marker in baccarat_pick_rings:
+		marker.hide()
+
+func _render_baccarat(frame: Dictionary) -> void:
+	baccarat_showing = true
+	var settled: bool = frame.get("settled") == true
+	var pick := str(frame.get("pick", ""))
+	var note := str(frame.get("note", ""))
+	if pick not in ["player", "tie", "banker"] and note in ["player", "tie", "banker"]:
+		pick = note
+	var winning := str(frame.get("winning_side", "")) if settled else ""
+	var key := str([frame.get("left"), frame.get("right")])
+	var cards_changed := key != baccarat_cards_key
+	baccarat_cards_key = key
+	for lane in range(2):
+		var side := "player" if lane == 0 else "banker"
+		var source: Variant = frame.get("left" if lane == 0 else "right")
+		var visible_cards: Array = source.slice(0, 3) if source is Array else []
+		if cards_changed:
+			for i in range(3):
+				var face: Label3D = baccarat_cards[lane][i]
+				_write_card(face, visible_cards[i] if i < visible_cards.size() else null)
+				_present_card(face, i < visible_cards.size(), true)
+		var total := _display_count(frame.get(side + "_total"))
+		baccarat_totals[lane].text = total if total.is_valid_int() and total.to_int() < 10 else "—"
+		baccarat_totals[lane].modulate = Color("#ffe09e") if winning in [side, "tie"] else Color("#d0f0f0")
+		baccarat_totals[lane].show()
+	for i in range(3):
+		baccarat_pick_rings[i].visible = pick == ["player", "tie", "banker"][i]
+	score_line.text = "BACCARAT / " + NAMES[int(frame["seat"])]
+	if pick in ["player", "tie", "banker"]:
+		score_line.text += " PICKS " + pick.to_upper()
+	var beat := "PICKS " + pick.to_upper() if note in ["player", "banker", "tie"] else "TWO HANDS"
+	if note == "left_card" or note == "right_card":
+		var hand: Variant = frame.get("left" if note == "left_card" else "right")
+		beat = ("PLAYER" if note == "left_card" else "BANKER") + (
+			" DRAWS THIRD" if hand is Array and hand.size() == 3 else " CARD")
+	if settled:
+		if winning == "tie":
+			beat = "TIE / PICK WINS" if pick == "tie" else "TIE / PUSH"
+		elif winning in ["player", "banker"]:
+			beat = winning.to_upper() + (" WINS / PICK WINS" if pick == winning else " WINS / PICK MISSED")
+		if frame.get("delta") is int or frame.get("delta") is float:
+			beat += " / %+d CHIPS" % clampi(int(frame["delta"]), -800, 800)
+	shot_line.text = beat
+	action_line.hide()
+	captions.hide()
+
 func _side_shot(fresh: bool) -> String:
 	if not fresh or str(state.get("stage", "")).to_lower() != "showdown" or state.get("next_to_act") != null:
 		return ""
@@ -383,23 +458,13 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if shot not in ["side_slots", "side_liars_dice", "side_blackjack"] and not side_labels.has(shot):
+	if shot not in ["side_slots", "side_liars_dice", "side_blackjack", "side_baccarat"]:
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
 	if not latest.is_valid_int() or latest.to_int() >= NAMES.size():
 		return ""
 	return shot
-
-func _side_cards(value: Variant) -> String:
-	if not value is Array:
-		return ""
-	var parts := PackedStringArray()
-	for card in value.slice(0,12):
-		var display := _card_text(card)
-		if not display.is_empty():
-			parts.append(display)
-	return "  ".join(parts)
 
 func _dice_name(variant: Variant) -> String:
 	var seat := _display_count(variant)
@@ -442,9 +507,8 @@ func _render_side(shot: String, now: int) -> void:
 		_blackjack_clear()
 	if shot != "side_liars_dice":
 		dice_booth.clear_presentation()
-	for key in side_labels:
-		for row: Label3D in side_labels[key]:
-			row.visible = key == shot
+	if shot != "side_baccarat":
+		_baccarat_clear()
 	if shot == "side_slots":
 		var frame: Dictionary = state["side_table"]
 		var raw: Variant = frame.get("reels")
@@ -470,30 +534,8 @@ func _render_side(shot: String, now: int) -> void:
 	if shot == "side_blackjack":
 		_render_blackjack(state["side_table"])
 		return
-	if shot.is_empty():
-		return
-	var f: Dictionary = state["side_table"]
-	var rows: Array[Label3D] = side_labels[shot]
-	for i in range(rows.size()):
-		rows[i].text = _side_cards(f.get("left" if i == 0 else "right"))
-		rows[i].pixel_size = minf(0.00164, 0.0234 / maxf(1.0, rows[i].text.length()))
-	var word: String = {
-		"left_card":"CARD DEALT", "right_card":"CARD REVEALED",
-		"hit":"HIT", "stand":"STAND", "player":"PICKS PLAYER", "banker":"PICKS BANKER",
-		"tie":"PICKS TIE", "win":"WIN", "loss":"LOSS", "push":"PUSH",
-		"blackjack":"BLACKJACK", "tie_hit":"TIE PICK WINS", "tie_push":"TIE / PUSH",
-		"bust":"BUST", "dealer_bust":"DEALER BUST", "dealer_blackjack":"DEALER BLACKJACK",
-	}.get(f.get("note"), "ROUND")
-	if f.get("source") == "offline_fallback":
-		word += " / MODEL OFFLINE"
-	score_line.text = "BACCARAT   /   " + NAMES[int(f["seat"])]
-	var suffix := " / TWO HANDS"
-	if f.get("settled") == true and (f.get("delta") is int or f.get("delta") is float):
-		var delta := clampi(int(f["delta"]),-800,800)
-		suffix = " / %+d CHIPS" % delta
-	shot_line.text = word + suffix
-	action_line.hide()
-	captions.hide()
+	if shot == "side_baccarat":
+		_render_baccarat(state["side_table"])
 
 func _select(now: int) -> void:
 	var fresh := not live or now - feed_ms < 2500
@@ -1503,10 +1545,19 @@ func _side_smoke() -> void:
 	sample["side_table"]["note"] = "banker"
 	_apply(sample, 700)
 	assert(cameras["side_baccarat"].current and shot_line.text.begins_with("PICKS BANKER"))
+	assert(baccarat_pick_rings[2].visible and not baccarat_pick_rings[0].visible)
+	sample["side_table"].merge({"note":"left_card","pick":"banker","player_total":6,
+		"left":[{"rank":2,"suit":"clubs"},{"rank":3,"suit":"diamonds"},{"rank":14,"suit":"spades"}]}, true)
+	_apply(sample, 730)
+	assert(shot_line.text == "PLAYER DRAWS THIRD" and baccarat_totals[0].text == "6" and baccarat_cards[0][2].visible)
+	sample["side_table"].merge({"note":"loss","settled":true,"winning_side":"player","delta":-100}, true)
+	_apply(sample, 760)
+	assert(shot_line.text == "PLAYER WINS / PICK MISSED / -100 CHIPS" and baccarat_pick_rings[2].visible)
 	assert(not blackjack_cards[1][1].get_parent().visible and not blackjack_totals[1].visible)
 	sample["side_table"] = {"hand":1, "seat":0, "game":"slots", "note":"spin", "reels":[]}
 	_apply(sample, 900)
 	assert(cameras["side_slots"].current and shot_line.text == "AI CHOSE TO SPIN")
+	assert(not baccarat_cards[0][2].visible and not baccarat_pick_rings[2].visible)
 	lounge.order_mode = true
 	lounge.seat = 0
 	lounge.served_at = 900
@@ -1537,7 +1588,7 @@ func _side_smoke() -> void:
 	assert(not casino_floor.orbit_award.text.begins_with("+"))
 	live = true
 	_select(5200)
-	assert(cameras["wide"].current and not side_labels["side_baccarat"][0].visible)
+	assert(cameras["wide"].current and not baccarat_totals[0].visible)
 	assert(casino_floor.orbit_status.text == "STANDBY" and casino_floor.orbit_reels[0].text == "◇")
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_spill.light_energy < 0.2)
 	live = false
@@ -1679,23 +1730,29 @@ func _capture(spec: String) -> void:
 		game["stage"] = "Showdown" if target == "showdown" else "Flop"
 		game["pot"] = 0 if target == "showdown" else 450
 		game["next_to_act"] = null
-	elif target in ["side_blackjack", "side_baccarat"]:
+	elif target == "side_blackjack":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
-		var baccarat := target == "side_baccarat"
-		game["side_table"] = {"hand":game["hand_number"],"seat":0,
-			"game":"baccarat" if baccarat else "blackjack","note":"win" if baccarat else "stand",
-			"settled":baccarat,"delta":100,
+		game["side_table"] = {"hand":game["hand_number"],"seat":0,"game":"blackjack","note":"stand",
 			"left":[{"rank":7,"suit":"hearts"},{"rank":11,"suit":"clubs"}],
-			"right":[{"rank":4,"suit":"spades"},{"rank":5,"suit":"diamonds"}] if baccarat
-				else [{"rank":10,"suit":"spades"}]}
-		if not baccarat:
-			game["side_table"].merge({"player_total":{"value":17,"soft":false},"dealer_hole_hidden":true,
-				"dealer_up_total":{"value":10,"soft":false}}, true)
-			if "--blackjack-reveal" in OS.get_cmdline_user_args():
-				game["side_table"].merge({"note":"right_card","dealer_hole_hidden":false,
-					"dealer_total":{"value":17,"soft":false}}, true)
-				game["side_table"]["right"].append({"rank":7,"suit":"clubs"})
+			"right":[{"rank":10,"suit":"spades"}],"player_total":{"value":17,"soft":false},
+			"dealer_hole_hidden":true,"dealer_up_total":{"value":10,"soft":false}}
+		if "--blackjack-reveal" in OS.get_cmdline_user_args():
+			game["side_table"].merge({"note":"right_card","dealer_hole_hidden":false,
+				"dealer_total":{"value":17,"soft":false}}, true)
+			game["side_table"]["right"].append({"rank":7,"suit":"clubs"})
+	elif target == "side_baccarat":
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		game["side_table"] = {"hand":game["hand_number"],"seat":0,"game":"baccarat",
+			"note":"loss","pick":"banker","winning_side":"player","settled":true,"delta":-100,
+			"left":[{"rank":2,"suit":"hearts"},{"rank":3,"suit":"clubs"},{"rank":2,"suit":"diamonds"}],
+			"right":[{"rank":4,"suit":"spades"},{"rank":2,"suit":"clubs"}],
+			"player_total":7,"banker_total":6}
+		if "--baccarat-third" in OS.get_cmdline_user_args():
+			game["side_table"].merge({"note":"left_card","settled":false}, true)
+			game["side_table"].erase("winning_side")
+			game["side_table"].erase("delta")
 	elif target == "side_liars_dice":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
