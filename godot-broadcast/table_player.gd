@@ -1,6 +1,7 @@
 extends Node3D
 ## Original seated shells responding to public turn and action cues.
 
+const Chassis = preload("res://android_chassis.gd")
 const Machined = preload("res://machined_shell.gd")
 const Finish = preload("res://surface_finish.gd")
 const SHELLS := ["#433233", "#283c43", "#412940", "#2d364e"]
@@ -12,6 +13,8 @@ var profile := 0
 var pose_amount := 0.0
 var chair: Node3D
 var pelvis: MeshInstance3D
+var body_skin: MeshInstance3D
+var body_armor: MeshInstance3D
 var legs: Dictionary = {}
 var traveling := false
 var torso: Node3D
@@ -329,10 +332,11 @@ func _build_chair() -> void:
 func _build_body() -> void:
 	var broad: float = WIDTHS[profile]
 	pelvis = _oval(self,Vector3(0,0.57,-0.026),Vector3(0.228*broad,0.14,0.179),joint)
-	var core := _taper(torso,Vector3(0,0.22,0),0.247*broad,0.167*broad,0.37,shell)
-	core.scale.z = 0.68
-	_oval(torso,Vector3(0,0.395,-0.012),Vector3(0.252*broad,0.15,0.158),shell)
-	_oval(torso,Vector3(0,0.388,-0.124),Vector3(0.18*broad,0.113,0.064),inlay)
+	body_skin = _mesh(torso,Chassis.torso(profile,broad),Vector3.ZERO,shell)
+	body_skin.name = "FittedChassis"
+	body_armor = _mesh(torso,Chassis.armor(profile,broad),Vector3.ZERO,inlay)
+	body_armor.name = "ProfileArmor"
+	_mesh(torso,Chassis.fasteners(profile),Vector3.ZERO,trim).name = "FastenerBatch"
 	_oval(torso,Vector3(0,0.523,-0.008),Vector3(0.133,0.072,0.118),joint)
 	_taper(torso,Vector3(0,0.588,-0.017),0.073,0.083,0.17,inlay)
 	for y in [0.55,0.586,0.62]:
@@ -342,11 +346,12 @@ func _build_body() -> void:
 		var knee := Vector3(0.203*side,0.47,-0.39)
 		var ankle := Vector3(0.211*side,0.14,-0.345)
 		var boot := Vector3(0.219*side,0.075,-0.400)
+		var leg_width: float = [1.0,0.89,0.92,0.97][profile]
 		legs[int(side)] = {"hip":hip, "knee":knee, "ankle":ankle, "boot":boot,
-			"thigh":_segment(self,hip,knee,0.109,0.094,shell),
-			"cap":_oval(self,knee,Vector3(0.101,0.108,0.105),inlay),
-			"shin":_segment(self,knee,ankle,0.088,0.058,joint),
-			"foot":_oval(self,boot,Vector3(0.073,0.069,0.118),shell)}
+			"thigh":_segment(self,hip,knee,0.109*leg_width,0.094*leg_width,shell),
+			"cap":_oval(self,knee,Vector3(0.094*leg_width,0.098,0.100),inlay),
+			"shin":_segment(self,knee,ankle,0.087*leg_width,0.058*leg_width,trim),
+			"foot":_mesh(self,Chassis.boot(profile,side),boot,shell)}
 		var shoulder := Vector3(0.224*broad*side,0.396,0.005)
 		var elbow := Vector3(0.310*side,0.205,-0.138)
 		var wrist := Vector3(0.222*side,0.291,-0.438)
@@ -369,8 +374,6 @@ func _build_body() -> void:
 		pauldron.rotation.z = side * 0.32
 		_segment(torso,Vector3(0.095*side,0.457,0.117),Vector3(0.117*side,0.23,0.145),0.010,0.010,signal_ink)
 		_segment(torso,Vector3(0.069*side,0.345,-0.185),Vector3(0.167*side,0.435,-0.113),0.009,0.012,signal_ink)
-	for mark in range(4):
-		_box(torso,Vector3(0,0.243+mark*0.044,0.171),Vector3(0.084,0.011,0.026),inlay)
 
 func _build_helmet() -> void:
 	match profile:
