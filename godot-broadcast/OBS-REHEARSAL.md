@@ -125,3 +125,23 @@ Only reviewed hash-matched assets play. To regenerate a rejected take, use --tak
 ### Offline cast voice pass
 
 The four cast voices use fixed caption text and a separate reviewed voice bank (`RAINLINE_VOICE_DIR`, default `godot-broadcast/voice-local`). Missing or rejected clips remain caption-only. Speech stops when captions clear or the feed becomes stale; music ducks while a voice plays. No live synthesis or private model text enters the audio path. The accepted 12-asset soundtrack/Foley bank is unchanged.
+
+Offline voice generation uses the existing Qwen environment and exact cached model pins. From Windows CMD in the repository, after stopping GPU jobs:
+
+```cmd
+wsl -u anubis -- /home/anubis/afterhours-voice/bin/python scripts/rainline_voices.py design --idle-confirmed
+```
+
+Listen to the four reference WAVs in artifacts/voice-candidates/take-1/references, then render the 16 lines using those same references:
+
+```cmd
+wsl -u anubis -- /home/anubis/afterhours-voice/bin/python scripts/rainline_voices.py render --idle-confirmed --references-listened
+```
+
+Listen to every mastered clip in artifacts/voice-candidates/take-1/clips and confirm rights, then:
+
+```cmd
+python scripts/rainline_voices.py approve --references-listened --listened --rights-checked
+```
+
+No hard truncation or automatic approval. Clips longer than the three-second caption window are rejected. Use a fresh candidate directory/seed for another take. The audio lock is shared with the existing factory, not with all graphics jobs. No live TTS or added inference workload during a stream. The first pass covers the four players; dealer and bar dialogue require separate synchronized cues.
