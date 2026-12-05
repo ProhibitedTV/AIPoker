@@ -14,14 +14,14 @@ def png_header(width=1920, height=1080):
             b"\x00\x00\x00\x00IEND\xaeB\x60\x82")
 
 
-def fake_capture(monkeypatch, payload, stderr="", returncode=0):
+def fake_capture(monkeypatch, payload, stderr="", returncode=0, markers=""):
     def run(command, **kwargs):
         arg = next(arg for arg in command if arg.startswith("--capture="))
         angle, filename = arg.removeprefix("--capture=").split(":", 1)
         if payload is not None:
             Path(filename).write_bytes(payload)
         return SimpleNamespace(returncode=returncode, stderr=stderr,
-                               stdout=f"CAPTURE {angle} 1920x1080 error=0\n")
+                               stdout=f"{markers}CAPTURE {angle} 1920x1080 error=0\n")
     monkeypatch.setattr(review.subprocess, "run", run)
 
 
@@ -80,3 +80,17 @@ def test_curated_gallery_shows_the_arrival_and_five_reserved_rooms():
         "art_hall", "art_salon", "art_switchyard", "art_vault", "art_house", "art_court",
     }
     assert all(name == camera and not variants for name, camera, variants in plan)
+
+
+@pytest.mark.parametrize("bake_active", [False, True])
+def test_rtx_native_review_checks_bundled_bake(monkeypatch, tmp_path, bake_active):
+    markers = "RAINLINE RENDER: Forward+ cinematic effects active\n"
+    if bake_active:
+        markers += "RAINLINE BAKE ACTIVE: 56 mapped static receivers\n"
+    fake_capture(monkeypatch, png_header(), markers=markers)
+    shot = next(s for s in review.plan("lighting") if s[0] == "plan_spine")
+    if bake_active:
+        assert review.capture("godot", tmp_path, tmp_path, shot, rtx=True)["angle"] == "plan_spine"
+    else:
+        with pytest.raises(RuntimeError, match="light bake did not activate"):
+            review.capture("godot", tmp_path, tmp_path, shot, rtx=True)

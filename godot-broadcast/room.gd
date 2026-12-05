@@ -3,6 +3,7 @@ extends Node3D
 const OrbitWalk = preload("res://orbit_walk.gd")
 const VOTE_TABLES := {"slots":"ORBIT ARCADE", "blackjack":"BLACKJACK", "baccarat":"BACCARAT",
 	"liars_dice":"LIAR’S DICE", "roulette":"ROULETTE", "craps":"CRAPS", "sic_bo":"SIC BO"}
+const VenueLightBake = preload("res://venue_light_bake.gd")
 const Curator = preload("res://venue_art_curator.gd")
 const DealTimeline = preload("res://deal_timeline.gd")
 const DEAL_ORIGIN := Vector3(0, 1.113, -1.065)
@@ -142,6 +143,8 @@ func _ready() -> void:
 	cameras["wide"].make_current()
 	_build_scorebug()
 	var args := OS.get_cmdline_user_args()
+	if not _configure_venue_bake(args):
+		return
 	captions_enabled = "--quiet-cast" not in args
 	for arg in args:
 		if arg in ["--splash-demo=0","--splash-demo=1","--splash-demo=2","--splash-demo=3"]:
@@ -176,6 +179,36 @@ func _ready() -> void:
 		_poll()
 	else:
 		_apply(_fixture(), Time.get_ticks_msec())
+
+func _configure_venue_bake(args: PackedStringArray) -> bool:
+	var bake_file := ""
+	var explicit := false
+	for arg in args:
+		if arg.begins_with("--stage-light-bake="):
+			var receivers := VenueLightBake.candidates([self,casino_floor,venue,venue.masterplan])
+			var result := VenueLightBake.author(self,receivers,arg.trim_prefix("--stage-light-bake="))
+			get_tree().quit(0 if result == OK else 2)
+			return false
+		if arg.begins_with("--preview-light-bake="):
+			bake_file = arg.trim_prefix("--preview-light-bake=")
+			explicit = true
+	var required := explicit or "--require-venue-bake" in args
+	if not explicit and "--no-baked-venue" not in args and "--rtx-effects" in args:
+		if RenderingServer.get_current_rendering_method() == "forward_plus":
+			bake_file = VenueLightBake.SHIPPED_DATA
+	if bake_file.is_empty() and not required:
+		return true
+	var receivers := VenueLightBake.candidates([self,casino_floor,venue,venue.masterplan])
+	var result := VenueLightBake.activate(self,receivers,bake_file)
+	if result == OK:
+		return true
+	var description := "Rainline baked lighting unavailable (renderer, stale layout, or missing data): " + str(result)
+	if required:
+		push_error(description)
+		get_tree().quit(2)
+		return false
+	push_warning(description + "; using live lighting")
+	return true
 
 func _watch_capture_window(wants_1080p: bool) -> void:
 	var window := get_window()

@@ -263,20 +263,22 @@ scenes, art, live game tables and the Atlas-to-Orbit walk remain in place.
 
 Use `python scripts/start_rainline.py --3d-side-tables --rtx` for the
 Forward+ Vulkan viewer. All modes receive the brushed metal and fabric
-finishes, corridor wash, and neutral table keys. Forward+ adds thresholded
+finishes, corridor wash, and neutral table keys. Forward+ adds the
+[baked architectural lighting](../docs/rainline-light-bake.md), thresholded
 emissive bloom and screen-space ambient occlusion; it does not enable
 volumetric fog, real-time global illumination, screen-space reflections, or
 additional shadow maps. The engine, simulation timing, and OBS canvas size
 are unchanged. The launcher caps rendering at 30 FPS by default in both
 renderers. Start with that cap and match OBS to 30 FPS when Ollama and OBS
-share the GPU. Omit `--rtx` for Compatibility if GPU headroom is tight.
+share the GPU. Omit `--rtx` for Compatibility if GPU headroom is tight,
+or use `--rtx --no-baked-venue` for a matched live-light comparison.
 Use `--fps 60` only after a recording rehearsal confirms headroom with
 your normal local model running. The cap saves unnecessary render work;
 it does not reserve VRAM or guarantee model latency.
 
-The native A/B fixtures are `--suite lighting` with and without
+The native profile fixtures are `--suite lighting` with and without
 `--rtx-effects` in `scripts/rainline_capture_review.py`. The Forward+ capture
-requires the renderer activation marker and rejects a silent fallback.
+requires both the renderer and baked-light activation markers.
 Software-rendered fixtures check presentation, not RTX 3060 throughput.
 On Anubis, use a recording-only 1920×1080 OBS rehearsal with your normal
 local models, compare render/encoder drops for both profiles and check

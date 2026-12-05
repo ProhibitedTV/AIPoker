@@ -53,3 +53,14 @@ def test_sixty_fps_is_opt_in_and_does_not_change_engine():
     sixty = start_rainline.parse_args(["--fps", "60", "--rtx"])
     assert start_rainline.viewer_command("godot", sixty)[3:5] == ["--max-fps", "60"]
     assert start_rainline.engine_command(normal) == start_rainline.engine_command(sixty)
+
+
+def test_live_lighting_override_does_not_change_engine_or_renderer():
+    rtx = start_rainline.parse_args(["--rtx"])
+    bypass = start_rainline.parse_args(["--rtx", "--no-baked-venue"])
+    assert start_rainline.engine_command(rtx) == start_rainline.engine_command(bypass)
+    expected = start_rainline.viewer_command("godot", rtx)
+    command = start_rainline.viewer_command("godot", bypass)
+    assert command.count("--no-baked-venue") == 1
+    command.remove("--no-baked-venue")
+    assert command == expected
