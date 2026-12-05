@@ -1,9 +1,9 @@
 extends Node3D
 ## Three static translight prints; no dynamic lights, collision or runtime downloads.
 const PRINTS := [
-	["gilded-wheel","The Gilded Wheel",Vector3(8.98,1.63,16.45),-90.0,2.36,"#b58d59"],
+	["gilded-wheel","The Gilded Wheel",Vector3(8.98,1.665,16.45),-90.0,2.36,"#b58d59"],
 	["orbit-after-dark","Orbit After Dark",Vector3(-8.97,1.66,11.91),90.0,2.30,"#4e818e"],
-	["ghost-frequency","Ghost Frequency",Vector3(-6.51,1.56,15.64),0.0,2.12,"#947593"],
+	["ghost-frequency","Ghost Frequency",Vector3(-7.10,1.49,15.64),0.0,1.93,"#947593"],
 ]
 var panels: Array[MeshInstance3D] = []
 
@@ -84,14 +84,45 @@ func _model(root: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshIn
 	root.add_child(item)
 	return item
 
-func smoke() -> void:
+# Include the backing and plaque, not just the visible picture, in the
+# measured exhibit. The local front offset is 54 mm and never enters an aisle.
+const AIR_GAP := 0.085
+const BASE_TRIM_TOP := 0.21
+const GHOST_SIGN_BOTTOM := 2.59
+
+func smoke(sconces: Array[Vector3]) -> void:
 	assert(panels.size() == PRINTS.size())
 	for i in range(panels.size()):
 		var panel := panels[i]
 		var art := panel.material_override as StandardMaterial3D
+		var mount := panel.get_parent() as Node3D
+		var print_size: Vector2 = panel.mesh.size
 		assert(art.albedo_texture.get_size() == Vector2(512,1024))
-		assert(is_equal_approx(panel.mesh.size.x/panel.mesh.size.y,0.5))
-		assert(panel.get_parent().position.is_equal_approx(PRINTS[i][2]))
-		assert(panel.get_parent().get_child_count() == 4)
+		assert(is_equal_approx(print_size.x/print_size.y,0.5))
+		assert(mount.position.is_equal_approx(PRINTS[i][2]) and mount.get_child_count() == 4)
+		var side_wall := i < 2
+		var axis := mount.position.z if side_wall else mount.position.x
+		var half_w := (print_size.x+0.094)*0.5
+		var bottom := mount.position.y-print_size.y*0.5-0.1675
+		var top := mount.position.y+(print_size.y+0.094)*0.5
+		var outline := Rect2(axis-half_w,bottom,half_w*2.0,top-bottom)
+		assert(bottom >= BASE_TRIM_TOP + AIR_GAP)
+		if side_wall:
+			for sconce in sconces:
+				if signf(sconce.x) != signf(mount.position.x):
+					continue
+				var fixture := Rect2(sconce.z-0.42,sconce.y-0.66,0.84,1.32)
+				assert(not outline.grow(AIR_GAP).intersects(fixture), "Art overlaps the sconce keep-out")
+		else:
+			assert(top + AIR_GAP <= GHOST_SIGN_BOTTOM, "Ghost print crowds the wall lettering")
 	assert(find_children("*","Light3D",true,false).is_empty())
-	print("GALLERY SMOKE PASS: three original prints on fitted mounts; no extra lights")
+	print("GALLERY SMOKE PASS: three fitted prints, clear trim/signs/sconces, no extra lights")
+
+func verify_furniture_clearance(solids: Array[Rect2]) -> void:
+	for i in range(panels.size()):
+		var mount := panels[i].get_parent() as Node3D
+		var width: float = panels[i].mesh.size.x+0.094
+		var at := mount.position
+		var clearance := Rect2(at.x-0.16,at.z-width*0.5,0.32,width) if i < 2 else Rect2(at.x-width*0.5,at.z-0.16,width,0.32)
+		for obstacle in solids:
+			assert(not clearance.intersects(obstacle), "Room furniture enters a print's wall clearance")

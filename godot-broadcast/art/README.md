@@ -14,7 +14,11 @@ and encoded as WebP. The printed titles are authored separately in Godot.
 The frame meshes were made in Godot, not Blender.
 
 The 512×1024 panels use filtering and mipmaps, sit flush against their venue
-walls, and add no lights or collision. The game uses a slight emissive lift
+walls, and add no lights or collision. The wall check measures the entire
+frame and plaque against sconce footprints and leaves clearance above the
+base trim and below Ghost Lounge lettering. Furniture footprints are checked
+separately. Wide venue frames are still inspected in addition to these
+detail shots. The game uses a slight emissive lift
 for print legibility in the darker rooms. Review them with
 `python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output /tmp/rainline-gallery --suite gallery --contact-sheet`.
 

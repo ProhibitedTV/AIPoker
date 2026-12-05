@@ -1498,6 +1498,12 @@ func _smoke() -> void:
 	casino_floor.smoke()
 	venue.smoke()
 	venue.verify_game_routes(casino_floor.solids)
+	venue.gallery.smoke(venue.gallery_sconces)
+	var gallery_furniture: Array[Rect2] = []
+	gallery_furniture.append_array(casino_floor.solids)
+	if "finish_footprints" in venue:
+		gallery_furniture.append_array(venue.get("finish_footprints"))
+	venue.gallery.verify_furniture_clearance(gallery_furniture)
 	_side_smoke()
 	_orbit_walk_smoke()
 	_body_fit_smoke()
@@ -2089,9 +2095,9 @@ func _capture(spec: String) -> void:
 		_cam(target, Vector3(-2.30,2.70,22.2), Vector3(-5.3,0.75,19.2), 59)
 	elif target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
 		var take: Array = {
-			"gallery_pit":[Vector3(5.6,1.91,17.54),Vector3(8.94,1.60,16.41)],
+			"gallery_pit":[Vector3(5.6,1.91,17.54),Vector3(8.94,1.64,16.41)],
 			"gallery_arcade":[Vector3(-5.03,1.89,12.59),Vector3(-8.95,1.62,11.93)],
-			"gallery_ghost":[Vector3(-5.19,1.84,18.58),Vector3(-6.50,1.55,15.67)]
+			"gallery_ghost":[Vector3(-5.56,1.83,18.67),Vector3(-7.10,1.49,15.67)]
 		}[target]
 		_cam(target,take[0],take[1],44)
 	elif target == "lounge":
