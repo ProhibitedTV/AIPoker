@@ -71,3 +71,12 @@ def test_dice_invite_is_required_and_win_never_changes_holdem_stacks():
         assert not run_side_table(game, frames.append, lambda _: None, join)
     finally:
         game.close()
+
+
+def test_broadcast_challenge_precedes_and_lingers_less_than_reveal():
+    from side_tables import beat_seconds
+    challenge = beat_seconds("liars_dice", {"note": "called", "settled": False})
+    reveal = beat_seconds("liars_dice", {"note": "reveal", "settled": True})
+    assert 2 <= challenge < reveal
+    assert reveal >= 4
+    assert beat_seconds("slots", {"note": "spin", "settled": False}) == 1.15

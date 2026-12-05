@@ -314,8 +314,8 @@ func _dice_name(variant: Variant) -> String:
 func _render_dice(frame: Dictionary) -> void:
 	var settled: bool = frame.get("settled") == true
 	var revealed: bool = settled and frame.get("note") == "reveal"
-	dice_booth.show_rolls(frame.get("rolls") if revealed else null)
-	score_line.text = "LIAR’S DICE / %s & %s" % [_dice_name(frame.get("seat")), _dice_name(frame.get("opponent"))]
+	var seats: Array[String] = [_dice_name(frame.get("seat")), _dice_name(frame.get("opponent"))]
+	score_line.text = "LIAR’S DICE / %s & %s" % seats
 	var bid: Variant = frame.get("bid")
 	var bid_copy := ""
 	var face_copy := ""
@@ -324,10 +324,19 @@ func _render_dice(frame: Dictionary) -> void:
 		face_copy = _display_count(bid[1])
 		bid_copy = "%s × FACE %s" % [quantity, face_copy] if quantity.is_valid_int() and face_copy.is_valid_int() else ""
 	var actor := _dice_name(frame.get("actor"))
+	var winner := _dice_name(frame.get("winner"))
+	var active_side := seats.find(actor) if not settled else -1
+	var winner_side := seats.find(winner) if settled else -1
+	dice_booth.present(frame.get("rolls") if revealed else null, face_copy.to_int() if revealed else 0,
+		seats, active_side, winner_side)
 	match frame.get("note"):
 		"bid": shot_line.text = "%s BIDS %s" % [actor, bid_copy]
 		"called": shot_line.text = "%s CALLS / %s" % [actor, bid_copy]
-		"reveal": shot_line.text = "%s WINS / %s OF FACE %s" % [_dice_name(frame.get("winner")), _display_count(frame.get("found")), face_copy]
+		"reveal":
+			var found := _display_count(frame.get("found"))
+			var holds: bool = frame.get("winner") == frame.get("bidder")
+			var outcome := "BID HOLDS" if holds else "BLUFF CAUGHT"
+			shot_line.text = "%s WINS / %s / %s FOUND" % [winner, outcome, found]
 		"forfeit": shot_line.text = "%s WINS / MODEL UNAVAILABLE" % _dice_name(frame.get("winner"))
 		"pass": shot_line.text = "NO BID / MODEL UNAVAILABLE"
 		_: shot_line.text = "%s TO ACT%s" % [actor, "" if bid_copy.is_empty() else " / BID " + bid_copy]
@@ -336,7 +345,7 @@ func _render_dice(frame: Dictionary) -> void:
 
 func _render_side(shot: String, now: int) -> void:
 	if shot != "side_liars_dice":
-		dice_booth.show_rolls(null)
+		dice_booth.clear_presentation()
 	for key in side_labels:
 		for row: Label3D in side_labels[key]:
 			row.visible = key == shot
@@ -1427,13 +1436,15 @@ func _side_smoke() -> void:
 	_apply(sample, 5500)
 	assert(cameras["side_liars_dice"].current and shot_line.text.begins_with("VEGA CALLS"))
 	assert(not dice_booth.dice[0].visible)
-	sample["side_table"].merge({"note":"reveal","winner":0,"found":2,"settled":true}, true)
+	sample["side_table"].merge({"note":"reveal","bidder":0,"winner":0,"found":2,"settled":true}, true)
 	_apply(sample, 5700)
-	assert(shot_line.text == "ATLAS WINS / 2 OF FACE 5")
+	assert(shot_line.text == "ATLAS WINS / BID HOLDS / 2 FOUND")
 	assert(dice_booth.dice[0].visible and dice_booth.shown[1] == 5 and dice_booth.pips[1][3].visible)
+	assert(dice_booth.matches[1].visible and dice_booth.matches[3].visible and not dice_booth.matches[0].visible)
+	assert(dice_booth.placards[0].text == "ATLAS" and dice_booth.placards[1].text == "VEGA")
 	live = true
 	_select(8500)
-	assert(cameras["wide"].current and not dice_booth.dice[0].visible)
+	assert(cameras["wide"].current and not dice_booth.dice[0].visible and not dice_booth.matches[1].visible)
 	live = false
 	state = {}
 	deal = DealTimeline.new()
@@ -1570,7 +1581,10 @@ func _capture(spec: String) -> void:
 		game["next_to_act"] = null
 		game["side_table"] = {"hand":game["hand_number"], "seat":0, "opponent":1,
 			"game":"liars_dice", "actor":1, "bid":[2,5], "note":"reveal",
-			"settled":true, "found":2, "winner":0, "rolls":[[1,5,2],[5,3,2]]}
+			"settled":true, "found":2, "bidder":0, "winner":0, "rolls":[[1,5,2],[5,3,2]]}
+		if "--dice-call" in OS.get_cmdline_user_args():
+			game["side_table"].merge({"note":"called", "settled":false}, true)
+			game["side_table"].erase("rolls")
 	elif target == "side_slots":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null

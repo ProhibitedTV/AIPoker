@@ -166,7 +166,10 @@ are not wild. After six bids, the next turn can only call. Models get only
 their own rolls. Both cups are revealed on a valid call; unavailable or
 invalid replies end the round honestly without revealing the dice.
 It has no stake and does not move chips or change seating.
-Use `--capture=side_liars_dice:/absolute/file.png` for a reveal fixture.
+The cup bands identify the acting seat and the winner. After a call, the reveal
+holds long enough to read the result and gold rings mark only dice that match
+the bid. Use `--capture=side_liars_dice:/absolute/file.png` for a reveal
+fixture, or add `--dice-call` to capture the challenge before the dice appear.
 
 ### Combined rehearsal (rail orders and 3D side games)
 
