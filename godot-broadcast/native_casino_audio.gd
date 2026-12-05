@@ -93,9 +93,20 @@ func transition(snapshot: Dictionary, fresh: bool, side: String) -> Dictionary:
 	var session: Variant = snapshot.get("spectator_session")
 	var number := _whole(snapshot.get("hand_number"))
 	if not fresh or not session is String or session.is_empty() or number < 1:
-		reset()
+		# Disarm playback, but retain high-water marks until a valid new
+		# hand/session arrives. A brief outage must not replay an old cue.
+		primed = false
 		return {}
+	if epoch == session and number < hand:
+		return {}
+	var same_hand: bool = epoch == session and number == hand
+	if not same_hand:
+		phase = ""
+		side_key = ""
+		side_seq = -1
 	var current_phase := str(snapshot.get("stage","")).to_lower()
+	var old_rank := 4 if phase == "showdown" else STREETS.find(phase)
+	var rank := 4 if current_phase == "showdown" else STREETS.find(current_phase)
 	var raw: Variant = snapshot.get("side_table")
 	var game := ""
 	var seq := -1
@@ -107,10 +118,10 @@ func transition(snapshot: Dictionary, fresh: bool, side: String) -> Dictionary:
 			seq = _whole(raw.get("seq"))
 			note = str(raw.get("note",""))
 	var result := {}
-	if primed and epoch == session:
-		if number == hand and game.is_empty() and current_phase != phase and current_phase in STREETS and STREETS.find(current_phase) == STREETS.find(phase)+1:
+	if primed and same_hand:
+		if game.is_empty() and current_phase in STREETS and rank == old_rank+1:
 			result = {"kind":"card","game":"holdem"}
-		elif number == hand and not game.is_empty() and seq > 0 and ((game == side_key and seq == side_seq+1) or (side_key.is_empty() and seq == 1)):
+		elif not game.is_empty() and seq > 0 and ((game == side_key and seq == side_seq+1) or (side_key.is_empty() and seq == 1)):
 			if game in ["craps","sic_bo","liars_dice"] and note in ["roll","reveal","called"]:
 				result = {"kind":"dice","game":game}
 			elif game in ["slots","roulette"] and note in ["spin","reel_stop"]:
@@ -119,9 +130,13 @@ func transition(snapshot: Dictionary, fresh: bool, side: String) -> Dictionary:
 				result = {"kind":"card","game":game}
 	epoch = session
 	hand = number
-	phase = current_phase
-	side_key = game
-	side_seq = seq
+	# Only advance within a hand. A masked side shot, duplicate/older
+	# HTTP snapshot or obsolete beat must not rewind the cue cursor.
+	if rank >= old_rank and rank >= 0:
+		phase = current_phase
+	if not game.is_empty() and seq > 0 and (side_key.is_empty() or game == side_key) and seq > side_seq:
+		side_key = game
+		side_seq = seq
 	primed = true
 	return result
 
@@ -155,8 +170,41 @@ static func smoke() -> void:
 	sample["side_table"]["seq"] = 3
 	sample["side_table"]["note"] = "reel_stop"
 	assert(unit.transition(sample,true,"side_slots").is_empty())
+	# Out-of-order frames, temporary camera suppression and a feed outage
+	# must not cause old machine sounds to replay.
+	sample["side_table"]["seq"] = 2
+	assert(unit.transition(sample,true,"side_slots").is_empty())
+	sample["side_table"]["seq"] = 3
+	assert(unit.transition(sample,true,"side_slots").is_empty())
+	assert(unit.transition(sample,true,"").is_empty())
+	sample["side_table"]["seq"] = 1
+	sample["side_table"]["note"] = "spin"
+	assert(unit.transition(sample,true,"side_slots").is_empty())
+	sample["side_table"]["seq"] = 4
+	sample["side_table"]["note"] = "reel_stop"
+	assert(unit.transition(sample,true,"side_slots") == {"kind":"machine","game":"slots"})
+	sample["stage"] = "Flop"
+	assert(unit.transition(sample,true,"").is_empty())
+	sample["stage"] = "Turn"
+	assert(unit.transition(sample,true,"").is_empty())
+	assert(unit.transition(sample,false,"").is_empty())
+	sample["stage"] = "Showdown"
+	assert(unit.transition(sample,true,"").is_empty())
+	sample["side_table"]["seq"] = 1
+	assert(unit.transition(sample,true,"side_slots").is_empty())
 	sample["spectator_session"] = "restart"
 	assert(unit.transition(sample,true,"side_slots").is_empty())
+	sample["hand_number"] = 2
+	sample["stage"] = "Pre-Flop"
+	sample["next_to_act"] = 0
+	assert(unit.transition(sample,true,"").is_empty())
+	sample["stage"] = "Flop"
+	assert(unit.transition(sample,true,"") == {"kind":"card","game":"holdem"})
+	sample["hand_number"] = 1
+	assert(unit.transition(sample,true,"").is_empty())
+	sample["hand_number"] = 2
+	sample["stage"] = "Turn"
+	assert(unit.transition(sample,true,"") == {"kind":"card","game":"holdem"})
 	var loop := synth("air")
 	assert(loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and loop.data.size() == RATE*4)
 	assert(synth("card").data.size() == roundi(0.14*RATE)*2)
