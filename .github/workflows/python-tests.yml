@@ -35,3 +35,16 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-dev.txt
       - name: Run tests
         run: pytest -q
+
+  windows-instance-lock:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Verify native Windows process identity and instance locks
+        run: python -m pytest -q tests/test_main_settings.py -k "instance_lock or reused_live_pid or windows_native_creation_time"
