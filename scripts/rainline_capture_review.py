@@ -64,7 +64,7 @@ def capture(godot, project, output, shot):
     # A new temp directory prevents yesterday's file satisfying today's gate.
     with TemporaryDirectory(prefix=".capture-", dir=output) as scratch:
         fresh = Path(scratch) / (name + ".png")
-        command = [godot, "--path", str(project.resolve()), "--resolution",
+        command = [godot, "--audio-driver", "Dummy", "--path", str(project.resolve()), "--resolution",
                    "1920x1080", "--fullscreen", "--",
                    f"--capture={angle}:{fresh.resolve().as_posix()}", *flags]
         result = subprocess.run(command, capture_output=True, text=True, timeout=60)
