@@ -829,7 +829,7 @@ func _build_club(cyan: StandardMaterial3D) -> void:
 	for y in [1.93, 3.17]:
 		_box(Vector3(0,y,-3.346),Vector3(3.38,0.018,0.018),brass)
 	_box(Vector3(0,3.14,-3.346),Vector3(2.0,0.025,0.024),magenta)
-	_wall_sign("RAINLINE",2.74,95,Color("#befff2"), Vector3(0,0,-3.33))
+	_build_rainline_wordmark()
 	_wall_sign("AFTER HOURS   /   CARD ROOM 04",2.25,33,Color("#f9c491"), Vector3(0,0,-3.33))
 	_wall_sign("SERVICE   /   04",1.18,30,Color("#f3b88d"), Vector3(0,0,-3.43))
 	# Raised seams and a recessed access plate break up the floor near the lens.
@@ -860,6 +860,23 @@ func _build_club(cyan: StandardMaterial3D) -> void:
 			_box(Vector3(service_x,1.49+slot*0.023,-3.438),Vector3(0.13,0.008,0.014),recessed)
 		_box(Vector3(service_x,1.361,-3.435),Vector3(0.032,0.021,0.018),amber)
 
+func _build_rainline_wordmark() -> void:
+	# Outlined lettering, so the room's identity is identical on every host.
+	# This uses no light, glow pass or extra camera.
+	var artwork := preload("res://rainline_wordmark.gd").texture()
+	if artwork == null:
+		return
+	var plate := QuadMesh.new()
+	plate.size = Vector2(3.23, 3.23 / 6.0)
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ink.albedo_texture = artwork
+	var wordmark := _mesh(plate, Vector3(0, 2.73, -3.326), ink)
+	wordmark.name = "RainlineWordmark"
+	wordmark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _wall_sign(words: String, y: float, size: int, tone: Color, at: Vector3) -> void:
 	var sign_text := Label3D.new()
 	sign_text.text = words
@@ -877,6 +894,10 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	var sign_mesh := get_node("RainlineWordmark") as MeshInstance3D
+	var sign_texture := (sign_mesh.material_override as StandardMaterial3D).albedo_texture
+	assert(sign_texture.get_size() == Vector2(1200, 200) and sign_texture.get_image().has_mipmaps())
+	print("SIGN SMOKE PASS: vector wordmark rasterized with mipmaps")
 	var mesh := Machined.chamfered(Vector3(0.43,0.26,0.32),0.038)
 	var mesh_data := mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = mesh_data[Mesh.ARRAY_VERTEX]
