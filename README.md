@@ -6,12 +6,16 @@
 
 [![Python tests](https://github.com/ProhibitedTV/AIPoker/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/ProhibitedTV/AIPoker/actions)
 
-Rainline is a four-seat Godot casino broadcast. Local Ollama models play
-Texas Hold’em; the Python engine owns the rules, hands, chips and decisions.
-Godot renders the room and cuts between the table, pocket, board and showdown
-views using a single camera. It only reads the local spectator feed.
+Rainline is a 3D cyberpunk casino broadcast for OBS. Four androids play Texas Hold’em using local Ollama models. The Python engine deals cards, enforces the rules, and settles hands; Godot reads a local spectator feed and uses one rendered camera to cover the table, pocket cards, board, and showdown. The launcher does not start OBS or go live.
 
 ![Rainline’s Godot poker room with four androids around a holographic table](docs/rainline-review/after/wide.png)
+
+## What works on `main`
+
+- **Default show:** Four-seat Hold’em with a 1080p Godot viewer. The launcher caps the viewer at 30 FPS by default.
+- **Optional breaks:** Blackjack, Baccarat, Orbit slots, Liar’s Dice, European Roulette, Craps, and Sic Bo. `--3d-side-tables` enables them. The models vote after Hold’em settles; a strict majority of eligible seats is required to move, and the selected player can still decline. Each side round returns to Hold’em.
+- **Venue:** The poker club and Mira-7’s bar connect to the Pit, Orbit Arcade, Ghost Lounge, and Grand Concourse. Atlas has an animated trip to Orbit; most transitions still use camera cuts. [Reserved rooms](docs/rainline-floor-plan.md) are built scenery, not playable tables.
+- **Lighting:** `--rtx` enables the Forward+ profile with [baked architectural lighting](docs/rainline-light-bake.md), bloom and ambient occlusion. Compatibility is the default. Test Godot, OBS and Ollama together before relying on an unattended broadcast.
 
 ## Start the 3D broadcast
 
@@ -34,6 +38,8 @@ personas and game settings. From the active Python environment, run:
 python scripts/start_rainline.py
 ```
 
+For Forward+ lighting, start the same show with `python scripts/start_rainline.py --rtx`. Omit `--rtx` if you want the default Compatibility renderer.
+
 If Godot isn't on PATH, add `--godot "/path/to/Godot"`. The launcher starts the
 engine, checks that its own spectator feed is ready, and requests a 1920×1080 Godot client window.
 On a 1920×1080 desktop the launcher uses borderless fullscreen so window
@@ -55,6 +61,8 @@ old browser viewer off. This does not start OBS or a public stream.
 In OBS, capture the Godot window as one 1920×1080 source. Start with a
 local recording. The 3D capture does not yet replace the legacy browser
 audio mixer or the optional voice pipeline.
+
+[3D OBS rehearsal guide](docs/obs-3d.md)
 
 [Godot preview, diagnostics, and capture commands](godot-broadcast/README.md)
 
@@ -90,8 +98,6 @@ python scripts/godot_feed_smoke.py
 Build new viewer features in `godot-broadcast/`. Keep game rules in
 `game.py` and public feed changes in the shared Python code so there is
 one game engine and the legacy viewer can continue to read the same state.
-The side rooms have authored table layouts; the playable side-game
-integration is separate from the stable Hold’em path.
 
 See [contributing](CONTRIBUTING.md), [private security reporting](SECURITY.md),
 and [license and asset provenance](docs/ASSET_PROVENANCE.md).

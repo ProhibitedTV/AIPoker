@@ -1,7 +1,7 @@
 # Rainline Room 3D
 
-The primary Godot broadcast viewer for AI Poker. One room, four original seated androids,
-and a single rendered camera. No model calls, accounts, network assets or OBS
+The primary Godot broadcast viewer for AI Poker. One connected casino, four original
+seated androids, and a single rendered camera. No model calls, accounts, network assets or OBS
 outputs are required to review the synthetic preview.
 
 - `godot --path godot-broadcast`: play the deterministic fixture preview.
@@ -143,7 +143,8 @@ framing. These captures show the felt without live cards.
 
 ### Opt-in 3D blackjack, baccarat, Orbit slots and Liar’s Dice
 Add `--3d-side-tables` to `python main.py --broadcast-3d`. Once Hold’em
-settles, one AI is offered a choice of poker break, blackjack, baccarat, Orbit slots, or Liar’s Dice.
+settles, the models choose and vote on a proposed side table. Available games are blackjack,
+baccarat, Orbit slots, Liar’s Dice, European roulette, craps and Sic Bo.
 The same local Ollama backend makes blackjack hit/stand decisions and baccarat
 side picks; the house handles the deck, scoring and fictional result. An
 offline model cannot start a side game; inside blackjack a timed-out choice
@@ -170,7 +171,7 @@ individual lock lamps, and a longer result hold make each stop readable.
 The cabinet refuses to display an award when a reported result conflicts
 with the three symbols. To review the live-reel fixture, use
 `--capture=side_slots:/absolute/file.png --orbit-lock`. A missed or stale result
-never lights the payout cue. The cast does not walk to these games yet.
+never lights the payout cue. Atlas can walk to and from Orbit when he chooses to spin. Other transitions use camera cuts.
 Run `python scripts/godot_side_tables_smoke.py` for a fixture or add
 `--ollama-model qwen2.5:0.5b` for real in-game choices with all room offers
 scripted to cover them.
@@ -190,15 +191,15 @@ fixture, or add `--dice-call` to capture the challenge before the dice appear.
 ### Combined rehearsal (rail orders and 3D side games)
 
 Run `python scripts/godot_rainline_rehearsal.py` with Godot on PATH and port
-8765 free. The check uses only the local spectator feed and covers Mira-7
-finishing before the cut to Orbit, blackjack, baccarat and Liar’s Dice, then the return to
-Hold'em. It uses fixed choices so all four routes are tested; it is not an
-inference, OBS, or frame-rate test.
+8765 free. The check uses only the local spectator feed. It covers Mira-7 finishing before
+cuts to Orbit, blackjack, baccarat, Liar’s Dice, roulette, craps and Sic Bo, then
+the return to Hold’em. It uses fixed choices to test all seven routes; it is not
+an inference, OBS or frame-rate test.
 
 For OBS acceptance, use a separately authorized recording-only setup. Use
 one Game Capture or Window Capture source for Godot at 1920×1080, not a
 scene per camera. Keep streaming disconnected and record locally. Review
-the actual recording for a complete delivery, all four side-game results
+the actual recording for a complete delivery, all seven side-game results
 (including a readable slot payout), uninterrupted poker resumption, and
 clean recovery after a feed restart. Check the OBS stats for render and
 encoder lag. A Godot-only pass does not qualify the build for unattended streaming.

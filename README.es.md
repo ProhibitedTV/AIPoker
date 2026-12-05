@@ -6,9 +6,16 @@ Esta es una traducción del [README original en inglés](README.md).
 
 [![Python tests](https://github.com/ProhibitedTV/AIPoker/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/ProhibitedTV/AIPoker/actions)
 
-Rainline es una retransmisión de casino en Godot con cuatro asientos. Los modelos locales de Ollama juegan al Texas Hold’em; el motor en Python gestiona las reglas, las manos, las fichas y las decisiones. Godot representa la sala y usa una sola cámara para alternar entre la mesa, las cartas privadas, las comunitarias y la revelación final de las manos. Solo lee el flujo de datos local para espectadores.
+Rainline es un casino 3D de estética cyberpunk pensado para emitir con OBS. Cuatro androides juegan al Texas Hold’em con modelos locales de Ollama. El motor en Python reparte las cartas, aplica las reglas y resuelve las manos; Godot lee un flujo local para espectadores y usa una sola cámara para mostrar la mesa, las cartas privadas, las comunitarias y la revelación final. El lanzador no inicia OBS ni una emisión pública.
 
 ![Sala de póquer de Rainline en Godot, con cuatro androides alrededor de una mesa holográfica](docs/rainline-review/after/wide.png)
+
+## Qué funciona en `main`
+
+- **Emisión predeterminada:** Hold’em de cuatro asientos con un visor de Godot a 1080p. El lanzador limita el visor a 30 FPS de forma predeterminada.
+- **Pausas opcionales:** Blackjack, bacará, tragamonedas Orbit, dados mentirosos (Liar’s Dice), ruleta europea, craps y Sic Bo. Actívalas con `--3d-side-tables`. Los modelos votan al terminar la mano de Hold’em. Se necesita una mayoría estricta de los asientos elegibles para cambiar de mesa y el jugador elegido aún puede rechazar la partida. Al terminar la ronda secundaria se vuelve a Hold’em.
+- **Casino:** El club de póquer y el bar de Mira-7 conectan con The Pit, Orbit Arcade, Ghost Lounge y Grand Concourse. Atlas puede caminar hasta Orbit; la mayoría de las demás transiciones siguen usando cortes de cámara. Las [salas reservadas (en inglés)](docs/rainline-floor-plan.md) son parte del decorado y no tienen mesas jugables.
+- **Iluminación:** `--rtx` activa el perfil Forward+ con [iluminación arquitectónica precalculada (en inglés)](docs/rainline-light-bake.md), resplandor y oclusión ambiental. Compatibility es el modo predeterminado. Prueba Godot, OBS y Ollama juntos antes de confiar en una transmisión sin supervisión.
 
 ## Iniciar la retransmisión en 3D
 
@@ -26,6 +33,8 @@ Inicia Ollama si aún no se está ejecutando. Si no tienes un modelo instalado, 
 python scripts/start_rainline.py
 ```
 
+Para usar la iluminación de Forward+, inicia la misma emisión con `python scripts/start_rainline.py --rtx`. Omite `--rtx` para volver al modo Compatibility predeterminado.
+
 Si Godot no está en PATH, añade `--godot "/path/to/Godot"` y sustituye la ruta por la de tu instalación. El lanzador inicia el motor, comprueba que su flujo de datos para espectadores esté listo y solicita una ventana de Godot de 1920×1080. En un escritorio de 1920×1080 usa pantalla completa sin bordes para que el marco de la ventana no reduzca el área de captura. Usa `--preview-720p` si prefieres una vista previa local más pequeña. Al cerrar Godot, se detiene el motor que inició el lanzador, sin reemplazar nunca un servidor que ya esté en ejecución. Para comprobar un flujo ya activo, incluso con la configuración manual de dos terminales, ejecuta `python scripts/production_preflight.py --broadcast-3d --url http://127.0.0.1:8765`.
 
 Para iniciar el motor y el visor manualmente, ejecuta estos comandos en terminales separadas:
@@ -36,6 +45,8 @@ godot --resolution 1920x1080 --path godot-broadcast -- --live --capture-1080p
 ```
 
 El primer comando inicia una partida de Hold’em de cuatro asientos. Los datos solo están disponibles en el propio equipo, en `http://127.0.0.1:8765/state`. El ritmo de los cambios de cámara está activado y el visor antiguo de navegador, desactivado. No se inicia OBS ni una emisión pública. En OBS, captura la ventana de Godot como una sola fuente de 1920×1080. Empieza con una grabación local. La captura en 3D aún no sustituye al mezclador de audio del visor antiguo ni al sistema de voces opcional.
+
+[Guía de ensayo 3D con OBS](docs/obs-3d.es.md)
 
 [Vista previa, diagnóstico y comandos de captura de Godot (en inglés)](godot-broadcast/README.md)
 
@@ -60,6 +71,6 @@ godot --headless --path godot-broadcast -- --smoke
 python scripts/godot_feed_smoke.py
 ```
 
-Implementa las nuevas funciones del visor en `godot-broadcast/`. Mantén las reglas en `game.py` y los cambios del flujo de datos para espectadores en el código compartido de Python. Así se conserva un solo motor y el visor antiguo puede seguir leyendo el mismo estado. Las salas secundarias tienen sus propios diseños de mesa. La integración de los juegos secundarios se mantiene separada del modo estable de Hold’em.
+Implementa las nuevas funciones del visor en `godot-broadcast/`. Mantén las reglas en `game.py` y los cambios del flujo de datos para espectadores en el código compartido de Python. Así se conserva un solo motor y el visor antiguo puede seguir leyendo el mismo estado.
 
 Consulta las [pautas para contribuir](CONTRIBUTING.md), cómo [notificar problemas de seguridad en privado](SECURITY.md) y la [licencia y procedencia de los recursos](docs/ASSET_PROVENANCE.md). Estos documentos están en inglés.
