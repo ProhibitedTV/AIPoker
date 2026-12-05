@@ -1,6 +1,6 @@
 # Rainline 3D: ensayo local con OBS
 
-[English](obs-3d.md) · **Español** · [Português (Brasil)](obs-3d.pt-BR.md)
+[English](obs-3d.md) · **Español** · [Português (Brasil)](obs-3d.pt-BR.md) · [Français](obs-3d.fr.md) · [Deutsch](obs-3d.de.md)
 
 ## 1. Iniciar Rainline
 

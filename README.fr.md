@@ -46,7 +46,7 @@ godot --resolution 1920x1080 --path godot-broadcast -- --live --capture-1080p
 
 La première commande démarre le Hold’em à quatre. Le flux n’est accessible que depuis la machine locale, à l’adresse `http://127.0.0.1:8765/state`. La cadence des changements de plan est active et l’ancien visualiseur web est désactivé. Cette commande ne lance ni OBS ni une diffusion publique. Dans OBS, capturez la fenêtre Godot comme une seule source de 1920×1080. Commencez par un enregistrement local. La capture 3D ne remplace pas encore le mixeur audio de l’ancien visualiseur web ni le système vocal facultatif.
 
-[Guide de répétition 3D avec OBS (en anglais)](docs/obs-3d.md)
+[Guide de répétition 3D avec OBS](docs/obs-3d.fr.md)
 
 [Aperçu Godot, diagnostic et commandes de capture (en anglais)](godot-broadcast/README.md)
 

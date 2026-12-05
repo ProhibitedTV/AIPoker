@@ -46,7 +46,7 @@ godot --resolution 1920x1080 --path godot-broadcast -- --live --capture-1080p
 
 Der erste Befehl startet Hold’em für vier Spieler. Der Feed ist nur auf dem eigenen Rechner unter `http://127.0.0.1:8765/state` erreichbar. Die zeitgesteuerten Kameraschnitte sind aktiv und die alte Browseransicht ist ausgeschaltet. OBS und eine öffentliche Übertragung werden nicht gestartet. Erfasse in OBS das Godot-Fenster als einzelne Quelle mit 1920×1080. Beginne mit einer lokalen Aufnahme. Die 3D-Aufnahme ersetzt noch nicht den Audiomixer der alten Browseransicht oder die optionale Sprachausgabe.
 
-[Anleitung zur 3D-OBS-Probe (Englisch)](docs/obs-3d.md)
+[Anleitung zur 3D-OBS-Probe](docs/obs-3d.de.md)
 
 [Godot-Vorschau, Diagnose und Aufnahmebefehle (Englisch)](godot-broadcast/README.md)
 

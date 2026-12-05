@@ -1,6 +1,6 @@
 # Rainline 3D: local OBS rehearsal
 
-**English** · [Español](obs-3d.es.md) · [Português (Brasil)](obs-3d.pt-BR.md)
+**English** · [Español](obs-3d.es.md) · [Português (Brasil)](obs-3d.pt-BR.md) · [Français](obs-3d.fr.md) · [Deutsch](obs-3d.de.md)
 
 ## 1. Start Rainline
 
