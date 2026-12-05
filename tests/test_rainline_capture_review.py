@@ -65,3 +65,10 @@ def test_rtx_capture_rejects_silent_renderer_fallback(monkeypatch, tmp_path):
     fake_capture(monkeypatch, png_header())
     with pytest.raises(RuntimeError, match="cinematic profile did not activate"):
         review.capture("godot", tmp_path, tmp_path, review.plan("lighting")[0], rtx=True)
+
+
+def test_masterplan_captures_all_reserved_rooms_and_the_spine():
+    angles = review.plan("masterplan")
+    assert {a[1] for a in angles} == {f"plan_{key}" for key in
+                                      ("spine", "salon", "switchyard", "vault", "house", "court")}
+    assert all(name == camera and not variants for name, camera, variants in angles)

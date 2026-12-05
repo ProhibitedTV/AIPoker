@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1150" viewBox="0 0 850 1150">
+<defs><style>
+.bg{fill:#111722}.outline{fill:#162030;stroke:#657b8a;stroke-width:2}.live{fill:#253747;stroke:#426277;stroke-width:2}.reserved{fill:#262d3b;stroke:#9a8067;stroke-width:2;stroke-dasharray:6 4}.spine{fill:#1c5960}.route{fill:none;stroke:#85eee1;stroke-width:3;stroke-dasharray:7 6}.name{fill:#f7ece1;font:600 19px system-ui;letter-spacing:.9px}.copy{fill:#c3d1d9;font:15px system-ui}.label{fill:#a8d8da;font:600 13px system-ui;letter-spacing:1.5px}.pad{fill:#a5805c;stroke:#e0be94;stroke-width:1}.wall{fill:none;stroke:#718697;stroke-width:2}
+</style></defs>
+<rect class="bg" width="850" height="1150"/>
+<text x="55" y="58" style="fill:#f5dfbd;font:700 36px system-ui;letter-spacing:2px">RAINLINE / MASTERPLAN</text>
+<text class="label" x="57" y="88">SCHEMATIC ONLY · LIVE ROOMS AND RESERVED BUILDOUT BAYS</text>
+<g transform="translate(425,180) scale(19,19)">
+<rect class="outline" x="-9.2" y="-3.82" width="18.4" height="12.27" vector-effect="non-scaling-stroke"/>
+<rect class="live" x="1.6" y="8.6" width="7.5" height="14.4" vector-effect="non-scaling-stroke"/>
+<rect class="live" x="-9.1" y="8.6" width="7.5" height="6.8" vector-effect="non-scaling-stroke"/>
+<rect class="live" x="-9.1" y="15.6" width="7.5" height="7.4" vector-effect="non-scaling-stroke"/>
+<rect class="spine" x="-1.35" y="8.4" width="2.7" height="32.4"/>
+<rect class="reserved" x="1.7" y="23.18" width="9.22" height="8.5" vector-effect="non-scaling-stroke"/>
+<rect class="reserved" x="-10.92" y="23.18" width="9.22" height="8.5" vector-effect="non-scaling-stroke"/>
+<rect class="reserved" x="1.7" y="31.90" width="9.22" height="8.78" vector-effect="non-scaling-stroke"/>
+<rect class="reserved" x="-10.92" y="31.90" width="9.22" height="8.78" vector-effect="non-scaling-stroke"/>
+<rect class="reserved" x="-10.92" y="40.9" width="21.84" height="4.18" vector-effect="non-scaling-stroke"/>
+<path class="route" d="M0 7.2V43.08M0 13.2H2.1M0 12.5H-2.1M0 19H-2.1M-5.4 27.5H5.4M-5.4 36.3H5.4M-4.25 43.08H4.25" vector-effect="non-scaling-stroke"/>
+<g class="pad" stroke-width=".05" style="stroke-width:.055">
+<circle cx="5.4" cy="27" r=".22"/><circle cx="8.2" cy="29.15" r=".22"/>
+<circle cx="-5.4" cy="27" r=".22"/><circle cx="-8.2" cy="29.15" r=".22"/>
+<circle cx="5.4" cy="35.96" r=".22"/><circle cx="8.2" cy="38.1" r=".22"/>
+<circle cx="-5.4" cy="35.96" r=".22"/><circle cx="-8.2" cy="38.1" r=".22"/>
+<circle cx="-4.25" cy="43.08" r=".22"/><circle cx="4.25" cy="43.08" r=".22"/>
+</g>
+</g>
+<g text-anchor="middle">
+<text class="name" x="425" y="164">ORIGINAL HALL</text><text class="copy" x="425" y="192">Hold’em and Mira-7</text>
+<text class="name" x="320" y="395">ORBIT</text><text class="copy" x="320" y="421">Arcade</text>
+<text class="name" x="320" y="527">GHOST</text><text class="copy" x="320" y="553">Lounge</text>
+<text class="name" x="526" y="458">THE PIT</text><text class="copy" x="526" y="484">Live table games</text>
+<text class="name" x="306" y="653">SWITCHYARD</text><text class="copy" x="306" y="755">Rotating games</text>
+<text class="name" x="545" y="653">HIGH CARD</text><text class="copy" x="545" y="755">Omaha and draw</text>
+<text class="name" x="305" y="824">HOUSE OPS</text><text class="copy" x="305" y="928">Staff and service</text>
+<text class="name" x="545" y="824">BLACK VAULT</text><text class="copy" x="545" y="928">Competitive tables</text>
+<text class="name" x="425" y="973">SKYLINE COURT</text><text class="copy" x="425" y="1020">Social and event endcap</text>
+</g>
+<text class="label" x="55" y="1092">TEAL ROUTE = CONTINUOUS CONCOURSE</text>
+<text class="copy" x="55" y="1121">Dashed rooms are reserved, not additional playable games. Coordinates in meters.</text>
+</svg>

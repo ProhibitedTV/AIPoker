@@ -1504,6 +1504,7 @@ func _smoke() -> void:
 	if "finish_footprints" in venue:
 		gallery_furniture.append_array(venue.get("finish_footprints"))
 	venue.gallery.verify_furniture_clearance(gallery_furniture)
+	venue.masterplan.smoke(venue.walls,gallery_furniture)
 	_side_smoke()
 	_orbit_walk_smoke()
 	_body_fit_smoke()
@@ -2093,6 +2094,22 @@ func _capture(spec: String) -> void:
 		_cam(target, Vector3(-2.35,2.85,14.8), Vector3(-5.7,1.2,10.4), 63)
 	elif target == "venue_ghost":
 		_cam(target, Vector3(-2.30,2.70,22.2), Vector3(-5.3,0.75,19.2), 59)
+	elif target.begins_with("plan_"):
+		var key := target.trim_prefix("plan_")
+		var views := {
+			"spine":[Vector3(0,2.57,22.70),Vector3(0,1.43,40.95),63],
+			"salon":[Vector3(2.48,2.75,24.48),Vector3(7.45,1.14,29.0),60],
+			"switchyard":[Vector3(-2.52,2.80,29.86),Vector3(-7.17,1.18,25.58),59],
+			"vault":[Vector3(2.55,2.75,38.81),Vector3(7.19,1.23,34.19),59],
+			"house":[Vector3(-2.48,2.85,33.91),Vector3(-7.21,1.14,38.55),59],
+			"court":[Vector3(0,2.61,41.10),Vector3(0,1.63,44.83),74],
+		}
+		if not views.has(key):
+			push_error("Unknown masterplan capture: " + target)
+			get_tree().quit(2)
+			return
+		var take: Array = views[key]
+		_cam(target,take[0],take[1],take[2])
 	elif target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
 		var take: Array = {
 			"gallery_pit":[Vector3(5.6,2.10,18.02),Vector3(8.94,1.93,17.02)],
@@ -2211,7 +2228,13 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
+	if target.begins_with("plan_"):
+		cameras[target].make_current()
+		action_line.hide()
+		var key := target.trim_prefix("plan_")
+		score_line.text = "GRAND CONCOURSE" if key == "spine" else venue.masterplan.LABELS[key]
+		shot_line.text = "VENUE MASTERPLAN   /   RESERVED SPACE"
+	elif target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
 		cameras[target].make_current()
 		action_line.hide()
 		score_line.text = "RAINLINE WALL GALLERY"
