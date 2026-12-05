@@ -126,10 +126,10 @@ def main(argv=None):
     parser.add_argument("--sheet", type=Path, help="Review directory containing before and after")
     args = parser.parse_args(argv)
     identity = git_identity(args.project)
-    version = subprocess.check_output([args.godot, "--version"], text=True, timeout=10).strip()
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = args.output / "capture-manifest.json"
     manifest.unlink(missing_ok=True)
+    version = subprocess.check_output([args.godot, "--version"], text=True, timeout=10).strip()
     shots = plan(args.suite, args.extras)
     frames = [capture(args.godot, args.project, args.output, shot) for shot in shots]
     if args.contact_sheet:
