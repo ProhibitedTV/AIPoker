@@ -99,3 +99,7 @@ For an audio rehearsal, add `--native-audio` to the same launch command and use 
 ### One-command supervised stream profile
 
 After closing the previous engine, run `git pull --ff-only origin main`, install runtime dependencies and invoke `python scripts/stream_rainline.py --godot "C:/path/to/godot.exe"`. Defaults to the single installed qwen2.5:7b model for all four personas, 1080p30 Forward+, native audio, side games and model lounge orders. It warms the local model, waits for a real Ollama decision before opening the viewer, and saves unique local configuration and telemetry paths without overwriting config.json or the checkpoint. It never starts OBS. Run strict preflight again during the recording; the startup gate cannot prove uninterrupted future model availability.
+
+### Visible complete-flow rehearsal (not autonomous play)
+
+Stop the normal show first. `python scripts/godot_rainline_rehearsal.py --visible` launches a 1080p30 Forward+ test window with actual native audio, first-hand complete Hold'em streets, drink service, all seven side games in a deterministic order, four walks and returns, and final poker resumption. The fixture decisions are deliberately scripted; this is not a real Ollama broadcast. It has no history/checkpoint path, does not write the production checkpoint, refuses a competing feed, and saves a unique telemetry file in artifacts. Windows portable Godot472 is discovered or use `--godot` explicitly. Normal streaming is `python scripts/stream_rainline.py`.
