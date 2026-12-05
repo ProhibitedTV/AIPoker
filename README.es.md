@@ -37,6 +37,8 @@ godot --resolution 1920x1080 --path godot-broadcast -- --live --capture-1080p
 
 El primer comando inicia una partida de Hold’em de cuatro asientos. Los datos solo están disponibles en el propio equipo, en `http://127.0.0.1:8765/state`. El ritmo de los cambios de cámara está activado y el visor antiguo de navegador, desactivado. No se inicia OBS ni una emisión pública. En OBS, captura la ventana de Godot como una sola fuente de 1920×1080. Empieza con una grabación local. La captura en 3D aún no sustituye al mezclador de audio del visor antiguo ni al sistema de voces opcional.
 
+[Guía de ensayo 3D con OBS](docs/obs-3d.es.md)
+
 [Vista previa, diagnóstico y comandos de captura de Godot (en inglés)](godot-broadcast/README.md)
 
 Para probar bajo supervisión los pedidos de bebidas realizados por los modelos locales y los juegos secundarios, inicia el motor así:
