@@ -122,7 +122,7 @@ func apply_pose(elapsed: float) -> void:
 func pose_orbit_stride(distance: float, stand: float, moving: float) -> void:
 	traveling = true
 	cancel_transfer()
-	var cycle := distance / 1.15
+	var cycle := distance / preload("res://footstep_clock.gd").STRIDE_METRES
 	var bounce := (1.0-cos(cycle*TAU*2.0))*0.012*moving
 	torso.position.y = lerpf(0.64,0.91,stand) + bounce
 	pelvis.position.y = torso.position.y-0.07

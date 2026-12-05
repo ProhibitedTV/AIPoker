@@ -620,6 +620,8 @@ func _orbit_travel(side: String, now: int) -> bool:
 			cast_players[i].transform = travel_homes[i]
 			cast_players[i].reset_orbit_stride()
 	if seat < 0:
+		if native_audio != null:
+			native_audio.walk_idle()
 		orbit_walk_key = ""
 		orbit_contact.hide()
 		return false
@@ -644,6 +646,8 @@ func _orbit_travel(side: String, now: int) -> bool:
 			if walker.traveling:
 				walker.transform = home
 				walker.reset_orbit_stride()
+			if native_audio != null:
+				native_audio.walk_idle()
 			orbit_walk_key = ""
 			orbit_contact.hide()
 			return false
@@ -668,7 +672,13 @@ func _orbit_travel(side: String, now: int) -> bool:
 		direction = _walk_turn(direction,finish_dir,smoothstep(full_seconds-1.4,full_seconds-0.25,seconds))
 	walker.position = road.point(distance)
 	walker.look_at(walker.position+direction)
-	walker.pose_orbit_stride(road.length-distance if returning else distance, stand, moving)
+	var gait_distance: float = road.length-distance if returning else distance
+	walker.pose_orbit_stride(gait_distance, stand, moving)
+	if native_audio != null:
+		if walking and stand > 0.85:
+			native_audio.walk_step(orbit_walk_key,gait_distance,moving,walker,now)
+		else:
+			native_audio.walk_idle()
 	orbit_contact.position = walker.position + Vector3(0,0.031,0)
 	orbit_contact.rotation.y = walker.rotation.y
 	orbit_contact.visible = stand > 0.42
