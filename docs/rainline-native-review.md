@@ -41,3 +41,7 @@ complete. The hash verifies artifact identity, not image quality.
   No streaming, model service, or real stakes are required for this review.
 
 Use `--suite venue` for the four architectural previews: concourse, Pit, Orbit Arcade, Ghost Lounge. The main casino wide camera remains inside the original poker club. Check threshold widths, game and furniture occlusion, local light falloff and signage from the actual images.
+
+### Reconciled active-room finish pass
+
+Compare the new venue and lighting suites with the accepted gallery/masterplan baseline, not just the obsolete initial venue. Inspect artwork/sconce clearances, ceiling finish, floor inlays, Ghost Lounge furniture and dice/roulette label readability. The shipped bake signature and seven game approach gates must remain intact. Do not infer RTX 3060 performance from hosted captures.
