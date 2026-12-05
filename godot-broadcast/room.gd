@@ -1339,6 +1339,7 @@ func _smoke() -> void:
 	print("HOOD SMOKE PASS: closed manifold, nondegenerate faces, correct winding")
 	casino_floor.smoke()
 	venue.smoke()
+	venue.verify_game_routes(casino_floor.solids)
 	_side_smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()

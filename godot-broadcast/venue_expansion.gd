@@ -157,3 +157,49 @@ func smoke() -> void:
 	for lamp in fixtures:
 		assert(not lamp.shadow_enabled and lamp.omni_range <= 3.8)
 	print("VENUE SMOKE PASS: three enclosed rooms, clear concourse and thresholds, bounded local lights")
+
+# Explicit display destinations; no actor movement yet.
+const GAME_ROOMS := {"blackjack":"pit","baccarat":"pit","roulette":"pit",
+	"craps":"pit","sic_bo":"pit","slots":"arcade","liars_dice":"ghost"}
+const GAME_APPROACHES := {
+	"blackjack":Vector3(4.85,0,13.2),
+	"baccarat":Vector3(5.85,0,16.75),
+	"roulette":Vector3(7.0,0,19.25),
+	"craps":Vector3(5.0,0,22.15),
+	"sic_bo":Vector3(5.0,0,22.15),
+	"slots":Vector3(-7.7,0,12.5),
+	"liars_dice":Vector3(-5.3,0,20.2)}
+
+func game_route(game: String) -> PackedVector3Array:
+	var points := route(GAME_ROOMS[game])
+	var goal: Vector3 = GAME_APPROACHES[game]
+	var last: Vector3 = points[points.size()-1]
+	if not is_equal_approx(last.z,goal.z):
+		points.append(Vector3(last.x,0,goal.z))
+	points.append(goal)
+	return points
+
+func verify_game_routes(table_solids: Array[Rect2]) -> void:
+	var obstacles: Array[Rect2] = []
+	obstacles.append_array(walls)
+	obstacles.append_array(table_solids)
+	# Physical footprint of the wheel, dice pit, and new lounge furniture.
+	obstacles.append(Rect2(6.20,17.20,1.60,1.60))
+	obstacles.append(Rect2(3.925,20.325,2.15,1.15))
+	obstacles.append(Rect2(-5.85,18.81,1.10,0.78))
+	for x in [-6.15,-4.45]:
+		obstacles.append(Rect2(x-0.29,18.90,0.58,0.60))
+	for game in GAME_ROOMS:
+		var points := game_route(game)
+		var bounds: Rect2 = ROOM_BOUNDS[GAME_ROOMS[game]]
+		var goal: Vector3 = points[points.size()-1]
+		assert(bounds.grow(-WALKER_RADIUS).has_point(Vector2(goal.x,goal.z)))
+		for i in range(points.size()-1):
+			var a: Vector3 = points[i]
+			var b: Vector3 = points[i+1]
+			for j in range(81):
+				var p := a.lerp(b,float(j)/80.0)
+				for obstacle in obstacles:
+					assert(not obstacle.grow(WALKER_RADIUS).has_point(Vector2(p.x,p.z)),
+						"Blocked approach to %s at %s" % [game,p])
+	print("VENUE APPROACH SMOKE PASS: all seven game routes clear of modeled footprints")

@@ -58,8 +58,8 @@ func _ready() -> void:
 	for z in [-0.54,0.54]:
 		_box(Vector3(0,1.00,z), Vector3(2.13,0.15,0.08), shell)
 	title = _label(Vector3(0,0.95,-0.39), 0.0022, Color("#a8f6ff"))
-	status = _label(Vector3(0,0.95,0.33), 0.0017, Color("#fff0c6"))
-	cue = _label(Vector3(0,0.95,0.44), 0.0010, Color("#b0e2dc"))
+	status = _label(Vector3(0,0.95,0.22), 0.0017, Color("#fff0c6"))
+	cue = _label(Vector3(0,0.95,0.35), 0.0010, Color("#b0e2dc"))
 	var chamber := CylinderMesh.new()
 	chamber.top_radius = 0.20
 	chamber.bottom_radius = 0.28

@@ -241,3 +241,5 @@ to native visual acceptance.
 
 ### Connected multi-room venue
 The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested but not actor locomotion; no AI travel or new games are implied. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
+
+The venue also defines static routes to every currently playable side game, tested against the modeled wall and table footprints with a 0.30 m clearance envelope. These are approach points, not collision bodies, navigation meshes or walking animation. The roulette result and dice-pit captions were repositioned after inspecting the earlier native side-game contact sheet; verify again in the new venue captures.

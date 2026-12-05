@@ -86,7 +86,7 @@ func _ready() -> void:
 	ball = _mesh(self, sphere, Vector3.ZERO, ivory)
 	ball.hide()
 	pick_label = _label(self, "", Vector3(0,1.013,0.70), 0.0010)
-	result = _label(self, "", Vector3(0,1.065,-0.10), 0.0019)
+	result = _label(self, "", Vector3(0,1.065,0.26), 0.0019)
 	clear()
 
 func clear() -> void:
