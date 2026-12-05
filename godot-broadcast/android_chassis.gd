@@ -98,9 +98,9 @@ static func limb(span: float, near: float, far: float, profile: int, outer_side:
 		var radius: float = lerpf(near,far,u)*bulge[r]
 		var bend: float = outer_side*sin(u*PI)*radius*0.13
 		var ring := PackedVector3Array()
-		for j in range(12):
-			var a := TAU*(j+0.5)/12.0
-			var edge: float = 0.91 if j in [2,3,8,9] else 1.0
+		for j in range(18):
+			var a := TAU*(j+0.5)/18.0
+			var edge := 1.0 - 0.045*absf(sin(a))
 			ring.append(Vector3(cos(a)*radius*edge+bend,levels[r]*span,sin(a)*radius*oval))
 		rings.append(ring)
 	_join_rings(tool,rings)
@@ -115,8 +115,8 @@ static func shoulder(profile: int, side: float) -> ArrayMesh:
 	var rings: Array[PackedVector3Array] = []
 	for i in range(heights.size()):
 		var ring := PackedVector3Array()
-		for j in range(12):
-			var angle := TAU*(j+0.5)/12.0
+		for j in range(18):
+			var angle := TAU*(j+0.5)/18.0
 			var across: float = cos(angle)*width*extents[i]
 			var direction := sin(angle)
 			var y: float = heights[i]-side*across*(0.18 if profile == 0 else 0.34)
@@ -138,8 +138,8 @@ static func _join_rings(tool: SurfaceTool, rings: Array[PackedVector3Array]) -> 
 			var c := rings[r+1][k]
 			var d := rings[r+1][j]
 			var out := Vector3(a.x+b.x+c.x+d.x,0,a.z+b.z+c.z+d.z)
-			Machined._face(tool,a,b,c,out)
-			Machined._face(tool,a,c,d,out)
+			_cast_face(tool,a,b,c,out)
+			_cast_face(tool,a,c,d,out)
 	for r in [0,rings.size()-1]:
 		var ring := rings[r]
 		var center := Vector3.ZERO
@@ -149,6 +149,20 @@ static func _join_rings(tool: SurfaceTool, rings: Array[PackedVector3Array]) -> 
 		var out := Vector3.DOWN if r == 0 else Vector3.UP
 		for j in range(count):
 			Machined._face(tool,center,ring[j],ring[(j+1)%count],out)
+
+static func _cast_face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, out: Vector3) -> void:
+	# Shared radial normals across a curved casting, flat caps at real panel seams.
+	var normal := (b-a).cross(c-a).normalized()
+	var clockwise := normal.dot(out) < 0.0
+	if clockwise:
+		normal = -normal
+	for vertex in [a,b,c] if clockwise else [a,c,b]:
+		var radial := Vector3(vertex.x, 0, vertex.z).normalized()
+		if radial.dot(normal) > 0.25:
+			tool.set_normal(normal.lerp(radial,0.73).normalized())
+		else:
+			tool.set_normal(normal)
+		tool.add_vertex(vertex)
 
 static func edge_wear(profile: int, width: float) -> ArrayMesh:
 	# Broken, non-luminous edge marks, concentrated on service-contact corners.
