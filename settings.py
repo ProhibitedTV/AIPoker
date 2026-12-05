@@ -173,6 +173,8 @@ def default_tournament_levels():
 @dataclass
 class AppSettings:
     viewer_pace: bool = False
+    side_tables_3d: bool = False
+    model_lounge_orders: bool = False
     action_delay_ms: int = 1250
     deal_delay_ms: int = 320
     stage_delay_ms: int = 4500

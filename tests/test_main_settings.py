@@ -360,3 +360,13 @@ def test_3d_launch_main_wires_feed_only_server(tmp_path, monkeypatch):
     assert app.main(["--config", str(config), "--broadcast-3d", "--no-music", "--no-voice-clips"]) == 0
     assert options["legacy_viewer_enabled"] is False
     assert options["host"] == "127.0.0.1" and options["port"] == 8765
+
+
+def test_3d_launch_keeps_the_opt_in_side_room_flags(tmp_path):
+    settings = build_settings(parse_args([
+        "--config", str(tmp_path / "missing.json"), "--broadcast-3d",
+        "--3d-side-tables", "--model-lounge-orders",
+    ]))
+    assert settings.headless and settings.table_size == 4
+    assert settings.side_tables_3d and settings.model_lounge_orders
+    assert not settings.casino_program_enabled

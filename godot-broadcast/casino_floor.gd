@@ -1,10 +1,11 @@
 extends Node3D
-## The outer floor is scenery only. The live Hold'em table and its director stay independent.
+## Side-room set and Orbit cabinet. Hold’em stays independent.
 
 const Shell = preload("res://machined_shell.gd")
 const SideFelt = preload("res://side_felt.gdshader")
 const BLACKJACK := Vector3(4.85,0,0.15)
 const BACCARAT := Vector3(5.85,0,3.37)
+const ORBIT_GLYPHS := ["◇", "◈", "✦", "◆"]
 const SLOT_Z := -2.58
 const SLOT_X := [5.37, 6.38, 7.39, 8.40]
 const PLAYER_ROW_Z := 0.115
@@ -152,33 +153,113 @@ func _felt_text(parent: Node3D, text: String, x: float, z: float, scale: float) 
 	ink.outline_size = 3
 
 
+var orbit_reels: Array[Label3D] = []
+var orbit_status: Label3D
+var orbit_award: Label3D
+var orbit_glow: StandardMaterial3D
+var orbit_spill: OmniLight3D
+var orbit_seen_win := ""
+var orbit_flash_since := -10000
+var orbit_pulse := 0.0
+
 func _slot_gallery() -> void:
 	var screen := _mat("#243049",0.14,0.47,0.22)
+	var gasket := _mat("#0e1523",0.08,0.42)
+	var anodized := _mat("#58617b",0.65,0.31)
+	var frost := _mat("#95efff",0.15,0.32,0.75)
+	orbit_glow = _mat("#65dfd7",0.18,0.36,0.45)
 	for i in range(SLOT_X.size()):
 		var x: float = SLOT_X[i]
 		var cab := Node3D.new()
-		cab.name = "DecorativeSlot%d" % (i+1)
+		cab.name = "OrbitCabinet" if i == 0 else "DecorativeSlot%d" % (i+1)
 		cab.position = Vector3(x,0,SLOT_Z)
 		add_child(cab)
 		cabinets.append(cab)
 		var accent := [teal,wine,honey,wine][i] as StandardMaterial3D
 		_box(cab,Vector3(0,0.724,0),Vector3(0.77,1.45,0.60),iron,0.068)
 		_box(cab,Vector3(0,1.59,-0.08),Vector3(0.75,0.89,0.44),coal,0.063)
-		_box(cab,Vector3(0,1.63,0.158),Vector3(0.57,0.54,0.035),screen,0.019)
+		_box(cab,Vector3(0,1.63,0.145),Vector3(0.64,0.62,0.047),anodized,0.028)
+		_box(cab,Vector3(0,1.63,0.163),Vector3(0.60,0.58,0.037),gasket,0.023)
+		_box(cab,Vector3(0,1.63,0.179),Vector3(0.56,0.54,0.016),screen,0.019)
+		_box(cab,Vector3(0,0.737,0.297),Vector3(0.59,0.30,0.028),coal,0.024)
+		_box(cab,Vector3(0,0.737,0.315),Vector3(0.53,0.23,0.013),anodized,0.016)
+		for slat in range(5):
+			_box(cab,Vector3(0,0.675+slat*0.024,0.325),Vector3(0.42,0.008,0.007),gasket)
+		_box(cab,Vector3(0,0.527,0.305),Vector3(0.47,0.018,0.016),accent,0.006)
 		_box(cab,Vector3(0,0.99,0.291),Vector3(0.73,0.11,0.33),iron,0.021)
-		_box(cab,Vector3(0,2.00,0.155),Vector3(0.64,0.12,0.045),accent,0.019)
+		_box(cab,Vector3(0,2.0,0.151),Vector3(0.68,0.135,0.055),gasket,0.023)
+		_box(cab,Vector3(0,2.0,0.179),Vector3(0.62,0.097,0.026),orbit_glow if i == 0 else accent,0.013)
 		for side in [-1.0,1.0]:
-			_box(cab,Vector3(side*0.359,1.59,0.174),Vector3(0.027,0.66,0.019),accent)
+			_box(cab,Vector3(side*0.359,1.59,0.174),Vector3(0.027,0.66,0.019),orbit_glow if i == 0 else accent)
+			for y in [1.31,1.89]:
+				_box(cab,Vector3(side*0.302,y,0.178),Vector3(0.017,0.017,0.007),anodized,0.003)
 		for reel in range(3):
 			var pos := -0.16+reel*0.16
-			_box(cab,Vector3(pos,1.64,0.181),Vector3(0.126,0.212,0.012),indigo,0.009)
-			_label(cab,["◇","◈","✦","◆"][(i+reel)%4],Vector3(pos,1.64,0.195),0.0018,Color("#f2d7e9"))
-			_box(cab,Vector3(pos,1.056,0.315),Vector3(0.079,0.023,0.065),accent,0.007)
-		_label(cab, ["ORBIT","GLASS","NOVA","PRISM"][i],Vector3(0,1.87,0.187),0.00142,Color("#fff1dc"))
-		_label(cab,"DISPLAY ONLY",Vector3(0,1.434,0.187),0.00097,Color("#d4ebee"))
+			_box(cab,Vector3(pos,1.64,0.187),Vector3(0.142,0.225,0.011),gasket,0.011)
+			_box(cab,Vector3(pos,1.64,0.194),Vector3(0.119,0.202,0.011),indigo,0.009)
+			for y in [1.548,1.732]:
+				_box(cab,Vector3(pos,y,0.201),Vector3(0.102,0.007,0.004),anodized)
+			var glyph := _label(cab,ORBIT_GLYPHS[(i+reel)%4],Vector3(pos,1.64,0.204),0.0018,Color("#f2d7e9"))
+			if i == 0:
+				orbit_reels.append(glyph)
+			_box(cab,Vector3(pos,1.055,0.315),Vector3(0.124,0.026,0.084),gasket,0.013)
+			_box(cab,Vector3(pos,1.072,0.315),Vector3(0.104,0.026,0.067),frost if i == 0 and reel == 1 else accent,0.009)
+			var control := _label(cab,["INFO","SPIN","EXIT"][reel],Vector3(pos,1.088,0.315),0.00037,Color("#eefbff"))
+			control.rotation_degrees.x = -90.0
+		_label(cab, ["ORBIT","GLASS","NOVA","PRISM"][i],Vector3(0,1.87,0.198),0.00142,Color("#fff1dc"))
+		var status := _label(cab,"DISPLAY ONLY",Vector3(0,1.484,0.198),0.00084,Color("#d4ebee"))
+		if i == 0:
+			orbit_status = status
+			orbit_award = _label(cab, "OR-01   •   RAINLINE", Vector3(0,2.0,0.197), 0.00078, Color("#081827"))
+			orbit_spill = OmniLight3D.new()
+			orbit_spill.position = cab.position + Vector3(0,1.93,0.56)
+			orbit_spill.light_color = Color("#95efff")
+			orbit_spill.light_energy = 0.19
+			orbit_spill.omni_range = 1.6
+			orbit_spill.shadow_enabled = false
+			add_child(orbit_spill)
+			lighting.append(orbit_spill)
 		_stool(cab,Vector3(0,0,0.74),true)
 		solids.append(Rect2(Vector2(x-0.39,SLOT_Z-0.32),Vector2(0.78,1.27)))
 	_local_light(Vector3(7.0,2.63,-1.62),Color("#f2b3de"),1.20,3.1)
+
+func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := "", award := 0) -> void:
+	var won := active and settled and not win_key.is_empty() and award > 0
+	if won and orbit_seen_win != win_key:
+		orbit_seen_win = win_key
+		orbit_flash_since = now
+	if not active:
+		orbit_flash_since = -10000
+	var elapsed := now - orbit_flash_since
+	# Two soft pulses, 720 ms apart. No full-screen effect or rapid strobe.
+	orbit_pulse = pow(sin(PI * float(elapsed % 720) / 720.0), 2.0) if won and elapsed >= 0 and elapsed < 1440 else 0.0
+	orbit_glow.emission = Color("#ffc272") if won else Color("#69e3eb")
+	orbit_glow.emission_energy_multiplier = (0.58 if won else 0.36) + orbit_pulse * 0.62
+	orbit_spill.light_color = Color("#ffc272") if won else Color("#95efff")
+	orbit_spill.light_energy = 0.19 + orbit_pulse * 0.45
+	var plate := "+%d CHIPS" % award if won else "OR-01   •   RAINLINE"
+	if orbit_award.text != plate:
+		orbit_award.text = plate
+	var status := ("PAYOUT" if won else "RESULT") if settled else "REELS LIVE"
+	if not active:
+		status = "STANDBY"
+	if orbit_status.text != status:
+		orbit_status.text = status
+	for i in range(orbit_reels.size()):
+		var glyph: String = ORBIT_GLYPHS[i]
+		if active:
+			var index := -1
+			if i < reels.size() and reels[i] is String:
+				index = ["diamond", "circuit", "star", "prism"].find(reels[i])
+			elif not settled:
+				index = posmod(floori(float(now + i * 39) / 95.0) + i, ORBIT_GLYPHS.size())
+			glyph = ORBIT_GLYPHS[index] if index >= 0 else "?"
+		# Scroll only the live strips; stopped symbols stay fixed on the payline.
+		var moving := active and not settled and i >= reels.size()
+		var phase := fposmod(float(now + i * 39) / 95.0, 1.0)
+		orbit_reels[i].position.y = 1.64 + (lerpf(0.031, -0.031, phase) if moving else 0.0)
+		if orbit_reels[i].text != glyph:
+			orbit_reels[i].text = glyph
 
 func _bar_extension() -> void:
 	var o := Vector3(-4.21,0,-2.96)
@@ -266,10 +347,10 @@ func _label(parent: Node3D, title: String, pos: Vector3, pixel_size: float, tint
 	return label
 
 func smoke() -> void:
-	assert(tables.size() == 2 and cabinets.size() == 4 and lighting.size() == 4)
+	assert(tables.size() == 2 and cabinets.size() == 4 and lighting.size() == 5)
 	for light in lighting:
 		assert(not light.shadow_enabled and light.omni_range <= 3.1)
 	for rect in solids:
 		assert(not rect.intersects(AISLE))
 		assert(rect.position.x > 3.48 and rect.end.x < 9.0)
-	print("CASINO FLOOR SMOKE PASS: 2 side tables, 4 scenic cabinets, clear central aisle, and 4 bounded lights")
+	print("CASINO FLOOR SMOKE PASS: 2 side tables, 4 scenic cabinets, clear central aisle, and 5 bounded lights")

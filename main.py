@@ -109,6 +109,8 @@ def parse_args(argv=None):
     parser.add_argument("--config", default="config.json", help="JSON settings file")
     parser.add_argument("--broadcast-3d", action="store_true",
                         help="Run the four-seat Rainline engine and local Godot feed (no legacy viewer)")
+    parser.add_argument("--3d-side-tables", dest="side_tables_3d", action="store_true", help="Offer AI-only fictional blackjack, baccarat or slots between Hold’em hands")
+    parser.add_argument("--model-lounge-orders", action="store_true", help="Let one local AI per settled four-seat headless hand order a fictional drink or pass")
     parser.add_argument("--viewer-pace", action="store_true", help="Hold deals, turns and wagers long enough for a 3D broadcast")
     parser.add_argument("--stage-delay", type=float, help="Seconds between game stages")
     parser.add_argument("--action-delay", type=float, help="Minimum seconds each action remains readable")
@@ -178,6 +180,10 @@ def parse_args(argv=None):
 
 def build_settings(args):
     settings = AppSettings.load(args.config)
+    if args.side_tables_3d:
+        settings.side_tables_3d = True
+    if args.model_lounge_orders:
+        settings.model_lounge_orders = True
     if args.viewer_pace:
         settings.viewer_pace = True
     if args.stage_delay is not None:
@@ -322,8 +328,15 @@ def _sleep_ms(milliseconds):
 
 def run_headless(game, settings):
     """Drive the same engine as the GUI for OBS-only 24/7 operation."""
+    from side_tables import run_side_table
+
+    def publish_side_table(frame):
+        with game._lock:
+            game.side_table = frame
+
     safe_print("Headless OBS runner active. Press Ctrl+C to stop.")
     while True:
+        ordered = False
         try:
             game.play_pre_flop()
             if _remaining_players(game) > 1:
@@ -337,6 +350,8 @@ def run_headless(game, settings):
                 game.play_river()
             _sleep_ms(settings.stage_delay_ms)
             game.determine_winner()
+            if game.model_lounge_orders:
+                ordered = game.run_rail_choice()
         except KeyboardInterrupt:
             raise
         except Exception as exc:
@@ -344,7 +359,13 @@ def run_headless(game, settings):
 
         if not settings.continuous_play:
             return 0
-        _sleep_ms(settings.between_tournaments_delay_ms if game.tournament_complete else settings.between_hands_delay_ms)
+        delay = settings.between_tournaments_delay_ms if game.tournament_complete else settings.between_hands_delay_ms
+        if settings.side_tables_3d and settings.table_size == 4:
+            # Finish Mira-7’s delivery before a side-room cut can take the camera.
+            if ordered:
+                _sleep_ms(4100)
+            run_side_table(game, publish_side_table, time.sleep)
+        _sleep_ms(max(delay, 4100) if ordered and not settings.side_tables_3d else delay)
 
 
 def main(argv=None):
@@ -388,7 +409,8 @@ def main(argv=None):
         casino_bumper_responsible_label=settings.casino_bumper_responsible_label,
         casino_bumper_frequency=settings.casino_bumper_frequency,
         casino_bumper_style=settings.casino_bumper_style,
-        casino_program_enabled=settings.casino_program_enabled,
+        casino_program_enabled=settings.casino_program_enabled
+        and not (settings.side_tables_3d and settings.headless and settings.table_size == 4),
         casino_program_starting_bankroll=settings.casino_program_starting_bankroll,
         casino_program_unit=settings.casino_program_unit,
         casino_program_blocks=settings.casino_program_blocks,
@@ -404,6 +426,7 @@ def main(argv=None):
         action_delay_ms=settings.action_delay_ms,
         deal_delay_ms=settings.deal_delay_ms,
         viewer_pace=settings.viewer_pace,
+        model_lounge_orders=settings.model_lounge_orders and settings.headless,
     )
     game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
     game.build_info["overlay_port"] = int(settings.overlay_port)
