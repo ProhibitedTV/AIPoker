@@ -259,6 +259,7 @@ var blackjack_cards: Array[Array] = []
 var blackjack_totals: Array[Label3D] = []
 var blackjack_showing := false
 var blackjack_cards_key := ""
+var roulette: Node3D
 var baccarat_cards: Array[Array] = []
 var baccarat_totals: Array[Label3D] = []
 var baccarat_pick_rings: Array[MeshInstance3D] = []
@@ -279,6 +280,11 @@ func _build_side_tables() -> void:
 	var baccarat_spot := CasinoFloor.BACCARAT
 	_cam("side_baccarat", baccarat_spot + Vector3(-0.19, 2.56, 1.09), baccarat_spot + Vector3(0, 0.82, 0.02), 42)
 	_build_baccarat_table(baccarat_spot)
+	var RouletteSet = preload("res://roulette_set.gd")
+	roulette = RouletteSet.new()
+	roulette.position = RouletteSet.LOCATION
+	add_child(roulette)
+	_cam("side_roulette", roulette.position + Vector3(-0.10, 2.67, 1.14), roulette.position + Vector3(0, 1.0, 0), 51)
 
 func _build_blackjack_cards(spot: Vector3) -> void:
 	for lane in range(2):
@@ -458,7 +464,7 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if shot not in ["side_slots", "side_liars_dice", "side_blackjack", "side_baccarat"]:
+	if shot not in ["side_slots", "side_liars_dice", "side_blackjack", "side_baccarat", "side_roulette"]:
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
@@ -503,6 +509,8 @@ func _render_dice(frame: Dictionary) -> void:
 	captions.hide()
 
 func _render_side(shot: String, now: int) -> void:
+	if shot != "side_roulette":
+		roulette.clear()
 	if shot != "side_blackjack":
 		_blackjack_clear()
 	if shot != "side_liars_dice":
@@ -532,6 +540,13 @@ func _render_side(shot: String, now: int) -> void:
 		captions.hide()
 		return
 	casino_floor.show_orbit(false, [], false, now)
+	if shot == "side_roulette":
+		var frame: Dictionary = state["side_table"]
+		score_line.text = "ROULETTE / " + NAMES[int(frame["seat"])]
+		shot_line.text = roulette.present(frame, now)
+		action_line.hide()
+		captions.hide()
+		return
 	if shot == "side_liars_dice":
 		_render_dice(state["side_table"])
 		return
@@ -1634,6 +1649,22 @@ func _side_smoke() -> void:
 	_select(8500)
 	assert(cameras["wide"].current and not dice_booth.dice[0].visible and not dice_booth.matches[1].visible)
 	live = false
+	sample["side_table"] = {"hand":1, "seat":0, "game":"roulette", "note":"spin",
+		"pick":"red", "number":32, "settled":false}
+	_apply(sample, 8600)
+	assert(cameras["side_roulette"].current and roulette.landed == -1 and roulette.result.text.is_empty())
+	var before: Vector3 = roulette.ball.position
+	_select(8900)
+	assert(roulette.ball.position.distance_to(before) > 0.05)
+	sample["side_table"].merge({"note":"win","color":"red","delta":10,"settled":true}, true)
+	# Round-trip JSON numbers, which arrive in Godot as floats on HTTP.
+	var wire: Dictionary = JSON.parse_string(JSON.stringify(sample))
+	_apply(wire, 9100)
+	assert(roulette.landed == 32 and roulette.ball.visible and shot_line.text == "32 / RED / WIN / +10 CHIPS")
+	live = true
+	_select(11700)
+	assert(cameras["wide"].current and not roulette.ball.visible and roulette.result.text.is_empty())
+	live = false
 	state = {}
 	deal = DealTimeline.new()
 	director = Director.new()
@@ -1777,6 +1808,14 @@ func _capture(spec: String) -> void:
 			game["side_table"].merge({"note":"left_card","settled":false}, true)
 			game["side_table"].erase("winning_side")
 			game["side_table"].erase("delta")
+	elif target == "side_roulette":
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		game["side_table"] = {"hand":game["hand_number"],"seat":0,"game":"roulette",
+			"note":"win","pick":"red","number":32,"color":"red","delta":10,"settled":true}
+		if "--roulette-spin" in OS.get_cmdline_user_args():
+			game["side_table"] = {"hand":game["hand_number"],"seat":0,"game":"roulette",
+				"note":"spin","pick":"red","settled":false}
 	elif target == "side_liars_dice":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
