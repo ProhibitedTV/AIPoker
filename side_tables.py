@@ -280,14 +280,18 @@ def run_side_table(game, publish, wait, provider=request_choice):
     if not still_settled():
         return False
     # Only measured seat/destination pairs use physical travel.
-    travel_flag = {("slots", 0): "orbit_travel", ("blackjack", 1): "blackjack_travel"}.get((game_name, player.seat)) if len(game.players) == 4 else None
-    travel = travel_flag is not None
+    trip = {("slots", 0): ("orbit_travel", 14.0),
+            ("blackjack", 1): ("blackjack_travel", 14.0),
+            ("baccarat", 2): ("baccarat_travel", 21.0),
+            ("roulette", 3): ("roulette_travel", 24.0)}.get((game_name, player.seat)) if len(game.players) == 4 else None
+    travel = trip is not None
+    travel_flag, travel_seconds = trip if travel else (None, 0.0)
 
     def walk(note):
         publish({"hand": hand, "game": game_name, "seat": player.seat, "note": note,
                  travel_flag: True, "walk_started_ms": time_ns() // 1_000_000,
-                 "walk_ms": round(ORBIT_TRAVEL_SECONDS * 1000)})
-        wait(ORBIT_TRAVEL_SECONDS)
+                 "walk_ms": round(travel_seconds * 1000)})
+        wait(travel_seconds)
 
     try:
         if travel:

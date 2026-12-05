@@ -416,3 +416,26 @@ def test_vega_blackjack_round_walks_and_returns_without_touching_poker():
         assert [p.chips for p in game.players] == before
     finally:
         game.close()
+
+
+def test_rear_seats_have_independent_measured_travel_and_preserve_poker():
+    for seat, table, flag, seconds, choice in (
+        (2, "baccarat", "baccarat_travel", 21.0, "player"),
+        (3, "roulette", "roulette_travel", 24.0, "red"),
+    ):
+        game = cast()
+        try:
+            game.hand_number, game.stage = seat + 1, "Showdown"
+            before = [p.chips for p in game.players]
+            frames, waits = [], []
+            def decide(_model, _persona, phase, _context, _allowed):
+                return {"choose_table": table, "table_vote": "move", table: choice}[phase]
+            assert run_side_table(game, frames.append, waits.append, decide)
+            assert frames[2]["note"] == "walk_out" and frames[2]["seat"] == seat
+            assert all(f["game"] == table and f[flag] for f in frames[2:-1])
+            assert frames[2]["walk_ms"] == round(seconds*1000)
+            assert frames[-3]["settled"] and frames[-2]["note"] == "walk_back"
+            assert waits.count(seconds) == 2 and frames[-1] is None
+            assert [p.chips for p in game.players] == before
+        finally:
+            game.close()

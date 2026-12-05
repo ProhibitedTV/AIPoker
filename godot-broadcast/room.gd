@@ -49,6 +49,11 @@ var orbit_walk := OrbitWalk.new()
 var orbit_home: Transform3D
 var vega_walk := OrbitWalk.new()
 var vega_home: Transform3D
+var travel_paths: Array = []
+var travel_homes: Array[Transform3D] = []
+const TRAVEL_GAMES := ["slots","blackjack","baccarat","roulette"]
+const TRAVEL_FLAGS := ["orbit_travel","blackjack_travel","baccarat_travel","roulette_travel"]
+const TRAVEL_MS := [14000,14000,21000,24000]
 var orbit_contact: MeshInstance3D
 var orbit_walk_shot := false
 var side_hud_was_visible := false
@@ -362,6 +367,21 @@ func _build_side_tables() -> void:
 	vega_walk.build(vega_home.origin, venue.game_route("blackjack"),
 		[Vector3(2.50,0,2.23),Vector3(2.50,0,3.10),Vector3(0,0,4.30)],
 		venue.GAME_APPROACHES["blackjack"])
+	travel_paths = [orbit_walk,vega_walk]
+	travel_homes = [orbit_home,vega_home]
+	for seat in [2,3]:
+		var actor := cast_players[seat]
+		var home := actor.transform
+		var sign_x := signf(home.origin.x)
+		actor.chair.reparent(self,true)
+		var path := OrbitWalk.new()
+		var game: String = TRAVEL_GAMES[seat]
+		path.build(home.origin,venue.game_route(game),
+			[Vector3(sign_x*2.50,0,-1.20),Vector3(sign_x*3.16,0,-1.20),
+			Vector3(sign_x*3.16,0,3.10),Vector3(0,0,4.30)],
+			venue.GAME_APPROACHES[game])
+		travel_paths.append(path)
+		travel_homes.append(home)
 	_cam("orbit_walk", Vector3(0,2.1,6.5), Vector3(0,1.2,3.5), 59)
 	var floor_shadow := PlaneMesh.new()
 	floor_shadow.size = Vector2(1.06,1.32)
@@ -591,34 +611,36 @@ func _orbit_travel(side: String, now: int) -> bool:
 	var raw: Variant = state.get("side_table")
 	var seat := -1
 	if raw is Dictionary:
-		if side == "side_slots" and raw.get("seat") == 0 and raw.get("orbit_travel") == true:
-			seat = 0
-		elif side == "side_blackjack" and raw.get("seat") == 1 and raw.get("blackjack_travel") == true:
-			seat = 1
-	for i in range(2):
+		for i in range(TRAVEL_GAMES.size()):
+			if side == "side_"+TRAVEL_GAMES[i] and raw.get("seat") == i and raw.get(TRAVEL_FLAGS[i]) == true:
+				seat = i
+				break
+	for i in range(travel_paths.size()):
 		if i != seat and cast_players[i].traveling:
-			cast_players[i].transform = orbit_home if i == 0 else vega_home
+			cast_players[i].transform = travel_homes[i]
 			cast_players[i].reset_orbit_stride()
 	if seat < 0:
 		orbit_walk_key = ""
 		orbit_contact.hide()
 		return false
 	var walker := cast_players[seat]
-	var home := orbit_home if seat == 0 else vega_home
-	var road := orbit_walk if seat == 0 else vega_walk
+	var home: Transform3D = travel_homes[seat]
+	var road: RefCounted = travel_paths[seat]
+	var duration_ms: int = TRAVEL_MS[seat]
+	var full_seconds := float(duration_ms)*0.001
 	var note := str(raw.get("note", ""))
 	var walking := note in ["walk_out", "walk_back"]
 	var returning := note == "walk_back"
 	var home_direction := -home.basis.z
 	var end_direction := Vector3.FORWARD
-	var distance := road.length
+	var distance: float = road.length
 	var stand := 1.0
 	var moving := 0.0
 	var direction := end_direction
 	if walking:
 		var stamp: Variant = raw.get("walk_started_ms")
 		var duration := _display_count(raw.get("walk_ms"))
-		if not duration.is_valid_int() or duration.to_int() != 14000 or not (stamp is float or stamp is int) or not is_finite(float(stamp)):
+		if not duration.is_valid_int() or duration.to_int() != duration_ms or not (stamp is float or stamp is int) or not is_finite(float(stamp)):
 			if walker.traveling:
 				walker.transform = home
 				walker.reset_orbit_stride()
@@ -628,22 +650,22 @@ func _orbit_travel(side: String, now: int) -> bool:
 		var key := "%s/%s/%s/%s/%s" % [state.get("spectator_session"), state.get("hand_number"), seat, note, stamp]
 		if key != orbit_walk_key:
 			orbit_walk_key = key
-			var transport_ms := clampi(roundi(Time.get_unix_time_from_system()*1000.0-float(stamp)),0,14000) if live else 0
+			var transport_ms := clampi(roundi(Time.get_unix_time_from_system()*1000.0-float(stamp)),0,duration_ms) if live else 0
 			orbit_walk_first = now - transport_ms
-		var seconds := clampf(float(now-orbit_walk_first)*0.001,0.0,14.0)
-		var progress := clampf((seconds-0.70)/12.55,0.0,1.0)
+		var seconds := clampf(float(now-orbit_walk_first)*0.001,0.0,full_seconds)
+		var progress := clampf((seconds-0.70)/(full_seconds-1.45),0.0,1.0)
 		# A short acceleration/deceleration at each end keeps feet from
 		# cycling at full stride while the actor is standing or sitting.
 		var eased := progress + 0.045*sin(-progress*TAU)
-		var traveled := road.length*eased
+		var traveled: float = road.length*eased
 		distance = road.length-traveled if returning else traveled
-		stand = smoothstep(0.0,0.78,seconds) if not returning else 1.0-smoothstep(13.16,14.0,seconds)
+		stand = smoothstep(0.0,0.78,seconds) if not returning else 1.0-smoothstep(full_seconds-0.84,full_seconds,seconds)
 		moving = smoothstep(0.0,0.09,progress)*(1.0-smoothstep(0.91,1.0,progress))
 		direction = road.heading(distance,returning)
 		var start_dir := end_direction if returning else home_direction
 		var finish_dir := home_direction if returning else end_direction
 		direction = _walk_turn(start_dir,direction,smoothstep(0.25,1.3,seconds))
-		direction = _walk_turn(direction,finish_dir,smoothstep(12.6,13.75,seconds))
+		direction = _walk_turn(direction,finish_dir,smoothstep(full_seconds-1.4,full_seconds-0.25,seconds))
 	walker.position = road.point(distance)
 	walker.look_at(walker.position+direction)
 	walker.pose_orbit_stride(road.length-distance if returning else distance, stand, moving)
@@ -652,7 +674,7 @@ func _orbit_travel(side: String, now: int) -> bool:
 	orbit_contact.visible = stand > 0.42
 	if walking:
 		# Follow travel direction (not the turn in place at either end).
-		var forward := road.heading(distance,returning)
+		var forward: Vector3 = road.heading(distance,returning)
 		var shoulder := forward.cross(Vector3.UP)
 		var cam: Camera3D = cameras["orbit_walk"]
 		cam.position = walker.position-forward*2.05+shoulder*0.43+Vector3.UP*2.08
@@ -837,9 +859,10 @@ func _select(now: int) -> void:
 		shot_line.text = ("%d / %d FOR THE MOVE   /   " % [vote["move"],vote["eligible"]]) + ("APPROVED" if vote["passed"] else "STAY AT HOLD’EM")
 		action_line.hide()
 	elif orbit_walk_shot:
-		var orbit: bool = state["side_table"]["game"] == "slots"
-		score_line.text = "ATLAS   /   ORBIT ARCADE" if orbit else "VEGA   /   BLACKJACK"
-		shot_line.text = "RETURNING TO HOLD’EM" if state["side_table"]["note"] == "walk_back" else ("WALKING TO THE ARCADE" if orbit else "WALKING TO BLACKJACK")
+		var destination: String = VOTE_TABLES[state["side_table"]["game"]]
+		var seat: int = int(state["side_table"]["seat"])
+		score_line.text = NAMES[seat] + "   /   " + destination
+		shot_line.text = "RETURNING TO HOLD’EM" if state["side_table"]["note"] == "walk_back" else ("WALKING TO THE ARCADE" if seat == 0 else "WALKING TO " + destination)
 		action_line.hide()
 	# Don't make a new idle banter cue compete with a deal or executed action.
 	var talk_seat := table_actor if action_line.text.ends_with(" ON TURN") else -1
@@ -1595,6 +1618,7 @@ func _smoke() -> void:
 	_side_smoke()
 	_orbit_walk_smoke()
 	_vega_walk_smoke()
+	_rear_walk_smoke()
 	_body_fit_smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
@@ -2136,6 +2160,59 @@ func _vega_walk_smoke() -> void:
 	director = Director.new()
 	print("VEGA WALK SMOKE PASS: measured route, fixed chair, isolated actor and stale recovery")
 
+func _rear_walk_smoke() -> void:
+	# Rear-seat departure passes the club furniture rather than traversing
+	# the table. Sample the modelled table, other chairs and bar footprint.
+	var bar := Rect2(-5.02,-2.68,2.40,0.70)
+	for seat in [2,3]:
+		var road: RefCounted = travel_paths[seat]
+		var home: Transform3D = travel_homes[seat]
+		var duration: int = TRAVEL_MS[seat]
+		var actor := cast_players[seat]
+		var chair := actor.chair.global_transform
+		assert(road.length > 15.0 and road.length < 32.0)
+		for i in range(1,road.road.size()):
+			for j in range(81):
+				var p: Vector3 = road.road[i-1].lerp(road.road[i],float(j)/80.0)
+				var spot := Vector2(p.x,p.z)
+				assert(not bar.grow(0.29).has_point(spot))
+				for wall: Rect2 in venue.walls:
+					assert(not wall.grow(0.29).has_point(spot))
+				for solid: Rect2 in casino_floor.solids:
+					assert(not solid.grow(0.29).has_point(spot))
+				for other in range(4):
+					if other != seat:
+						var center: Vector3 = travel_homes[other].origin
+						assert(spot.distance_to(Vector2(center.x,center.z)) > 0.75)
+				if i > 1:
+					assert(Vector2(p.x/2.92,p.z/1.82).length_squared() > 1.0)
+		var sample := _fixture()
+		sample["stage"] = "Showdown"
+		sample["next_to_act"] = null
+		var game: String = TRAVEL_GAMES[seat]
+		sample["side_table"] = {"hand":1,"game":game,"seat":seat,"note":"walk_out",
+			TRAVEL_FLAGS[seat]:true,"walk_started_ms":1,"walk_ms":duration}
+		_apply(sample,2000)
+		assert(cameras["orbit_walk"].current and actor.position.is_equal_approx(home.origin))
+		_select(2000+duration/2)
+		assert(actor.position.distance_to(home.origin)>5.0 and actor.chair.global_transform.is_equal_approx(chair))
+		assert(not pockets[seat][0].visible and orbit_contact.visible)
+		sample["side_table"].merge({"note":"spin" if seat == 3 else "player","pick":"red" if seat == 3 else "player","left":[],"right":[]},true)
+		_apply(sample,3000+duration)
+		assert(actor.position.is_equal_approx(venue.GAME_APPROACHES[game]) and cameras["side_"+game].current)
+		sample["side_table"].merge({"note":"walk_back","walk_started_ms":2},true)
+		_apply(sample,5000+duration)
+		_select(5000+duration*2)
+		assert(actor.position.is_equal_approx(home.origin) and actor.traveling)
+		live = true
+		_select(8500+duration*2)
+		assert(not actor.traveling and not orbit_contact.visible and actor.transform.is_equal_approx(home))
+		live = false
+		state = {}
+		deal = DealTimeline.new()
+		director = Director.new()
+	print("REAR WALK SMOKE PASS: Nova and Echo, clear sampled paths, fixed chairs and stale recovery")
+
 func _lounge_smoke() -> void:
 	for seat in range(4):
 		for sample in range(41):
@@ -2281,7 +2358,13 @@ func _capture(spec: String) -> void:
 	if target == "orbit_walk":
 		game["stage"] = "Showdown"
 		game["next_to_act"] = null
-		if "--vega-walk" in OS.get_cmdline_user_args():
+		if "--nova-walk" in OS.get_cmdline_user_args():
+			game["side_table"] = {"hand":1,"game":"baccarat","seat":2,"note":"walk_out",
+				"baccarat_travel":true,"walk_started_ms":1,"walk_ms":21000}
+		elif "--echo-walk" in OS.get_cmdline_user_args():
+			game["side_table"] = {"hand":1,"game":"roulette","seat":3,"note":"walk_out",
+				"roulette_travel":true,"walk_started_ms":1,"walk_ms":24000}
+		elif "--vega-walk" in OS.get_cmdline_user_args():
 			game["side_table"] = {"hand":1, "game":"blackjack", "seat":1, "note":"walk_out",
 				"blackjack_travel":true, "walk_started_ms":1, "walk_ms":14000}
 		else:
@@ -2410,7 +2493,9 @@ func _capture(spec: String) -> void:
 		_start_chip_move(glove)
 		cast_players[glove].transfer = 0.7
 	elif target == "orbit_walk":
-		_select(9400 if "--orbit-walk-entry" in OS.get_cmdline_user_args() else 6400)
+		var duration: int = int(game["side_table"]["walk_ms"])
+		var entry := "--orbit-walk-entry" in OS.get_cmdline_user_args()
+		_select(roundi(float(duration)*(0.67 if entry else 0.46)))
 	elif target == "side_slots":
 		_select(360)
 	elif target != "wide":
