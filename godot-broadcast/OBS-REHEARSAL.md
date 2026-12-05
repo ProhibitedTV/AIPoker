@@ -7,17 +7,13 @@ AI player or banter model.
 
 ## Set up the scene
 
-1. Start the poker engine with its local spectator overlay server enabled.
-   Run `godot --path godot-broadcast -- --live` from the repository root.
+1. Start both the four-seat engine and Godot with
+   `python scripts/start_rainline.py` from the repository root. Use
+   `--model-lounge-orders --3d-side-tables` to rehearse the full casino.
    Confirm the title says **Rainline Room** and does not stay on **Feed Paused**.
-   Use four seats and the audience pacing profile. The game gives each turn
-   a read before it requests a decision, lets the cards land before betting
-   resumes, and holds big wagers long enough for the chip motion:
-   ```text
-   python main.py --headless --continuous-play --viewer-pace --players 4 --overlay-port 8765 --stage-delay 0.6 --hand-delay 4 --no-variety-rotation --no-casino-program --mute --no-voice-clips
-   ```
-   Review your existing config first: the spectator host must remain
-   `127.0.0.1`. The OBS scene captures the Godot window, not that endpoint.
+   The launcher checks only the local spectator feed, never OBS or audio.
+   For the restart test, use the [two-terminal commands](../README.md#start-the-3d-broadcast)
+   to leave Godot running when you stop and restart the engine.
 2. In OBS, create a fresh scene collection. On Windows try **Game Capture →
    Capture specific window** and target Rainline Room. If that is blank, try
    **Window Capture** for that window. Do not select an entire desktop that

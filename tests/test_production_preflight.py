@@ -74,3 +74,35 @@ def test_live_preflight_checks_overlay_endpoints():
 def test_live_preflight_strict_schema_marks_stale_servers():
     checks = preflight.check_live_server("http://127.0.0.1:1", strict_live_schema=True)
     assert statuses(checks)["live.server"] == "fail"
+
+
+def test_rainline_preflight_distinguishes_the_matching_engine_from_legacy():
+    game = PokerGame(4, auto_restore=False)
+    game.build_info.update(broadcast_mode="rainline_3d", feed_owner_pid=777)
+    server = OverlayServer(game, port=0, legacy_viewer_enabled=False).start()
+    try:
+        base = f"http://127.0.0.1:{server.port}"
+        checks = statuses(preflight.check_rainline_feed(base, expected_pid=777))
+        wrong_owner = statuses(preflight.check_rainline_feed(base, expected_pid=778))
+        legacy = statuses(preflight.check_live_server(base))
+    finally:
+        server.close()
+        game.close()
+    assert checks["live.rainline_mode"] == "pass"
+    assert checks["live.browser_off"] == "pass"
+    assert checks["live.feed_owner"] == "pass"
+    assert checks["live.seats"] == "pass"
+    assert wrong_owner["live.feed_owner"] == "fail"
+    assert legacy["live.server"] == "fail"
+
+
+def test_legacy_feed_does_not_pass_rainline_preflight():
+    game = PokerGame(4, auto_restore=False)
+    server = OverlayServer(game, port=0).start()
+    try:
+        checks = statuses(preflight.check_rainline_feed(f"http://127.0.0.1:{server.port}"))
+    finally:
+        server.close()
+        game.close()
+    assert checks["live.rainline_mode"] == "fail"
+    assert checks["live.browser_off"] == "fail"
