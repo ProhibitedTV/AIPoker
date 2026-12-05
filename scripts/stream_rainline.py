@@ -10,8 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def prepare(root, model, fps, godot, *, unattended=False):
+def prepare(root, model, fps, godot, *, unattended=False, casino_rehearsal=False):
     from settings import AppSettings, default_profiles
+
+    if unattended and casino_rehearsal:
+        raise ValueError("Choose either the Hold’em pilot or the full-casino rehearsal")
+    isolated = unattended or casino_rehearsal
 
     # Keep the original profile and checkpoint intact, and never reuse
     # telemetry or configuration files belonging to a previous session.
@@ -20,19 +24,21 @@ def prepare(root, model, fps, godot, *, unattended=False):
     telemetry = root / "artifacts" / f"rainline-stream-{run_id}.jsonl"
     # Public rehearsals use known settings and fresh state, never personal
     # overlays, custom audio tools, display names, or old commentary.
-    settings = AppSettings() if unattended else AppSettings.load(root / "config.json")
+    settings = AppSettings() if isolated else AppSettings.load(root / "config.json")
     settings.player_profiles = default_profiles()[:4]
     for profile in settings.player_profiles:
         profile["model"] = model
     settings.allow_multiple_instances = False
     settings.start_paused = False
     settings.ai_lounge_enabled = not unattended
-    if unattended:
+    if isolated:
         run_dir = root / "data" / f"rainline-session-{run_id}"
         run_dir.mkdir(parents=True, exist_ok=False)
         settings.checkpoint_path = str(run_dir / "checkpoint.json")
         settings.hand_history_path = str(run_dir / "hands.jsonl")
         settings.stats_path = str(run_dir / "leaderboard.json")
+        settings.voice_clip_cache_path = str(run_dir / "voice")
+        settings.audio_cache_path = str(run_dir / "audio")
         settings.allow_model_table_talk = False
         settings.variety_rotation_enabled = False
         settings.casino_bumpers_enabled = False
@@ -58,8 +64,11 @@ def main(argv=None):
     parser.add_argument("--model", default="qwen2.5:7b")
     parser.add_argument("--fps", type=int, choices=(30, 60), default=30)
     parser.add_argument("--godot")
-    parser.add_argument("--unattended", action="store_true",
-                        help="Start isolated Hold'em with authored captions only; does not supervise or start OBS.")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--unattended", action="store_true",
+                         help="Start isolated Hold'em with authored captions only; does not supervise or start OBS.")
+    profile.add_argument("--casino-rehearsal", action="store_true",
+                         help="Start an isolated full-casino session for local recording. Never starts OBS.")
     args = parser.parse_args(argv)
     os.chdir(ROOT)
     portable = Path.home() / "Downloads/Godot472/Godot_v4.7.2-stable_win64_console.exe"
@@ -97,10 +106,13 @@ def main(argv=None):
             reply.raise_for_status()
             if not reply.json().get("message", {}).get("content", "").strip():
                 raise ValueError("Empty model response")
-        launch_args = prepare(ROOT, args.model, args.fps, godot, unattended=args.unattended)
+        launch_args = prepare(ROOT, args.model, args.fps, godot, unattended=args.unattended,
+                              casino_rehearsal=args.casino_rehearsal)
     except (requests.RequestException, OSError, ValueError, TypeError, AttributeError) as exc:
         print(f"Stream setup failed: {exc}", file=sys.stderr)
         return 2
+    if args.casino_rehearsal:
+        print("Full-casino rehearsal: record locally in OBS. Do not start streaming.", flush=True)
     print("Telemetry: " + launch_args[-1], flush=True)
     from scripts import start_rainline
     return start_rainline.main(launch_args)

@@ -29,13 +29,38 @@ Both profiles default to a 30 FPS cap. Start there if the GPU also runs OBS and 
 
 ## 3. Rehearse optional side games
 
-Once Hold’em is stable, start a separate session with the opt-in side games and drink orders:
+Once Hold’em is stable, run a separate full-casino session with Ollama running:
 
 ```sh
-python scripts/start_rainline.py --model-lounge-orders --3d-side-tables
+python scripts/stream_rainline.py --casino-rehearsal
 ```
 
-After a settled Hold’em hand, a strict majority of eligible seats must vote to move. A successful vote does not force the chosen model to participate. If a move happens, check that the side-game result is readable and the camera returns to Hold’em. A short rehearsal is not proof that an unattended stream is ready.
+This launches the 1080p Forward+ viewer at 30 FPS with native sound and
+local Ollama decisions. It enables model drink orders and the seven native side
+games without loading your personal config, stakes, checkpoint, or saved results.
+Free-text model commentary stays off; gameplay choices still come from Ollama.
+The launcher never starts OBS or Twitch.
+
+1. **Record locally.** In OBS, capture just the Godot window and its audio.
+   Leave the stream off. Record at least 30 minutes on the machine that will
+   actually run Godot, Ollama, and OBS together.
+2. **Check coverage.** Watch a Hold’em showdown and a complete side game,
+   including the move out and the return to Hold’em. For the dice and roulette
+   update, check a Craps roll, a Sic Bo roll, and a roulette spin: each result
+   must stay off-screen until the dice or ball settle. A strict majority of
+   eligible seats must vote to move; the rehearsal does not force a switch.
+   If a game never comes up, its live-model recording check is still pending.
+3. **Review the recording and load.** Look for a black or frozen source, audio
+   dropouts, and unreadable result text. Check OBS Stats for rendering and
+   encoding lag, and watch GPU memory on the production machine. Run the
+   timing summary against the new telemetry path printed at launch:
+
+   ```sh
+   python scripts/summarize_rainline_telemetry.py "<telemetry path>" --min-seconds 1800
+   ```
+
+The timing summary measures Godot, not OBS capture quality or Twitch playback.
+A short or incomplete recording does not qualify the full casino for unattended use.
 
 ## 4. Rehearse the Hold’em broadcast profile
 

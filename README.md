@@ -70,11 +70,11 @@ For a supervised preview of local-model drink orders and the side games,
 start the engine with:
 
 ```sh
-python scripts/start_rainline.py --model-lounge-orders --3d-side-tables
+python scripts/stream_rainline.py --casino-rehearsal
 ```
 
-Without these flags the standard 3D broadcast stays on Hold’em. See the
-[combined recording checklist](godot-broadcast/README.md#combined-rehearsal-rail-orders-and-3d-side-games)
+The rehearsal uses a fresh profile and never starts OBS or Twitch. Standard
+3D stays on Hold’em. See the [recording checklist](docs/obs-3d.md#3-rehearse-optional-side-games)
 before running the extra games unattended.
 
 ## Legacy 2D viewer
