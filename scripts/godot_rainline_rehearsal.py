@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from game import PokerGame
 from main import run_headless
 from overlay_server import OverlayServer
+from physical_dice import GodotDiceRoller
 from settings import default_profiles
 from side_tables import run_side_table
 from scripts.summarize_rainline_telemetry import summarize
@@ -94,7 +95,7 @@ def main(argv=None):
             return False
         return offer_rail(lambda *_: '{"action":"order_drink"}')
 
-    def side(game, publish, wait):
+    def side(game, publish, wait, *, dice_roller=None):
         if game.hand_number > len(GAMES):
             return False
         key = GAMES[game.hand_number - 1]
@@ -112,7 +113,7 @@ def main(argv=None):
         def interruptible_wait(seconds):
             if stop.wait(seconds):
                 raise KeyboardInterrupt
-        return run_side_table(game, publish, interruptible_wait, decision)
+        return run_side_table(game, publish, interruptible_wait, decision, dice_roller=GodotDiceRoller(godot))
 
     def drive():
         try:
@@ -192,7 +193,9 @@ def main(argv=None):
                         expect("orbit_control hand=1 fresh=true ranks=0", timeout=32)
                         # The activation shot is not a result or a spin reveal.
                     expect(f"side_{key} hand={hand} fresh=true", timeout=32 if hand <= 4 else 15)
-                    expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=35 if key == "craps" else 15)
+                    if key in ("craps", "sic_bo"):
+                        expect("PHYSICAL DICE IN MOTION")
+                    expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=65 if key == "craps" else 15)
                     if hand <= 4:
                         expect("RETURNING TO HOLD’EM")
                 expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}", timeout=30 if full_poker else 15)

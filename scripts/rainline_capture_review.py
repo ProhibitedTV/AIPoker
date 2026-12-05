@@ -11,7 +11,11 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from physical_dice import GodotDiceRoller
 
 SHOTS = ("wide", "pocket0", "cast0", "cast1", "cast2", "cast3", "bar", "service1")
 SIDE_GAMES = (
@@ -89,6 +93,7 @@ def png_evidence(path):
 
 def capture(godot, project, output, shot, *, rtx=False):
     name, angle, flags = shot
+    motion_hash = None
     # A new temp directory prevents yesterday's file satisfying today's gate.
     with TemporaryDirectory(prefix=".capture-", dir=output) as scratch:
         fresh = Path(scratch) / (name + ".png")
@@ -97,6 +102,15 @@ def capture(godot, project, output, shot, *, rtx=False):
         if rtx:
             command += ["--rendering-method", "forward_plus", "--rendering-driver", "vulkan"]
         command += ["--", f"--capture={angle}:{fresh.resolve().as_posix()}", *flags]
+        if "--dice-pit-roll" in flags:
+            roller = GodotDiceRoller(godot, project=project)
+            motion = roller("craps" if angle == "side_craps" else "sic_bo", 717)
+            # Only release poses are passed into this in-flight visual fixture.
+            path = Path(scratch) / "throw.json"
+            payload = json.dumps({"frames": motion["frames"], "step_ms": motion["step_ms"]})
+            path.write_text(payload, encoding="utf-8")
+            motion_hash = hashlib.sha256(payload.encode()).hexdigest()
+            command.append(f"--dice-motion-file={path.resolve().as_posix()}")
         if rtx:
             command.extend(("--rtx-effects", "--require-venue-bake"))
         result = subprocess.run(command, capture_output=True, text=True, timeout=120 if rtx else 60)
@@ -117,7 +131,8 @@ def capture(godot, project, output, shot, *, rtx=False):
         evidence = png_evidence(fresh)
         fresh.replace(output / (name + ".png"))
     return {"name": name, "angle": angle, "flags": list(flags),
-            "file": name + ".png", **evidence}
+            "file": name + ".png", **evidence,
+            **({"physics_replay_sha256": motion_hash} if motion_hash else {})}
 
 
 def git_identity(project):

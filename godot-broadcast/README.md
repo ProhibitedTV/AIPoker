@@ -218,27 +218,36 @@ or `--capture=side_baccarat:/absolute/file.png`.
 ### European roulette (simulation-only)
 The side-game offer includes a single-zero wheel. One model chooses red, black,
 even, odd, a numbered pocket, or leave for one fixed ten fictional-chip round.
-The Python engine determines the outcome; the 3D rotor and ball are a timed
-visualization, not the RNG or a physical outcome simulation. The final pocket
-is not published until settlement. The scene returns to Hold'em and never
-changes poker stacks. The wheel sits in the east pit; cast travel remains
-separate work in #79.
+The Python rules still choose the pocket. The wheel and ball counter-rotate,
+then the ball slows, leaves the rim, and hops over bowl deflectors. The last
+part of the trajectory guides the ball into the rules-selected pocket; the
+physics does not select the roulette result. The ball and label finish settling
+before the final result is shown. The scene returns to Hold’em without changing
+poker stacks.
 
 Capture `--capture=side_roulette:/absolute/file.png` for a result or add
 `--roulette-spin` for the in-motion fixture. Verify an actual frame before
 visual acceptance; the native smoke tests only scene state.
 
 ### Dice pit: craps and Sic Bo
-Craps implements a single pass-line choice, come-out and point resolution.
-At eight unresolved rolls the fictional round is voided (no chip change),
-a documented show pacing limit rather than a standard casino rule. Sic Bo
-implements big/small and odd/even; any triple loses these picks. Both allow
-leaving, use a fixed ten fictional chips independent of poker, and publish
-only the current roll. The shared dice pit uses a covered animated chamber
-and face-up pip meshes, not an outcome-generating physics simulation.
-Capture `side_craps` or `side_sic_bo`, optionally with `--dice-pit-roll`.
-The physical set, character travel and full audiovisual review remain subject
-to native visual acceptance.
+Craps plays the pass line: the come-out roll resolves immediately or establishes
+a point, and that point stays active until the same total wins or seven loses.
+Sic Bo offers Small (4–10), Big (11–17), Odd and Even; a triple beats all four.
+These sessions use separate, non-persistent exhibition stakes.
+
+For both games a local, headless Godot process releases real rigid bodies, with
+collisions, spin and gravity. The spectator replays the sampled poses. In Craps,
+both dice must contact the far wall; Sic Bo shakes all three inside a compact,
+covered tray. The rules read the upper faces from the final rotations rather
+than asking the animation to land on a preselected number. An invalid or
+ambiguous throw is replayed and retried without advancing the point; repeated
+invalid throws end the segment without a result or chip transfer. A rules-only
+backend remains available for tests. The physical renderer is not an audited
+randomness source or a complete casino ruleset.
+
+Capture `side_craps` or `side_sic_bo` for result fixtures. For the actual
+collision path and all game handoffs, use `python scripts/godot_rainline_rehearsal.py`
+from the repository root.
 
 ### Connected multi-room venue
 The original poker club and Mira bar remain in place. A 2.7 m central concourse connects three enclosed rooms: the Pit (blackjack, baccarat, roulette, craps/Sic Bo), Orbit Arcade (the existing four cabinets, only Orbit playable), and Ghost Lounge (Liar’s Dice). The old lounge remains seating. Threshold routes are geometry-tested for all venues. Atlas-to-Orbit, Vega-to-blackjack, Nova-to-baccarat and Echo-to-roulette have animated trips. Dedicated room previews are in the `venue` capture suite. No additional live cameras are selected simultaneously.
