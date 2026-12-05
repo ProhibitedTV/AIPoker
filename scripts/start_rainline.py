@@ -30,6 +30,7 @@ def parse_args(argv=None):
                         help="Use Forward+ with restrained bloom and ambient occlusion (Vulkan GPU required)")
     parser.add_argument("--no-baked-venue", action="store_true",
                         help="Keep Forward+ effects but use live-only architectural lighting")
+    parser.add_argument("--native-audio", action="store_true", help="Enable synthesized spatial ambience and game cues in Godot")
     parser.add_argument("--recording-telemetry", type=Path, help="Write a new JSONL viewer timing log (no OBS or model contents)")
     parser.add_argument("--3d-side-tables", dest="side_tables", action="store_true")
     parser.add_argument("--model-lounge-orders", action="store_true")
@@ -58,6 +59,8 @@ def viewer_command(godot, args):
         command.append("--rtx-effects")
     if args.no_baked_venue:
         command.append("--no-baked-venue")
+    if args.native_audio:
+        command.append("--native-audio")
     if args.recording_telemetry is not None:
         command.append(f"--recording-telemetry={args.recording_telemetry.resolve()}")
     if not args.preview_720p:
