@@ -37,6 +37,19 @@ python scripts/start_rainline.py --model-lounge-orders --3d-side-tables
 
 After a settled Hold’em hand, a strict majority of eligible seats must vote to move. A successful vote does not force the chosen model to participate. If a move happens, check that the side-game result is readable and the camera returns to Hold’em. A short rehearsal is not proof that an unattended stream is ready.
 
+## 4. Rehearse the Hold’em broadcast profile
+
+```sh
+python scripts/stream_rainline.py --unattended
+```
+
+This launches a fresh 3D Hold’em session with real local Ollama decisions, native
+sound effects, and authored Godot captions. It does not inherit a personal
+profile or publish free-text model chatter. Side games and model drink orders
+are off in this profile. The flag does not start OBS, monitor the capture, or
+stop a live stream when the feed fails. Rehearse offline and verify a fail-safe
+stop separately before leaving a public stream running.
+
 ## Troubleshooting
 
 - **Feed looks stuck:** Check that this session owns port `8765`. The launcher will not replace another server. Run the preflight against the running feed:

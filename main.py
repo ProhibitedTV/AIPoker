@@ -499,6 +499,7 @@ def main(argv=None):
         deal_delay_ms=settings.deal_delay_ms,
         viewer_pace=settings.viewer_pace,
         model_lounge_orders=settings.model_lounge_orders and settings.headless,
+        allow_model_table_talk=settings.allow_model_table_talk,
     )
     game.build_info["runtime_mode"] = "headless" if settings.headless else "qt"
     if args.broadcast_3d:
