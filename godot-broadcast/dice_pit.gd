@@ -103,6 +103,8 @@ func clear() -> void:
 	shutter.hide()
 	title.text = "RAINLINE DICE PIT"
 	status.text = ""
+	status.position = Vector3(0,0.95,0.22)
+	status.pixel_size = 0.0017
 	cue.text = ""
 
 func present(frame: Dictionary, now: int) -> String:
@@ -125,10 +127,15 @@ func present(frame: Dictionary, now: int) -> String:
 				roll_at = now
 			shutter.rotation.y = float(now-roll_at)*0.006
 			shutter.position.y = 1.05 + 0.035*sin(float(now-roll_at)*0.018)
+		# Put the rolling caption beside the opaque chamber, not underneath it.
+		status.position = Vector3(0.59,0.95,0.07) if note == "roll" else Vector3(0,0.95,0.22)
+		status.pixel_size = 0.0011 if note == "roll" else 0.0017
 		status.text = "DICE IN MOTION" if note == "roll" else "READY"
 		return status.text + " / " + cue.text
 	roll_at = -1
 	shutter.hide()
+	status.position = Vector3(0,0.95,0.22)
+	status.pixel_size = 0.0017
 	var valid := _faces(frame.get("dice"), count)
 	var total := 0
 	for face in shown:

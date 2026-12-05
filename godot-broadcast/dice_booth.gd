@@ -41,10 +41,11 @@ func _ready() -> void:
 	var plaque := Label3D.new()
 	plaque.text = "BLUFF BOOTH  /  04"
 	plaque.font_size = 32
-	plaque.pixel_size = 0.00053
+	plaque.pixel_size = 0.00085
 	plaque.outline_size = 2
 	plaque.modulate = Color("#f3c890")
-	plaque.position = Vector3(0, 0.487, 0.192)
+	plaque.position = Vector3(0, 0.505, 0.22)
+	plaque.rotation_degrees.x = -90
 	add_child(plaque)
 	var die_mesh := Shell.chamfered(Vector3(0.038, 0.038, 0.038), 0.0045)
 	var pip_mesh := CylinderMesh.new()
@@ -83,7 +84,7 @@ func _ready() -> void:
 		cup_bands.append(band_ink)
 		var nameplate := Label3D.new()
 		nameplate.font_size = 28
-		nameplate.pixel_size = 0.00046
+		nameplate.pixel_size = 0.00075
 		nameplate.outline_size = 3
 		nameplate.modulate = SEAT_COLORS[side]
 		nameplate.rotation_degrees.x = -90
