@@ -56,6 +56,8 @@ In OBS, capture the Godot window as one 1920×1080 source. Start with a
 local recording. The 3D capture does not yet replace the legacy browser
 audio mixer or the optional voice pipeline.
 
+[3D OBS rehearsal guide](docs/obs-3d.md)
+
 [Godot preview, diagnostics, and capture commands](godot-broadcast/README.md)
 
 For a supervised preview of local-model drink orders and the side games,
