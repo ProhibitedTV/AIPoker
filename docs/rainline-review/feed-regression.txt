@@ -1,0 +1,57 @@
+FEED wide hand=0 fresh=false ranks=0 hud=[FEED PAUSED / TABLE CAM] cue=-1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 30] cue=3 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 30] cue=3 speaker=3 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   PRE-FLOP / POCKET CAM   /   ECHO   /   POT 30] cue=3 speaker=3 chip=-1 splash=0 impacts=0 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=0 impacts=0 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=1 impacts=0 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=2 impacts=0 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=2 impacts=1 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=3 impacts=1 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=3 impacts=2 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=4 impacts=2 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=5 impacts=3 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=5 impacts=4 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=3 splash=5 impacts=5 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=3 chip=-1 splash=5 impacts=5 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 150] cue=0 speaker=-1 chip=-1 splash=5 impacts=5 cameras=1
+FEED wager hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / CHIP CAM   /   ECHO   /   POT 270] cue=1 speaker=-1 chip=0 splash=5 impacts=5 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 270] cue=1 speaker=-1 chip=0 splash=5 impacts=5 cameras=1
+FEED pocket1 hand=1 fresh=true ranks=2 hud=[HAND 1   /   PRE-FLOP / POCKET CAM   /   VEGA   /   POT 270] cue=1 speaker=-1 chip=0 splash=5 impacts=5 cameras=1
+FEED pocket1 hand=1 fresh=true ranks=2 hud=[HAND 1   /   PRE-FLOP / POCKET CAM   /   VEGA   /   POT 270] cue=1 speaker=-1 chip=-1 splash=5 impacts=5 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 380] cue=2 speaker=-1 chip=1 splash=5 impacts=5 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 380] cue=2 speaker=2 chip=1 splash=5 impacts=5 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   PRE-FLOP / POCKET CAM   /   NOVA   /   POT 380] cue=2 speaker=2 chip=1 splash=5 impacts=5 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   PRE-FLOP / POCKET CAM   /   NOVA   /   POT 380] cue=2 speaker=2 chip=-1 splash=5 impacts=5 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   FLOP / TABLE CAM   /   POT 480] cue=1 speaker=-1 chip=2 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   FLOP / TABLE CAM   /   POT 480] cue=1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   FLOP / TABLE CAM   /   POT 480] cue=2 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   FLOP / POCKET CAM   /   NOVA   /   POT 480] cue=2 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   FLOP / POCKET CAM   /   ECHO   /   POT 480] cue=3 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   FLOP / POCKET CAM   /   ECHO   /   POT 480] cue=3 speaker=3 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket0 hand=1 fresh=true ranks=2 hud=[HAND 1   /   FLOP / POCKET CAM   /   ATLAS   /   POT 480] cue=0 speaker=3 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket0 hand=1 fresh=true ranks=2 hud=[HAND 1   /   FLOP / POCKET CAM   /   ATLAS   /   POT 480] cue=0 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED board hand=1 fresh=true ranks=0 hud=[HAND 1   /   FLOP / BOARD CAM   /   POT 480] cue=-1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED board hand=1 fresh=true ranks=0 hud=[HAND 1   /   TURN / BOARD CAM   /   POT 480] cue=1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED board hand=1 fresh=true ranks=0 hud=[HAND 1   /   TURN / BOARD CAM   /   POT 480] cue=1 speaker=1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket1 hand=1 fresh=true ranks=2 hud=[HAND 1   /   TURN / POCKET CAM   /   VEGA   /   POT 480] cue=1 speaker=1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   TURN / TABLE CAM   /   POT 480] cue=2 speaker=1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   TURN / POCKET CAM   /   NOVA   /   POT 480] cue=2 speaker=1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   TURN / POCKET CAM   /   NOVA   /   POT 480] cue=2 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   TURN / TABLE CAM   /   POT 480] cue=3 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   TURN / POCKET CAM   /   ECHO   /   POT 480] cue=3 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   TURN / TABLE CAM   /   POT 480] cue=0 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   TURN / TABLE CAM   /   POT 480] cue=0 speaker=0 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket0 hand=1 fresh=true ranks=2 hud=[HAND 1   /   TURN / POCKET CAM   /   ATLAS   /   POT 480] cue=0 speaker=0 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   RIVER / TABLE CAM   /   POT 480] cue=1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket1 hand=1 fresh=true ranks=2 hud=[HAND 1   /   RIVER / POCKET CAM   /   VEGA   /   POT 480] cue=1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   RIVER / POCKET CAM   /   NOVA   /   POT 480] cue=2 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket2 hand=1 fresh=true ranks=2 hud=[HAND 1   /   RIVER / POCKET CAM   /   NOVA   /   POT 480] cue=2 speaker=2 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   RIVER / POCKET CAM   /   ECHO   /   POT 480] cue=3 speaker=2 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   RIVER / POCKET CAM   /   ECHO   /   POT 480] cue=3 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket0 hand=1 fresh=true ranks=2 hud=[HAND 1   /   RIVER / POCKET CAM   /   ATLAS   /   POT 480] cue=0 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED showdown hand=1 fresh=true ranks=8 hud=[HAND 1   /   SHOWDOWN / SHOWDOWN CAM] cue=-1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=false ranks=0 hud=[FEED PAUSED / TABLE CAM] cue=-1 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 30] cue=3 speaker=-1 chip=-1 splash=0 impacts=0 cameras=1
+FEED wide hand=1 fresh=true ranks=0 hud=[HAND 1   /   PRE-FLOP / TABLE CAM   /   POT 30] cue=3 speaker=3 chip=-1 splash=0 impacts=0 cameras=1
+FEED pocket3 hand=1 fresh=true ranks=2 hud=[HAND 1   /   PRE-FLOP / POCKET CAM   /   ECHO   /   POT 30] cue=3 speaker=3 chip=-1 splash=0 impacts=0 cameras=1
+PASS: real raise and chip splash, one camera, card counts, outage and restart

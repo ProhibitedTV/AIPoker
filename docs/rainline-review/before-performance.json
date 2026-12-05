@@ -1,0 +1,213 @@
+{
+  "phase": "before",
+  "settings": {
+    "baseHeight": 1080,
+    "baseWidth": 1920,
+    "fpsDenominator": 1,
+    "fpsNumerator": 30,
+    "outputHeight": 1080,
+    "outputWidth": 1920
+  },
+  "version": "33.0.3",
+  "start": {
+    "activeFps": 30.000000300000007,
+    "availableDiskSpace": 8811.390625,
+    "averageFrameRenderTime": 0.821532,
+    "cpuUsage": 0.5735049673670343,
+    "memoryUsage": 330.6328125,
+    "outputSkippedFrames": 0,
+    "outputTotalFrames": 443,
+    "renderSkippedFrames": 224,
+    "renderTotalFrames": 5943,
+    "webSocketSessionIncomingMessages": 9,
+    "webSocketSessionOutgoingMessages": 9
+  },
+  "end": {
+    "activeFps": 30.000000300000007,
+    "availableDiskSpace": 8805.203125,
+    "averageFrameRenderTime": 0.789903,
+    "cpuUsage": 0.0,
+    "memoryUsage": 332.1484375,
+    "outputSkippedFrames": 142,
+    "outputTotalFrames": 2244,
+    "renderSkippedFrames": 338,
+    "renderTotalFrames": 7744,
+    "webSocketSessionIncomingMessages": 23,
+    "webSocketSessionOutgoingMessages": 23
+  },
+  "startRecord": {
+    "outputActive": true,
+    "outputBytes": 1592786,
+    "outputDuration": 14299,
+    "outputPaused": false,
+    "outputTimecode": "00:00:14.299"
+  },
+  "endRecord": {
+    "outputActive": true,
+    "outputBytes": 8096257,
+    "outputDuration": 74266,
+    "outputPaused": false,
+    "outputTimecode": "00:01:14.266"
+  },
+  "samples": [
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8811.390625,
+      "averageFrameRenderTime": 0.761151,
+      "cpuUsage": 0.2537973303377123,
+      "memoryUsage": 330.67578125,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 593,
+      "renderSkippedFrames": 224,
+      "renderTotalFrames": 6093,
+      "webSocketSessionIncomingMessages": 11,
+      "webSocketSessionOutgoingMessages": 11
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8806.046875,
+      "averageFrameRenderTime": 0.813538,
+      "cpuUsage": 0.33190383211884955,
+      "memoryUsage": 330.703125,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 743,
+      "renderSkippedFrames": 224,
+      "renderTotalFrames": 6243,
+      "webSocketSessionIncomingMessages": 12,
+      "webSocketSessionOutgoingMessages": 12
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8806.046875,
+      "averageFrameRenderTime": 0.761174,
+      "cpuUsage": 0.2929039303602113,
+      "memoryUsage": 330.7578125,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 893,
+      "renderSkippedFrames": 224,
+      "renderTotalFrames": 6394,
+      "webSocketSessionIncomingMessages": 13,
+      "webSocketSessionOutgoingMessages": 13
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8806.046875,
+      "averageFrameRenderTime": 0.792112,
+      "cpuUsage": 0.4295265134627541,
+      "memoryUsage": 330.7890625,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 1044,
+      "renderSkippedFrames": 224,
+      "renderTotalFrames": 6544,
+      "webSocketSessionIncomingMessages": 14,
+      "webSocketSessionOutgoingMessages": 14
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8807.1484375,
+      "averageFrameRenderTime": 0.787709,
+      "cpuUsage": 0.3514343389252807,
+      "memoryUsage": 330.7890625,
+      "outputSkippedFrames": 0,
+      "outputTotalFrames": 1194,
+      "renderSkippedFrames": 224,
+      "renderTotalFrames": 6694,
+      "webSocketSessionIncomingMessages": 15,
+      "webSocketSessionOutgoingMessages": 15
+    },
+    {
+      "activeFps": 3.69230772923077,
+      "availableDiskSpace": 8807.02734375,
+      "averageFrameRenderTime": 241.03945,
+      "cpuUsage": 0.8395604655077283,
+      "memoryUsage": 332.125,
+      "outputSkippedFrames": 36,
+      "outputTotalFrames": 1249,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 6844,
+      "webSocketSessionIncomingMessages": 16,
+      "webSocketSessionOutgoingMessages": 16
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8807.02734375,
+      "averageFrameRenderTime": 0.687377,
+      "cpuUsage": 1.327884891853855,
+      "memoryUsage": 332.1484375,
+      "outputSkippedFrames": 142,
+      "outputTotalFrames": 1494,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 6994,
+      "webSocketSessionIncomingMessages": 17,
+      "webSocketSessionOutgoingMessages": 17
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8807.02734375,
+      "averageFrameRenderTime": 0.782203,
+      "cpuUsage": 0.35147236842584084,
+      "memoryUsage": 332.1484375,
+      "outputSkippedFrames": 142,
+      "outputTotalFrames": 1644,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 7144,
+      "webSocketSessionIncomingMessages": 18,
+      "webSocketSessionOutgoingMessages": 18
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8806.98046875,
+      "averageFrameRenderTime": 0.792354,
+      "cpuUsage": 0.3709718115655384,
+      "memoryUsage": 332.1484375,
+      "outputSkippedFrames": 142,
+      "outputTotalFrames": 1794,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 7294,
+      "webSocketSessionIncomingMessages": 19,
+      "webSocketSessionOutgoingMessages": 19
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8806.8984375,
+      "averageFrameRenderTime": 0.839683,
+      "cpuUsage": 0.35142519114931414,
+      "memoryUsage": 332.1484375,
+      "outputSkippedFrames": 142,
+      "outputTotalFrames": 1944,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 7444,
+      "webSocketSessionIncomingMessages": 20,
+      "webSocketSessionOutgoingMessages": 20
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8806.8984375,
+      "averageFrameRenderTime": 0.633735,
+      "cpuUsage": 0.3710095679290369,
+      "memoryUsage": 332.1484375,
+      "outputSkippedFrames": 142,
+      "outputTotalFrames": 2094,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 7594,
+      "webSocketSessionIncomingMessages": 21,
+      "webSocketSessionOutgoingMessages": 21
+    },
+    {
+      "activeFps": 30.000000300000007,
+      "availableDiskSpace": 8805.203125,
+      "averageFrameRenderTime": 0.789903,
+      "cpuUsage": 0.3319408824141716,
+      "memoryUsage": 332.1484375,
+      "outputSkippedFrames": 142,
+      "outputTotalFrames": 2244,
+      "renderSkippedFrames": 338,
+      "renderTotalFrames": 7744,
+      "webSocketSessionIncomingMessages": 22,
+      "webSocketSessionOutgoingMessages": 22
+    }
+  ],
+  "recording": {
+    "outputPath": "2026-12-04 18-46-20.mkv"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "before": {
+    "obsRenderMsMedian": 0.788806,
+    "obsRenderMsMin": 0.633735,
+    "obsRenderMsMax": 241.03945,
+    "obsActiveFpsMin": 3.69230772923077,
+    "obsActiveFpsMax": 30.000000300000007,
+    "renderMissed": 114,
+    "renderTotal": 1801,
+    "encodeSkipped": 142,
+    "encodeTotal": 1801,
+    "media": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "r_frame_rate": "30/1"
+        },
+        {
+          "codec_name": "aac",
+          "r_frame_rate": "0/0"
+        }
+      ],
+      "format": {
+        "duration": "74.900000",
+        "size": "8195332"
+      }
+    }
+  },
+  "after": {
+    "obsRenderMsMedian": 0.661714,
+    "obsRenderMsMin": 0.62999,
+    "obsRenderMsMax": 7.028106,
+    "obsActiveFpsMin": 30.000000300000007,
+    "obsActiveFpsMax": 30.000000300000007,
+    "renderMissed": 111,
+    "renderTotal": 1800,
+    "encodeSkipped": 139,
+    "encodeTotal": 1800,
+    "media": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "r_frame_rate": "30/1"
+        },
+        {
+          "codec_name": "aac",
+          "r_frame_rate": "0/0"
+        }
+      ],
+      "format": {
+        "duration": "74.900000",
+        "size": "7847875"
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-# Rainline Room prototype
+# Rainline Room
 
 A display-only Godot scene for AI Poker. One room, four original seated androids,
 and a single rendered camera. No model calls, accounts, network assets or OBS
@@ -121,3 +121,21 @@ collar hardware, fasteners and distinct optical assemblies on the four
 players, Mira-7 and the croupier. The small rail-service craft has a lit
 segmented underside. These details ride the existing rigs and add no
 camera or light; hand, chip, and service collision envelopes are unchanged.
+
+The broadcast finish pass adds Atlas's squared foundry crown and stepped shoulder
+caps, Vega's swept crest, Nova's continuous peaked hood and raised mantle, and
+Echo's receiver housings and asymmetric communications pack. Brushed metal and
+rubber share deterministic, mipmapped procedural textures; opaque smoky visors
+use clearcoat without transparency sorting. The felt has derivative-filtered
+fibres and subtle rail contact wear. Neon stays on small identification accents.
+These are display-only meshes on the existing rigs, with the same game-driven
+poses, camera timing, chip simulation and aisle service route.
+
+For repeatable native 1080p review, run `python scripts/rainline_capture_review.py
+--godot /path/to/godot --project godot-broadcast --output docs/rainline-review/after
+--extras --sheet docs/rainline-review` (Pillow for the sheet). Run it against the
+baseline project with `--output docs/rainline-review/before` first. Captures use
+the actual scene with deterministic fixture state and fixed poses, not live play
+or concept art. `--cast-leds-off` and `--service-in-flight` are review switches;
+the latter only chooses a capture instant and never changes delivery timing.
+See [the matched review](../docs/rainline-review/README.md) for results and limits.

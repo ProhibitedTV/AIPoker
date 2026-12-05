@@ -2,6 +2,7 @@ extends Node3D
 ## A rail-side delivery stays in the aisle. Nothing touches the felt or chips.
 
 const Machined = preload("res://machined_shell.gd")
+const Finish = preload("res://surface_finish.gd")
 const DOCK := Vector3(-3.34, 1.32, -2.44)
 const START_ANGLE := -2.42
 const DELIVERY_ANGLES := [2.46, 0.68, -2.46, -0.68]
@@ -14,11 +15,19 @@ var seat_cups: Array[MeshInstance3D] = []
 var last_served := -1
 
 func _ready() -> void:
-	var graphite := _material("#402e3f")
-	var pin := _material("#d291c4", 0.68)
+	var graphite := Finish.apply(_material("#302b35"),"metal")
+	graphite.metallic = 0.67
+	var pin := _material("#d291c4", 0.22)
+	var bumper := Finish.apply(_material("#111722"),"rubber")
+	bumper.metallic = 0.0
+	bumper.roughness = 0.88
 	tray = Node3D.new()
 	add_child(tray)
 	_cylinder(tray, Vector3.ZERO, 0.19, 0.04, graphite)
+	_cylinder(tray, Vector3(0,0.022,0), 0.175, 0.010, bumper)
+	_cylinder(tray, Vector3(0,-0.036,0), 0.11, 0.047, graphite)
+	for side in [-1.0,1.0]:
+		_cylinder(tray,Vector3(side*0.144,-0.028,0),0.034,0.048,bumper)
 	_cylinder(tray, Vector3(0,-0.027,0), 0.139, 0.014, pin)
 	for index in range(4):
 		var tilt := float(index)*PI*0.5+PI*0.25
@@ -29,7 +38,10 @@ func _ready() -> void:
 		vane.rotation.y = -tilt + PI*0.5
 		vane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tray.add_child(vane)
-	var cup_mat := _material("#aacbff", 0.65)
+	var cup_mat := _material("#718aa7", 0.18)
+	cup_mat.roughness = 0.21
+	cup_mat.clearcoat_enabled = true
+	cup_mat.clearcoat = 0.8
 	cup_token = _cylinder(tray, Vector3(0,0.061,0), 0.048, 0.087, cup_mat)
 	for i in range(4):
 		var destination := serving_point(i)

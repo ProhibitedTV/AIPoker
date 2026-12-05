@@ -1,0 +1,9 @@
+Godot Engine v4.6.stable.official.89cea1439 - https://godotengine.org
+
+CAST SMOKE PASS: chamfer bounds, solid faces, outward normals
+HOOD SMOKE PASS: closed manifold, nondegenerate faces, correct winding
+LOUNGE SMOKE PASS: real fields, once per service, showdown only, stale reset
+DEAL SMOKE PASS: ordered, landed, concealed, reconnected
+ACTION SMOKE PASS: executed cues, deduplication, stale clearing
+SMOKE: 52 rank/suit pairs, sealed backs, paced cuts, collision and stale-feed fallback
+PHYSICS: four seats, five chips each; min arm clearance 0.009 m; min chip center 0.937 m

@@ -48,3 +48,31 @@ static func _face(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward
 	tool.add_vertex(b if clockwise else c)
 	tool.set_normal(n)
 	tool.add_vertex(c if clockwise else b)
+
+static func hood() -> ArrayMesh:
+	# Continuous peaked shell: four elliptical rings rather than intersecting boxes.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var levels := [Vector3(0.140,-0.095,0.130),Vector3(0.169,0.080,0.172),Vector3(0.104,0.211,0.113),Vector3(0.012,0.263,0.025)]
+	for level in range(3):
+		var lower: Vector3 = levels[level]
+		var upper: Vector3 = levels[level+1]
+		for i in range(16):
+			var a := TAU*float(i)/16.0
+			var b := TAU*float(i+1)/16.0
+			var p := Vector3(cos(a)*lower.x,lower.y,sin(a)*lower.z+0.042)
+			var q := Vector3(cos(b)*lower.x,lower.y,sin(b)*lower.z+0.042)
+			var r := Vector3(cos(b)*upper.x,upper.y,sin(b)*upper.z+0.042)
+			var s := Vector3(cos(a)*upper.x,upper.y,sin(a)*upper.z+0.042)
+			var outward := Vector3(cos((a+b)*0.5),0.5,sin((a+b)*0.5))
+			_face(tool,p,q,r,outward)
+			_face(tool,p,r,s,outward)
+	for cap in [0,3]:
+		var ring: Vector3 = levels[cap]
+		var center := Vector3(0,ring.y,0.042)
+		for i in range(16):
+			var a := TAU*float(i)/16.0
+			var b := TAU*float(i+1)/16.0
+			_face(tool,center,Vector3(cos(a)*ring.x,ring.y,sin(a)*ring.z+0.042),
+				Vector3(cos(b)*ring.x,ring.y,sin(b)*ring.z+0.042),Vector3.DOWN if cap==0 else Vector3.UP)
+	return tool.commit()

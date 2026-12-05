@@ -2,6 +2,7 @@ extends Node3D
 ## Original seated shells responding to public turn and action cues.
 
 const Machined = preload("res://machined_shell.gd")
+const Finish = preload("res://surface_finish.gd")
 const SHELLS := ["#433233", "#283c43", "#412940", "#2d364e"]
 const INLAYS := ["#946147", "#52757a", "#874d76", "#52678c"]
 const SIGNALS := ["#ff9b53", "#67f2dd", "#fc81d2", "#7eb9ff"]
@@ -31,16 +32,23 @@ var gasket: StandardMaterial3D
 
 func build(index: int) -> void:
 	profile = index
-	shell = _material(SHELLS[index], 0.46, 0.30)
-	inlay = _material(INLAYS[index], 0.34, 0.38)
+	shell = Finish.apply(_material(SHELLS[index], 0.48, 0.68),"metal")
+	inlay = Finish.apply(_material(INLAYS[index], 0.42, 0.65),"metal")
 	signal_ink = _material(SIGNALS[index], 0.55, 0.16)
 	signal_ink.emission_enabled = true
 	signal_ink.emission = Color(SIGNALS[index])
-	signal_ink.emission_energy_multiplier = 0.68
-	joint = _material("#202631", 0.73, 0.18)
-	visor = _material("#13212d", 0.23, 0.36)
-	trim = _material(["#b8886a","#7bada8","#957d9f","#8797ba"][index],0.34,0.51)
-	gasket = _material("#0f1522",0.66,0.12)
+	signal_ink.emission_energy_multiplier = 0.24
+	if "--cast-leds-off" in OS.get_cmdline_user_args():
+		signal_ink.emission_enabled = false
+		signal_ink.albedo_color = Color("#131923")
+	joint = Finish.apply(_material("#151923", 0.87, 0.0),"rubber")
+	# Opaque smoky glass retains the sealed face and avoids alpha sorting.
+	visor = _material("#101b25", 0.15, 0.28)
+	visor.clearcoat_enabled = true
+	visor.clearcoat = 0.85
+	visor.clearcoat_roughness = 0.12
+	trim = Finish.apply(_material(["#b8886a","#7bada8","#957d9f","#8797ba"][index],0.40,0.73),"metal")
+	gasket = Finish.apply(_material("#0f1522",0.89,0.0),"rubber")
 	_build_chair()
 	torso = Node3D.new()
 	add_child(torso)
@@ -52,6 +60,7 @@ func build(index: int) -> void:
 	_build_helmet()
 	_build_signature()
 	_build_hardware()
+	_build_silhouette()
 	_build_chip()
 
 func update_pose(active: bool, elapsed: float, delta: float) -> void:
@@ -246,7 +255,7 @@ func _table_gap(point: Vector3, radius: float) -> float:
 	return 10.0
 
 func _build_chair() -> void:
-	var cushion := _material("#24222e", 0.81, 0.06)
+	var cushion := Finish.apply(_material("#24222e", 0.91, 0.0),"cloth")
 	var frame := _material("#383645", 0.43, 0.42)
 	var plinth := _taper(self,Vector3(0,0.15,0.13),0.21,0.25,0.29,frame)
 	plinth.scale.z = 0.82
@@ -320,7 +329,7 @@ func _build_helmet() -> void:
 				_segment(helmet,Vector3(0.099*side,0.028,0.078),Vector3(0.081*side,0.127,0.191),0.025,0.012,inlay)
 				_oval(helmet,Vector3(0.125*side,0.02,0.031),Vector3(0.025,0.043,0.061),signal_ink)
 		2: # Nova: tall hood, deep black faceplate and two sloped cheek traces.
-			_oval(helmet,Vector3(0,0.035,0.046),Vector3(0.160,0.207,0.175),shell)
+			_mesh(helmet,Machined.hood(),Vector3.ZERO,shell)
 			_oval(helmet,Vector3(0,-0.009,-0.080),Vector3(0.116,0.146,0.101),visor)
 			for side in [-1.0,1.0]:
 				_segment(helmet,Vector3(0.060*side,-0.089,-0.151),Vector3(0.117*side,0.071,-0.079),0.010,0.012,signal_ink)
@@ -415,6 +424,41 @@ func _build_hardware() -> void:
 func _plate(parent: Node3D, at: Vector3, size: Vector3, edge: float, material: Material) -> MeshInstance3D:
 	return _mesh(parent,Machined.chamfered(size,edge),at,material)
 
+func _build_silhouette() -> void:
+	# All additions are above the shoulders, on existing rigs, outside arm probes.
+	match profile:
+		0: # Atlas: squared foundry crown and broad, stepped shoulder caps.
+			_plate(helmet,Vector3(0,0.078,0.025),Vector3(0.294,0.208,0.245),0.035,shell)
+			_plate(helmet,Vector3(0,0.075,-0.145),Vector3(0.256,0.069,0.066),0.014,trim)
+			for side in [-1.0,1.0]:
+				_plate(torso,Vector3(side*0.275,0.475,0.018),Vector3(0.234,0.12,0.267),0.024,shell)
+				_plate(torso,Vector3(side*0.279,0.541,0.018),Vector3(0.201,0.012,0.226),0.004,trim)
+				for vent in range(3):
+					_box(helmet,Vector3(side*0.148,0.045+vent*0.029,0.03),Vector3(0.008,0.010,0.112),gasket)
+		1: # Vega: swept crest and low, tapered flight shoulders.
+			for side in [-1.0,1.0]:
+				var fin := _plate(helmet,Vector3(side*0.073,0.116,0.129),Vector3(0.032,0.120,0.216),0.012,shell)
+				fin.rotation.x = -0.40
+				var cap := _plate(torso,Vector3(side*0.24,0.43,0.036),Vector3(0.13,0.067,0.31),0.022,trim)
+				cap.rotation.z = side*0.32
+				_segment(helmet,Vector3(side*0.115,0.087,-0.113),Vector3(side*0.118,0.076,0.11),0.017,0.021,gasket)
+		2: # Nova: peaked hood, recessed face and high segmented mantle.
+			for side in [-1.0,1.0]:
+				var mantle := _plate(torso,Vector3(side*0.201,0.493,0.055),Vector3(0.172,0.161,0.223),0.028,inlay)
+				mantle.rotation.z = side*0.48
+				_segment(helmet,Vector3(side*0.124,0.084,-0.11),Vector3(side*0.088,-0.104,-0.16),0.019,0.015,gasket)
+		3: # Echo: circular receiver housings and asymmetric communications pack.
+			for side in [-1.0,1.0]:
+				_oval(helmet,Vector3(side*0.163,0.032,0.026),Vector3(0.049,0.094,0.094),shell)
+				_oval(helmet,Vector3(side*0.201,0.032,0.026),Vector3(0.016,0.063,0.063),trim)
+			_plate(torso,Vector3(-0.23,0.49,0.105),Vector3(0.152,0.196,0.171),0.023,shell)
+			_plate(torso,Vector3(0.25,0.434,0.022),Vector3(0.164,0.073,0.21),0.021,trim)
+	# Broken satin edges at frequent contact points; never luminous wear.
+	for side in [-1.0,1.0]:
+		for nick in range(3):
+			_box(helmet,Vector3(side*(0.057+nick*0.014),-0.105,-0.158),Vector3(0.009,0.003,0.003),trim)
+		_plate(torso,Vector3(side*0.13,0.29,0.133),Vector3(0.041,0.006,0.008),0.002,trim)
+
 func _material(hex: String, rough: float, metal: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(hex)
@@ -441,8 +485,8 @@ func _oval(parent: Node3D, at: Vector3, size: Vector3, material: Material) -> Me
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.0
 	mesh.height = 2.0
-	mesh.radial_segments = 14
-	mesh.rings = 7
+	mesh.radial_segments = 24
+	mesh.rings = 12
 	var instance := _mesh(parent,mesh,at,material)
 	instance.scale = size
 	return instance
