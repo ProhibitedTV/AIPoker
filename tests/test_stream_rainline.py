@@ -141,3 +141,16 @@ def test_casino_rehearsal_refuses_to_launch_without_the_local_model(tmp_path, mo
     )
     prepare.assert_not_called()
     assert not list(tmp_path.iterdir())
+
+
+def test_qwen_voice_reaches_native_viewer_only_in_private_profile(tmp_path):
+    import pytest
+    for mode in ({}, {"unattended": True}):
+        with pytest.raises(ValueError):
+            stream_rainline.prepare(tmp_path, "model", 30, "godot", qwen_voice=True, **mode)
+    assert not list(tmp_path.iterdir())
+    private = stream_rainline.prepare(tmp_path, "model", 30, "godot",
+                                      qwen_voice=True, casino_rehearsal=True)
+    options = start_rainline.parse_args(private)
+    assert "--qwen-voice" in start_rainline.viewer_command("godot", options)
+    assert "--qwen-voice" not in start_rainline.engine_command(options)
