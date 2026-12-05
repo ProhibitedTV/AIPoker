@@ -55,7 +55,7 @@ static func load_bank(directory: String) -> Dictionary:
 		if ident in ["bed","music","air","motor"]:
 			sample.loop_mode = AudioStreamWAV.LOOP_FORWARD
 			sample.loop_begin = 0
-			sample.loop_end = sample.data.size()/(4 if sample.stereo else 2)
+			sample.loop_end = int(sample.data.size() / float(4 if sample.stereo else 2))
 		else:
 			sample.loop_mode = AudioStreamWAV.LOOP_DISABLED
 		result[ident] = sample
@@ -244,7 +244,38 @@ func observe(snapshot: Dictionary, fresh: bool, side: String) -> void:
 	if cue.stream != null:
 		cue.play()
 
+static func _bank_smoke() -> void:
+	# Test-only silent PCM fixture; never used for playback or shipped.
+	var dir := "user://audio-bank-smoke-"+str(Time.get_ticks_usec())
+	assert(DirAccess.make_dir_recursive_absolute(dir) == OK)
+	var sample := AudioStreamWAV.new()
+	sample.format = AudioStreamWAV.FORMAT_16_BITS
+	sample.mix_rate = 48000
+	sample.stereo = true
+	var data := PackedByteArray()
+	data.resize(4800*4)
+	sample.data = data
+	assert(sample.save_to_wav(dir.path_join("bed.wav")) == OK)
+	var manifest := {"schema":1,"reviewed":true,"rights_checked":true,
+		"assets":{"bed":{"sha256":FileAccess.get_sha256(dir.path_join("bed.wav"))}}}
+	var file := FileAccess.open(dir.path_join("bank.json"),FileAccess.WRITE)
+	file.store_string(JSON.stringify(manifest))
+	file.close()
+	var loaded := load_bank(dir)
+	assert(loaded.size() == 1)
+	assert(loaded["bed"].stereo and loaded["bed"].loop_end == 4800 and loaded["bed"].loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	manifest["assets"]["bed"]["sha256"] = "wrong"
+	file = FileAccess.open(dir.path_join("bank.json"),FileAccess.WRITE)
+	file.store_string(JSON.stringify(manifest))
+	file.close()
+	assert(load_bank(dir).is_empty())
+	DirAccess.remove_absolute(dir.path_join("bed.wav"))
+	DirAccess.remove_absolute(dir.path_join("bank.json"))
+	DirAccess.remove_absolute(dir)
+	print("AUDIO BANK SMOKE PASS: reviewed WAV loaded with correct loop; tamper rejected")
+
 static func smoke() -> void:
+	_bank_smoke()
 	FootstepClock.smoke()
 	assert(load_bank("user://nonexistent-reviewed-bank").is_empty())
 	var unit = load("res://native_casino_audio.gd").new()

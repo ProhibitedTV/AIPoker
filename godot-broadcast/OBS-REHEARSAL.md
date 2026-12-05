@@ -94,7 +94,7 @@ The analyzer rejects malformed logs and exits nonzero if the measured duration i
 
 If you close and relaunch Godot for a recovery check, choose a new log filename. The analyzer checks a single viewer process, so a short restart clip is separate from the continuous 30-minute timing baseline.
 
-For an audio rehearsal, add `--native-audio` to the same launch command and use a fresh telemetry path. Check the actual OBS file for ambience and game cues, watch for clipping or doubled desktop/application audio, and review whether the mix is audible on both the wide shot and side-game cuts. This option does not enable voices or music.
+For an audio rehearsal, add `--native-audio` to the same launch command and use a fresh telemetry path. Check the actual OBS file for ambience and game cues, watch for clipping or doubled desktop/application audio, and review whether the mix is audible on both the wide shot and side-game cuts. This option plays a reviewed local bank if present; it never generates fallback sounds. Voices are not yet implemented.
 
 ### One-command supervised stream profile
 
@@ -103,3 +103,21 @@ After closing the previous engine, run `git pull --ff-only origin main`, install
 ### Visible complete-flow rehearsal (not autonomous play)
 
 Stop the normal show first. `python scripts/godot_rainline_rehearsal.py --visible` launches a 1080p30 Forward+ test window with actual native audio, first-hand complete Hold'em streets, drink service, all seven side games in a deterministic order, four walks and returns, and final poker resumption. The fixture decisions are deliberately scripted; this is not a real Ollama broadcast. It has no history/checkpoint path, does not write the production checkpoint, refuses a competing feed, and saves a unique telemetry file in artifacts. Windows portable Godot472 is discovered or use `--godot` explicitly. Normal streaming is `python scripts/stream_rainline.py`.
+
+### Offline WSL audio production
+
+Stop the casino, Ollama models and other GPU/Factory jobs before generation. From the repository in WSL as the existing Anubis user:
+
+```bash
+bash scripts/run_rainline_audio.sh plan
+bash scripts/run_rainline_audio.sh sfx --idle-confirmed
+bash scripts/run_rainline_audio.sh music --idle-confirmed
+```
+
+No installs or downloads. Stable Audio reuses the cached local model revision (override RAINLINE_SFX_REVISION with the existing pin); ACE-Step reuses the NightGrid music factory (set NIGHTGRID_ROOT if not discovered). Both run serially under the existing per-user audio lock and check GPU usage/temperature. The operator must stop other Factory jobs; the lock does not cover every visual render. Raw and mastered WAVs plus provenance and technical metrics are saved in artifacts/audio-candidates/take-1. Listen to every mastered WAV, check exact model/output rights for public streaming, and approve explicitly:
+
+```bash
+python3 scripts/rainline_audio.py approve --listened --rights-checked
+```
+
+Only reviewed hash-matched assets play. To regenerate a rejected take, use --take 2 and --candidates artifacts/audio-candidates/take-2 (for both generation and approval). Approval refuses existing bank directories; choose a new --bank and set RAINLINE_AUDIO_DIR to its absolute Windows path before launch. Set RAINLINE_AUDIO_DIR to the production bank when using the isolated rehearsal checkout. Missing cues stay silent. No voices are included in this pass.

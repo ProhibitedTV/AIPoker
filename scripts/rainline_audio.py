@@ -131,9 +131,12 @@ def generate(args):
         raise ValueError("Confirm game, Ollama and Factory jobs are stopped with --idle-confirmed")
     os.environ.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",HF_HUB_DISABLE_PROGRESS_BARS="1")
     args.candidates.mkdir(parents=True,exist_ok=True)
+    import shutil
+    if shutil.disk_usage(args.candidates).free < 1024**3:
+        raise RuntimeError("Need at least 1 GiB free for candidate generation")
     selected=[i for i in CUES if (i=="music")== (args.action=="music")]
     if args.id:
-        if not set(args.id)<=set(selected):
+        if len(set(args.id))!=len(args.id) or not set(args.id)<=set(selected):
             raise ValueError("Cue IDs must match selected generation engine")
         selected=args.id
     with (Path.home()/".anubis-audio.lock").open("a") as lock:
@@ -154,8 +157,11 @@ def generate(args):
                 return tuple(hf_hub_download(repo_id=repo,filename=n,revision=args.model_revision,local_files_only=True)
                              for n in (config.config_path,config.ckpt_path))
             ModelConfig.resolve=resolve
+            upstream=git_head(args.upstream)
+            if subprocess.check_output(["git","-C",str(args.upstream),"status","--porcelain","--untracked-files=no"],text=True).strip():
+                raise ValueError("Stable Audio checkout has tracked local changes; inspect before generation")
             model=StableAudioModel.from_pretrained("small-sfx",device="cuda",model_half=True)
-            provenance={"model":repo,"revision":args.model_revision,"upstream":git_head(args.upstream)}
+            provenance={"model":repo,"revision":args.model_revision,"upstream":upstream,"auxiliary_encoder":"cached upstream-managed"}
             def render(ident,raw,seed):
                 seconds,_,_,_,prompt=CUES[ident]
                 audio=model.generate(prompt=prompt,duration=seconds,steps=8,cfg_scale=1.0,seed=seed,
@@ -169,7 +175,9 @@ def generate(args):
             profile=music.PROFILES["legacy"]
             pin=music.checkpoint_record(profile,"legacy")
             dit,lm,Params,Config,generate_music=music.load_models(profile,"legacy")
-            provenance={"model":"ACE-Step 1.5","factory_commit":git_head(args.nightgrid),"checkpoints":pin}
+            after=music.checkpoint_record(profile,"legacy")
+            music.validate_initial_sync(pin,after,profile)
+            provenance={"model":"ACE-Step 1.5","factory_commit":git_head(args.nightgrid),"checkpoints":after}
             def render(ident,raw,seed):
                 seconds,_,_,_,prompt=CUES[ident]
                 p=Params(task_type="text2music",caption=prompt,lyrics="[Instrumental]",instrumental=True,
@@ -199,6 +207,7 @@ def generate(args):
                 prepared=Path(tmp)/"master.wav"
                 render(ident,raw,seed)
                 metrics=master(raw,prepared,ident)
+                gpu_idle(12288)
                 record={"id":ident,"seed":seed,"prompt":CUES[ident][4],"provenance":provenance,
                         "sha256":digest(prepared),"raw_sha256":digest(raw),"metrics":metrics,"reviewed":False}
                 os.replace(raw,args.candidates/(ident+".raw.wav"))
