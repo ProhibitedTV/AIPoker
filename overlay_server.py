@@ -10,6 +10,8 @@ from urllib.parse import parse_qs, urlparse
 from uuid import uuid4
 import re
 
+from media_assets import discover_music_tracks, discover_sound_effects
+
 
 
 class QuietThreadingHTTPServer(ThreadingHTTPServer):
@@ -50,9 +52,9 @@ class OverlayServer:
         self.visual_debug = bool(visual_debug)
         self.music_dir = Path(music_dir)
         self.music_enabled = bool(music_enabled)
-        self.music_tracks = self._discover_music_tracks()
+        self.music_tracks = discover_music_tracks(self.music_dir)
         self.sound_effects_dir = Path(sound_effects_dir)
-        self.sound_effects = self._discover_sound_effects()
+        self.sound_effects = discover_sound_effects(self.sound_effects_dir)
         self.voice_service = voice_service
         self._server = None
         self._thread = None
@@ -472,32 +474,6 @@ class OverlayServer:
             return bool(default)
         value = (query.get(key) or [""])[-1].strip().lower()
         return value not in {"0", "false", "off", "no", "muted"}
-
-    def _discover_music_tracks(self):
-        if not self.music_dir.exists() or not self.music_dir.is_dir():
-            return ()
-        return tuple(
-            sorted(
-                (
-                    path
-                    for path in self.music_dir.iterdir()
-                    if path.is_file() and path.suffix.lower() == ".wav"
-                ),
-                key=lambda path: path.name.lower(),
-            )
-        )
-
-    def _discover_sound_effects(self):
-        if not self.sound_effects_dir.exists() or not self.sound_effects_dir.is_dir():
-            return {}
-        effects = {}
-        for path in sorted(self.sound_effects_dir.iterdir(), key=lambda item: item.name.lower()):
-            if not path.is_file() or path.suffix.lower() not in {".mp3", ".wav", ".ogg"}:
-                continue
-            normalized = path.stem.lower().replace("-", "_").replace(" ", "_")
-            if "card" in normalized and "flip" in normalized:
-                effects["card_flip"] = path
-        return effects
 
     def sound_effect_urls(self):
         return {

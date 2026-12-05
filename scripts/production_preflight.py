@@ -13,6 +13,7 @@ from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from media_assets import discover_music_tracks, discover_sound_effects  # noqa: E402
 from ollama_integration import get_available_models  # noqa: E402
 from settings import AppSettings  # noqa: E402
 
@@ -127,10 +128,10 @@ def check_paths(settings):
 
     music_dir = Path(settings.music_path)
     sound_dir = Path(settings.sound_effects_path)
-    music_count = len([path for path in music_dir.glob("*") if path.suffix.lower() in {".wav", ".mp3", ".ogg"}]) if music_dir.exists() else 0
-    sound_count = len([path for path in sound_dir.glob("*") if path.suffix.lower() in {".wav", ".mp3", ".ogg"}]) if sound_dir.exists() else 0
+    music_count = len(discover_music_tracks(music_dir))
+    sound_count = len(discover_sound_effects(sound_dir))
     checks.append(_result("music.assets", "pass" if music_count else "warn", f"{music_count} music track(s) found in {music_dir}."))
-    checks.append(_result("sound.assets", "pass" if sound_count else "warn", f"{sound_count} sound effect(s) found in {sound_dir}."))
+    checks.append(_result("sound.assets", "pass" if sound_count else "warn", f"{sound_count} usable browser effect cue(s) found in {sound_dir}."))
     return checks
 
 

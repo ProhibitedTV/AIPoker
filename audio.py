@@ -14,10 +14,17 @@ from threading import Event, Thread
 import time
 import wave
 
+from media_assets import (
+    DESKTOP_SOUND_EFFECT_EXTENSIONS,
+    MUSIC_EXTENSIONS as AUDIO_MUSIC_EXTENSIONS,
+    discover_music_tracks,
+    discover_sound_effects,
+)
+
 
 class AudioService:
-    MUSIC_EXTENSIONS = {".wav"}
-    SOUND_EFFECT_EXTENSIONS = {".wav"}
+    MUSIC_EXTENSIONS = AUDIO_MUSIC_EXTENSIONS
+    SOUND_EFFECT_EXTENSIONS = DESKTOP_SOUND_EFFECT_EXTENSIONS
 
     def __init__(
         self,
@@ -58,8 +65,8 @@ class AudioService:
         self._music_thread = None
         self._voice_active = False
         self._cues = {}
-        self.music_tracks = self._discover_music_tracks()
-        self.sound_effects = self._discover_sound_effects()
+        self.music_tracks = discover_music_tracks(self.music_dir, self.MUSIC_EXTENSIONS)
+        self.sound_effects = discover_sound_effects(self.sound_effects_dir, self.SOUND_EFFECT_EXTENSIONS)
         self._music_rng = random.Random("casino-music-playlist")
         if self.available:
             self._cues = self._ensure_cues()
@@ -284,32 +291,6 @@ class AudioService:
             return
         self._music_thread = Thread(target=self._run_music, name="poker-music", daemon=True)
         self._music_thread.start()
-
-    def _discover_music_tracks(self):
-        if not self.music_dir.exists() or not self.music_dir.is_dir():
-            return ()
-        return tuple(
-            sorted(
-                (
-                    path
-                    for path in self.music_dir.iterdir()
-                    if path.is_file() and path.suffix.lower() in self.MUSIC_EXTENSIONS
-                ),
-                key=lambda path: path.name.lower(),
-            )
-        )
-
-    def _discover_sound_effects(self):
-        if not self.sound_effects_dir.exists() or not self.sound_effects_dir.is_dir():
-            return {}
-        effects = {}
-        for path in sorted(self.sound_effects_dir.iterdir(), key=lambda item: item.name.lower()):
-            if not path.is_file() or path.suffix.lower() not in self.SOUND_EFFECT_EXTENSIONS:
-                continue
-            normalized = path.stem.lower().replace("-", "_").replace(" ", "_")
-            if "card" in normalized and "flip" in normalized:
-                effects["card_flip"] = path
-        return effects
 
     def _effect_source_for_cue(self, cue):
         if cue in {"card", "reveal"}:

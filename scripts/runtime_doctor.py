@@ -19,6 +19,9 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = "python.exe" if sys.platform.startswith("win") else "python"
+sys.path.insert(0, str(ROOT))
+
+from media_assets import discover_music_tracks, discover_sound_effects  # noqa: E402
 
 
 @dataclass
@@ -93,11 +96,11 @@ def check_dependencies():
 def check_assets(music_dir="music", sound_dir="sound_effects"):
     music = ROOT / music_dir
     sound = ROOT / sound_dir
-    music_count = len([p for p in music.glob("*") if p.suffix.lower() in {".wav", ".mp3", ".ogg"}]) if music.exists() else 0
-    sound_count = len([p for p in sound.glob("*") if p.suffix.lower() in {".wav", ".mp3", ".ogg"}]) if sound.exists() else 0
+    music_count = len(discover_music_tracks(music))
+    sound_count = len(discover_sound_effects(sound))
     return [
         result("assets.music", "pass" if music_count else "warn", f"{music_count} music track(s) found in {music}."),
-        result("assets.effects", "pass" if sound_count else "warn", f"{sound_count} effect file(s) found in {sound}."),
+        result("assets.effects", "pass" if sound_count else "warn", f"{sound_count} usable browser effect cue(s) found in {sound}."),
     ]
 
 
