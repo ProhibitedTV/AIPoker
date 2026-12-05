@@ -1,5 +1,7 @@
 # Rainline: canonical venue floor plan
 
+**English** · [Español](rainline-floor-plan.es.md) · [Português (Brasil)](rainline-floor-plan.pt-BR.md)
+
 One contiguous scene, one world coordinate system. Build future game,
 character, sound, and architectural work inside this footprint. Do not fork
 or duplicate the building just to introduce a room or a game.

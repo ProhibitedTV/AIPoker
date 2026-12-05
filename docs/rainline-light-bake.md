@@ -1,5 +1,7 @@
 # Rainline architectural light bake
 
+**English** · [Español](rainline-light-bake.es.md) · [Português (Brasil)](rainline-light-bake.pt-BR.md)
+
 Forward+ (`python scripts/start_rainline.py --rtx`) applies the bundled
 Godot LightmapGI data to 56 static floors, walls, and ceilings. The placed
 art, signs, slots, cards, tables, cast and their dynamic lights keep their

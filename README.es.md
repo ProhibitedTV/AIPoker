@@ -14,8 +14,8 @@ Rainline es un casino 3D de estética cyberpunk pensado para emitir con OBS. Cua
 
 - **Emisión predeterminada:** Hold’em de cuatro asientos con un visor de Godot a 1080p. El lanzador limita el visor a 30 FPS de forma predeterminada.
 - **Pausas opcionales:** Blackjack, bacará, tragamonedas Orbit, dados mentirosos (Liar’s Dice), ruleta europea, craps y Sic Bo. Actívalas con `--3d-side-tables`. Los modelos votan al terminar la mano de Hold’em. Se necesita una mayoría estricta de los asientos elegibles para cambiar de mesa y el jugador elegido aún puede rechazar la partida. Al terminar la ronda secundaria se vuelve a Hold’em.
-- **Casino:** El club de póquer y el bar de Mira-7 conectan con The Pit, Orbit Arcade, Ghost Lounge y Grand Concourse. Atlas puede caminar hasta Orbit; la mayoría de las demás transiciones siguen usando cortes de cámara. Las [salas reservadas (en inglés)](docs/rainline-floor-plan.md) son parte del decorado y no tienen mesas jugables.
-- **Iluminación:** `--rtx` activa el perfil Forward+ con [iluminación arquitectónica precalculada (en inglés)](docs/rainline-light-bake.md), resplandor y oclusión ambiental. Compatibility es el modo predeterminado. Prueba Godot, OBS y Ollama juntos antes de confiar en una transmisión sin supervisión.
+- **Casino:** El club de póquer y el bar de Mira-7 conectan con The Pit, Orbit Arcade, Ghost Lounge y Grand Concourse. Atlas puede caminar hasta Orbit; la mayoría de las demás transiciones siguen usando cortes de cámara. Las [salas reservadas](docs/rainline-floor-plan.es.md) son parte del decorado y no tienen mesas jugables.
+- **Iluminación:** `--rtx` activa el perfil Forward+ con [iluminación arquitectónica precalculada](docs/rainline-light-bake.es.md), resplandor y oclusión ambiental. Compatibility es el modo predeterminado. Prueba Godot, OBS y Ollama juntos antes de confiar en una transmisión sin supervisión.
 
 ## Iniciar la retransmisión en 3D
 
