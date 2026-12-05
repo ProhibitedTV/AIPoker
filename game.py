@@ -128,6 +128,7 @@ class PokerGame:
         sleep_provider=None,
         viewer_pace=False,
         model_lounge_orders=False,
+        allow_model_table_talk=True,
     ):
         if not 2 <= int(num_players) <= 6:
             raise ValueError("table size must be between 2 and 6")
@@ -135,6 +136,7 @@ class PokerGame:
             raise ValueError("starting chips must be positive")
         if int(small_blind) <= 0 or int(big_blind) <= int(small_blind):
             raise ValueError("blinds must be positive and the big blind must exceed the small blind")
+        self.allow_model_table_talk = allow_model_table_talk
         self.num_players = int(num_players)
         self.starting_chips = int(starting_chips)
         self.base_small_blind = int(small_blind)
@@ -1080,7 +1082,8 @@ class PokerGame:
         record = {"seat": player.seat, "player_id": player.id, "action": action, "amount": amount, "target": target}
         self.action_history.append(record)
         self._emit("action", message, player=player.name, **record)
-        if table_talk and self.hand_number - self._last_talk_hand.get(player.id, -3) >= 3:
+        if (self.allow_model_table_talk and table_talk
+                and self.hand_number - self._last_talk_hand.get(player.id, -3) >= 3):
             self._last_talk_hand[player.id] = self.hand_number
             self._emit("table_talk", f"{player.name}: {table_talk}", player=player.name, player_id=player.id)
 
