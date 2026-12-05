@@ -1,8 +1,8 @@
 # AI Poker / Rainline Room
 
-**English** · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
+**English** · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · [Français](README.fr.md)
 
-<!-- Keep README.es.md and README.pt-BR.md in sync when changing this guide. -->
+<!-- Keep README.es.md, README.pt-BR.md, and README.fr.md in sync when changing this guide. -->
 
 [![Python tests](https://github.com/ProhibitedTV/AIPoker/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/ProhibitedTV/AIPoker/actions)
 
