@@ -59,6 +59,7 @@ jobs:
             python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native/cast-fit" --suite cast-fit --contact-sheet
             python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native/gallery" --suite gallery --contact-sheet
             python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native/masterplan" --suite masterplan --contact-sheet
+            python scripts/rainline_capture_review.py --godot godot --project godot-broadcast --output "$RUNNER_TEMP/rainline-native/collection" --suite collection --contact-sheet
           '
       - name: Exercise Forward+ cinematic lighting (software Vulkan)
         shell: bash

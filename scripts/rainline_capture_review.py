@@ -52,6 +52,8 @@ def plan(suite, extras=False):
         selected = SIDE_GAMES
     elif suite == "venue":
         selected = VENUE
+    elif suite == "collection":
+        selected = tuple((f"art_{key}", f"art_{key}", ()) for key in ("hall", "salon", "switchyard", "vault", "house", "court"))
     elif suite == "masterplan":
         selected = tuple((f"plan_{key}", f"plan_{key}", ()) for key in ("spine", "salon", "switchyard", "vault", "house", "court"))
     elif suite == "gallery":
@@ -146,7 +148,7 @@ def main(argv=None):
     parser.add_argument("--godot", required=True)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--suite", choices=("classic", "side-games", "venue", "cast-fit", "gallery", "masterplan", "lighting", "all"), default="classic")
+    parser.add_argument("--suite", choices=("classic", "side-games", "venue", "cast-fit", "gallery", "masterplan", "collection", "lighting", "all"), default="classic")
     parser.add_argument("--extras", action="store_true")
     parser.add_argument("--rtx-effects", action="store_true", help="Require the Forward+ cinematic profile")
     parser.add_argument("--contact-sheet", action="store_true",

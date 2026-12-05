@@ -3,6 +3,7 @@ extends Node3D
 const OrbitWalk = preload("res://orbit_walk.gd")
 const VOTE_TABLES := {"slots":"ORBIT ARCADE", "blackjack":"BLACKJACK", "baccarat":"BACCARAT",
 	"liars_dice":"LIAR’S DICE", "roulette":"ROULETTE", "craps":"CRAPS", "sic_bo":"SIC BO"}
+const Curator = preload("res://venue_art_curator.gd")
 const DealTimeline = preload("res://deal_timeline.gd")
 const DEAL_ORIGIN := Vector3(0, 1.113, -1.065)
 const Machined = preload("res://machined_shell.gd")
@@ -81,6 +82,7 @@ var lounge_drink: Label
 var lounge_stats: Label
 var lounge_audit := false
 var lounge_zone: Node3D
+var curator: Node3D
 var casino_floor: Node3D
 var state := {}
 var feed_ms := -10000
@@ -120,6 +122,9 @@ func _ready() -> void:
 	venue = preload("res://venue_expansion.gd").new()
 	venue.name = "VenueExpansion"
 	add_child(venue)
+	curator = Curator.new()
+	curator.name = "VenueArtCurator"
+	add_child(curator)
 	_build_side_tables()
 	rail_service = RailService.new()
 	add_child(rail_service)
@@ -1505,6 +1510,7 @@ func _smoke() -> void:
 		gallery_furniture.append_array(venue.get("finish_footprints"))
 	venue.gallery.verify_furniture_clearance(gallery_furniture)
 	venue.masterplan.smoke(venue.walls,gallery_furniture)
+	curator.smoke(gallery_furniture,venue.masterplan.furnishings)
 	_side_smoke()
 	_orbit_walk_smoke()
 	_body_fit_smoke()
@@ -2094,6 +2100,9 @@ func _capture(spec: String) -> void:
 		_cam(target, Vector3(-2.35,2.85,14.8), Vector3(-5.7,1.2,10.4), 63)
 	elif target == "venue_ghost":
 		_cam(target, Vector3(-2.30,2.70,22.2), Vector3(-5.3,0.75,19.2), 59)
+	elif Curator.SHOTS.has(target):
+		var take: Array = Curator.SHOTS[target]
+		_cam(target,take[0],take[1],take[2])
 	elif target.begins_with("plan_"):
 		var key := target.trim_prefix("plan_")
 		var views := {
@@ -2228,7 +2237,13 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target.begins_with("plan_"):
+	if Curator.SHOTS.has(target):
+		cameras[target].make_current()
+		action_line.hide()
+		var index := Curator.ROOMS.find(target.trim_prefix("art_"))
+		score_line.text = Curator.ART[index][1].to_upper()
+		shot_line.text = "CURATED COLLECTION   /   NATIVE PLACEMENT"
+	elif target.begins_with("plan_"):
 		cameras[target].make_current()
 		action_line.hide()
 		var key := target.trim_prefix("plan_")
