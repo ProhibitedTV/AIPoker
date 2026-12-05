@@ -17,6 +17,7 @@ from main import run_headless
 from overlay_server import OverlayServer
 from settings import default_profiles
 from side_tables import run_side_table
+from scripts.summarize_rainline_telemetry import summarize
 
 GAMES = ("slots", "blackjack", "baccarat", "liars_dice", "roulette", "craps", "sic_bo")
 
@@ -85,8 +86,9 @@ def main():
         server.start()
         with TemporaryDirectory() as scratch:
             env = dict(os.environ, XDG_CACHE_HOME=scratch, XDG_DATA_HOME=scratch, XDG_CONFIG_HOME=scratch)
+            telemetry = Path(scratch) / "viewer-timing.jsonl"
             proc = subprocess.Popen(
-                ["godot", "--headless", "--path", str(ROOT / "godot-broadcast"), "--", "--live", "--audit-feed"],
+                ["godot", "--headless", "--max-fps", "30", "--path", str(ROOT / "godot-broadcast"), "--", "--live", "--audit-feed", f"--recording-telemetry={telemetry}"],
                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
             )
 
@@ -118,6 +120,11 @@ def main():
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)
+            report = summarize(telemetry, min_seconds=20)
+            assert report["duration_sufficient"] and report["target_fps"] == 30, report
+            assert report["camera_frames"].get("orbit_walk", 0) > 0, report
+            assert all(report["camera_frames"].get(f"side_{key}", 0) > 0 for key in GAMES), report
+            print("PASS: actual live telemetry file parsed; all seven game cameras observed", flush=True)
     finally:
         server.close()
         game.close()
