@@ -272,7 +272,7 @@ func _build_side_tables() -> void:
 	add_child(dice_booth)
 	_cam("side_liars_dice", booth_at + Vector3(0, 0.99, 0.85), booth_at + Vector3(0, 0.54, 0.048), 39)
 	var orbit := Vector3(CasinoFloor.SLOT_X[0], 0, CasinoFloor.SLOT_Z)
-	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
+	_cam("side_slots", orbit + Vector3(-0.23,1.74,2.10), orbit + Vector3(0,1.54,0.17), 39)
 	var blackjack_spot := CasinoFloor.BLACKJACK
 	_cam("side_blackjack", blackjack_spot + Vector3(-0.19, 2.33, 1.05), blackjack_spot + Vector3(0, 0.82, 0.02), 42)
 	_build_blackjack_cards(blackjack_spot)
@@ -1561,6 +1561,13 @@ func _side_smoke() -> void:
 	sample["side_table"] = {"hand":1, "seat":0, "game":"slots", "note":"spin", "reels":[]}
 	_apply(sample, 900)
 	assert(cameras["side_slots"].current and shot_line.text == "AI CHOSE TO SPIN")
+	assert(casino_floor.orbit_chase.size() == 9)
+	_select(905)
+	var crown: float = casino_floor.orbit_chase[7].emission_energy_multiplier
+	assert(casino_floor.orbit_chase[6].emission_energy_multiplier > 1.5)
+	_select(920)
+	assert(casino_floor.orbit_chase[7].emission_energy_multiplier > crown)
+	assert(casino_floor.orbit_pulse == 0.0)
 	assert(not baccarat_cards[0][2].visible and not baccarat_pick_rings[2].visible)
 	lounge.order_mode = true
 	lounge.seat = 0
@@ -1586,6 +1593,7 @@ func _side_smoke() -> void:
 	assert(casino_floor.orbit_award.text == "+60 CHIPS")
 	_select(1460)
 	assert(casino_floor.orbit_pulse > 0.9 and casino_floor.orbit_spill.light_energy > 0.6)
+	assert(casino_floor.orbit_chase[2].emission_energy_multiplier > 2.4)
 	_apply(sample, 1500)
 	assert(casino_floor.orbit_flash_since == 1100)
 	_select(2180)
@@ -1596,6 +1604,7 @@ func _side_smoke() -> void:
 	_apply(sample, 2600)
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_status.text == "RESULT")
 	assert(casino_floor.orbit_award.text == "-10 CHIPS")
+	assert(is_equal_approx(casino_floor.orbit_chase[2].emission_energy_multiplier, 0.14))
 	sample["side_table"].merge({"note":"win","delta":60}, true)
 	_apply(sample, 2700)
 	assert(shot_line.text == "RESULT UNAVAILABLE" and casino_floor.orbit_pulse == 0.0)
@@ -1605,6 +1614,7 @@ func _side_smoke() -> void:
 	assert(cameras["wide"].current and not baccarat_totals[0].visible)
 	assert(casino_floor.orbit_status.text == "STANDBY" and casino_floor.orbit_reels[0].text == "◇")
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_spill.light_energy < 0.2)
+	assert(is_equal_approx(casino_floor.orbit_chase[2].emission_energy_multiplier, 0.14))
 	live = false
 	sample["side_table"].merge({"note":"win","delta":60,"reels":["star","star","star"]}, true)
 	_apply(sample, 5400)
@@ -1781,7 +1791,10 @@ func _capture(spec: String) -> void:
 		game["next_to_act"] = null
 		game["side_table"] = {"hand":game["hand_number"], "seat":0, "game":"slots",
 			"note":"win", "settled":true, "reels":["star","star","star"], "delta":60}
-		if "--orbit-lock" in OS.get_cmdline_user_args():
+		if "--orbit-spin" in OS.get_cmdline_user_args():
+			game["side_table"].merge({"note":"spin","settled":false,"reels":[]}, true)
+			game["side_table"].erase("delta")
+		elif "--orbit-lock" in OS.get_cmdline_user_args():
 			game["side_table"].merge({"note":"reel_stop","settled":false,"reels":["star","star"]}, true)
 			game["side_table"].erase("delta")
 	elif target.begins_with("pocket"):
