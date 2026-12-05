@@ -36,6 +36,15 @@ def test_side_games_suite_covers_every_game_and_reveal_variant():
     assert tuple(s[0] for s in review.plan("classic")) == review.SHOTS
 
 
+def test_rooms_are_separate_named_native_capture_angles():
+    rooms = review.plan("rooms")
+    assert {item[0] for item in rooms} == {
+        "room_concourse", "room_roulette", "room_craps", "room_sic_bo"
+    }
+    assert all(name == camera and not flags for name, camera, flags in rooms)
+    assert set(rooms) <= set(review.plan("all"))
+
+
 def test_capture_records_fresh_frame_and_variant(monkeypatch, tmp_path):
     fake_capture(monkeypatch, png_header())
     shot = next(s for s in review.SIDE_GAMES if s[0] == "dice-call")

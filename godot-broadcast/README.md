@@ -220,21 +220,38 @@ even, odd, a numbered pocket, or leave for one fixed ten fictional-chip round.
 The Python engine determines the outcome; the 3D rotor and ball are a timed
 visualization, not the RNG or a physical outcome simulation. The final pocket
 is not published until settlement. The scene returns to Hold'em and never
-changes poker stacks. The wheel sits in the east pit; cast travel remains
-separate work in #79.
+changes poker stacks. The wheel sits in the Gilded Wheel room off the
+Rainline East concourse. Cast travel remains separate work in #79.
 
 Capture `--capture=side_roulette:/absolute/file.png` for a result or add
 `--roulette-spin` for the in-motion fixture. Verify an actual frame before
 visual acceptance; the native smoke tests only scene state.
 
-### Dice pit: craps and Sic Bo
+### Voltage Dice Hall and Vermilion Chamber
 Craps implements a single pass-line choice, come-out and point resolution.
 At eight unresolved rolls the fictional round is voided (no chip change),
 a documented show pacing limit rather than a standard casino rule. Sic Bo
 implements big/small and odd/even; any triple loses these picks. Both allow
 leaving, use a fixed ten fictional chips independent of poker, and publish
-only the current roll. The shared dice pit uses a covered animated chamber
-and face-up pip meshes, not an outcome-generating physics simulation.
+only the current roll. The two physical tables share a renderer for their
+covered chambers and face-up pips, not an outcome-generating physics simulation.
 Capture `side_craps` or `side_sic_bo`, optionally with `--dice-pit-roll`.
 The physical set, character travel and full audiovisual review remain subject
 to native visual acceptance.
+
+
+### Rainline East concourse
+
+The original poker floor opens through a signed portal into one continuous
+corridor. Three separate rooms open off it: the Gilded Wheel for roulette,
+Voltage Dice Hall for craps, and the Vermilion Chamber for Sic Bo. Blackjack,
+Baccarat, Orbit and the Bluff Booth stay in their previous locations. The
+three annex games frame the room during a pick, then cut to the appropriate
+table on the roll or spin without adding a second active camera or delaying
+a feed event. The craps and Sic Bo tables no longer share result state.
+
+Native review: capture `room_concourse`, `room_roulette`, `room_craps` and
+`room_sic_bo`, or capture them together with `--suite rooms` in
+`scripts/rainline_capture_review.py`. The room smoke checks a 90 cm clear
+route along each doorway approach. This does not add character travel or
+qualify Windows OBS capture.

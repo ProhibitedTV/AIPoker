@@ -35,6 +35,8 @@ EXTRA = (
     ("wide-leds-off", "wide", ("--cast-leds-off",)),
     ("service-in-flight", "service1", ("--service-in-flight",)),
 )
+ROOMS = tuple((name, name, ()) for name in
+              ("room_concourse", "room_roulette", "room_craps", "room_sic_bo"))
 ALL_EXTRA = ("pocket1", "pocket2", "pocket3", "board", "showdown",
              "grip0", "grip1", "grip2", "grip3", "service0", "service2",
              "service3", "servicewide", "casino", "east", "lounge",
@@ -47,8 +49,10 @@ def plan(suite, extras=False):
         selected = base
     elif suite == "side-games":
         selected = SIDE_GAMES
+    elif suite == "rooms":
+        selected = ROOMS
     elif suite == "all":
-        selected = base + tuple((shot, shot, ()) for shot in ALL_EXTRA) + SIDE_GAMES
+        selected = base + tuple((shot, shot, ()) for shot in ALL_EXTRA) + SIDE_GAMES + ROOMS
     else:
         raise ValueError(f"Unknown suite: {suite}")
     return selected + (EXTRA if extras else ())
@@ -127,7 +131,7 @@ def main(argv=None):
     parser.add_argument("--godot", required=True)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--suite", choices=("classic", "side-games", "all"), default="classic")
+    parser.add_argument("--suite", choices=("classic", "side-games", "rooms", "all"), default="classic")
     parser.add_argument("--extras", action="store_true")
     parser.add_argument("--contact-sheet", action="store_true",
                         help="Make a stream-size overview of this capture run (requires Pillow)")

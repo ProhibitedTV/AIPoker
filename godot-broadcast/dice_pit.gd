@@ -1,8 +1,8 @@
 extends Node3D
-## Shared dice pit: engine-published dice only, no presentation RNG.
+## Separate tables share the same engine-driven dice renderer.
 const Shell = preload("res://machined_shell.gd")
-const LOCATION := Vector3(6.35, 0, 6.4)
 const PIPS := [[], [4], [0,8], [0,4,8], [0,2,6,8], [0,2,4,6,8], [0,2,3,5,6,8]]
+var venue := "craps"
 var dice: Array[MeshInstance3D] = []
 var pips: Array[Array] = []
 var shown: Array[int] = [0,0,0]
@@ -44,9 +44,9 @@ func _label(at: Vector3, size: float, color: Color) -> Label3D:
 	return node
 
 func _ready() -> void:
-	var shell := _mat("#252d40", 0.55)
+	var shell := _mat("#382334" if venue == "sic_bo" else "#252d40", 0.55)
 	var rim := _mat("#bd9365", 0.65)
-	var felt := _mat("#245450")
+	var felt := _mat("#613545" if venue == "sic_bo" else "#245450")
 	var ivory := _mat("#eadccb")
 	var ink := _mat("#111827")
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -101,7 +101,7 @@ func clear() -> void:
 	roll_at = -1
 	_faces(null, 3)
 	shutter.hide()
-	title.text = "RAINLINE DICE PIT"
+	title.text = "SIC BO" if venue == "sic_bo" else "CRAPS"
 	status.text = ""
 	cue.text = ""
 

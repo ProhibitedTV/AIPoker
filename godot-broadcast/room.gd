@@ -26,6 +26,7 @@ const SUIT_PATHS := {
 	"♣": "M49 10 C68 9 77 29 65 44 C83 39 94 49 91 65 C88 80 68 84 55 70 C58 82 63 87 70 90 H30 C37 87 42 82 45 70 C32 84 12 80 9 65 C6 49 17 39 35 44 C23 29 31 10 49 10 Z",
 	"♦": "M50 7 C61 25 75 40 91 50 C75 60 61 75 50 93 C39 75 25 60 9 50 C25 40 39 25 50 7 Z",
 }
+const CasinoWings = preload("res://casino_wings.gd")
 const CasinoFloor = preload("res://casino_floor.gd")
 const LoungeZone = preload("res://lounge_zone.gd")
 const SEATS = [Vector3(-2.12,0,1.68), Vector3(2.12,0,1.68), Vector3(-2.12,0,-1.68), Vector3(2.12,0,-1.68)]
@@ -72,6 +73,8 @@ var lounge_stats: Label
 var lounge_audit := false
 var lounge_zone: Node3D
 var casino_floor: Node3D
+var casino_wings: Node3D
+var wing_gameplay: Dictionary = {}
 var state := {}
 var feed_ms := -10000
 var live := false
@@ -107,6 +110,9 @@ func _ready() -> void:
 	casino_floor = CasinoFloor.new()
 	casino_floor.name = "CasinoFloor"
 	add_child(casino_floor)
+	casino_wings = CasinoWings.new()
+	casino_wings.name = "CasinoWings"
+	add_child(casino_wings)
 	_build_side_tables()
 	rail_service = RailService.new()
 	add_child(rail_service)
@@ -260,7 +266,7 @@ var blackjack_totals: Array[Label3D] = []
 var blackjack_showing := false
 var blackjack_cards_key := ""
 var roulette: Node3D
-var dice_pit: Node3D
+var dice_pits: Dictionary = {}
 var baccarat_cards: Array[Array] = []
 var baccarat_totals: Array[Label3D] = []
 var baccarat_pick_rings: Array[MeshInstance3D] = []
@@ -283,15 +289,21 @@ func _build_side_tables() -> void:
 	_build_baccarat_table(baccarat_spot)
 	var RouletteSet = preload("res://roulette_set.gd")
 	roulette = RouletteSet.new()
-	roulette.position = RouletteSet.LOCATION
+	roulette.position = CasinoWings.table_at("roulette")
 	add_child(roulette)
 	_cam("side_roulette", roulette.position + Vector3(-0.10, 2.67, 1.14), roulette.position + Vector3(0, 1.0, 0), 51)
 	var DicePit = preload("res://dice_pit.gd")
-	dice_pit = DicePit.new()
-	dice_pit.position = DicePit.LOCATION
-	add_child(dice_pit)
-	for name in ["craps", "sic_bo"]:
-		_cam("side_" + name, dice_pit.position + Vector3(0,2.27,1.31), dice_pit.position + Vector3(0,0.94,0), 46)
+	for key in ["craps", "sic_bo"]:
+		var pit: Node3D = DicePit.new()
+		pit.position = CasinoWings.table_at(key)
+		pit.venue = key
+		dice_pits[key] = pit
+		add_child(pit)
+		_cam("side_" + key, pit.position + Vector3(0,2.27,1.31), pit.position + Vector3(0,0.94,0), 46)
+	for key in CasinoWings.KEYS:
+		_cam("room_" + key, CasinoWings.overview_at(key), CasinoWings.overview_target(key), 56)
+		wing_gameplay["side_" + key] = cameras["side_" + key].transform
+	_cam("room_concourse", Vector3(10.05,1.69,11.04), Vector3(11.66,1.53,-2.30), 60)
 
 func _build_blackjack_cards(spot: Vector3) -> void:
 	for lane in range(2):
@@ -516,8 +528,10 @@ func _render_dice(frame: Dictionary) -> void:
 	captions.hide()
 
 func _render_side(shot: String, now: int) -> void:
-	if shot not in ["side_craps", "side_sic_bo"] and dice_pit.active:
-		dice_pit.clear()
+	for key in dice_pits:
+		var pit: Node3D = dice_pits[key]
+		if shot != "side_" + key and pit.active:
+			pit.clear()
 	if shot != "side_roulette":
 		roulette.clear()
 	if shot != "side_blackjack":
@@ -552,7 +566,7 @@ func _render_side(shot: String, now: int) -> void:
 	if shot in ["side_craps", "side_sic_bo"]:
 		var dice_frame: Dictionary = state["side_table"]
 		score_line.text = ("CRAPS" if shot == "side_craps" else "SIC BO") + " / " + NAMES[int(dice_frame["seat"])]
-		shot_line.text = dice_pit.present(dice_frame, now)
+		shot_line.text = dice_pits[dice_frame["game"]].present(dice_frame, now)
 		action_line.hide()
 		captions.hide()
 		return
@@ -601,6 +615,11 @@ func _select(now: int) -> void:
 		selected = side
 	_pose_dealer(deal.motion(now) if fresh else 0.0)
 	var cam: Camera3D = cameras[selected]
+	if wing_gameplay.has(selected):
+		var entering: bool = state["side_table"].get("note") == "pick"
+		var overview: Camera3D = cameras["room_" + selected.trim_prefix("side_")]
+		cam.transform = overview.transform if entering else wing_gameplay[selected]
+		cam.fov = overview.fov if entering else (51.0 if selected == "side_roulette" else 46.0)
 	if not cam.current:
 		cam.make_current()
 	for i in range(board.size()):
@@ -1291,6 +1310,7 @@ func _smoke() -> void:
 		assert(count == 2)
 	print("HOOD SMOKE PASS: closed manifold, nondegenerate faces, correct winding")
 	casino_floor.smoke()
+	casino_wings.smoke()
 	_side_smoke()
 	lounge_zone.smoke()
 	_lounge_smoke()
@@ -1665,9 +1685,13 @@ func _side_smoke() -> void:
 	_select(8500)
 	assert(cameras["wide"].current and not dice_booth.dice[0].visible and not dice_booth.matches[1].visible)
 	live = false
-	sample["side_table"] = {"hand":1, "seat":0, "game":"roulette", "note":"spin",
+	sample["side_table"] = {"hand":1, "seat":0, "game":"roulette", "note":"pick",
 		"pick":"red", "number":32, "settled":false}
+	_apply(sample, 8550)
+	assert(cameras["side_roulette"].current and cameras["side_roulette"].transform == cameras["room_roulette"].transform)
+	sample["side_table"]["note"] = "spin"
 	_apply(sample, 8600)
+	assert(cameras["side_roulette"].transform == wing_gameplay["side_roulette"])
 	assert(cameras["side_roulette"].current and roulette.landed == -1 and roulette.result.text.is_empty())
 	var before: Vector3 = roulette.ball.position
 	_select(8900)
@@ -1683,17 +1707,17 @@ func _side_smoke() -> void:
 	live = false
 	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"roll","pick":"pass_line","point":6,"dice":[3,3],"settled":false}
 	_apply(sample, 11800)
-	assert(cameras["side_craps"].current and dice_pit.shutter.visible and dice_pit.shown == [0,0,0])
+	assert(cameras["side_craps"].current and dice_pits["craps"].shutter.visible and dice_pits["craps"].shown == [0,0,0])
 	sample["side_table"].merge({"note":"win","total":6,"delta":10,"settled":true}, true)
 	var dice_wire: Dictionary = JSON.parse_string(JSON.stringify(sample))
 	_apply(dice_wire, 12000)
-	assert(dice_pit.shown == [3,3,0] and not dice_pit.shutter.visible and shot_line.text == "6 / WIN / +10 CHIPS")
+	assert(dice_pits["craps"].shown == [3,3,0] and not dice_pits["craps"].shutter.visible and shot_line.text == "6 / WIN / +10 CHIPS")
 	sample["side_table"] = {"hand":1,"seat":0,"game":"sic_bo","note":"loss","pick":"big","dice":[4,4,4],"total":12,"delta":-10,"settled":true}
 	_apply(sample, 12200)
-	assert(cameras["side_sic_bo"].current and dice_pit.shown == [4,4,4])
+	assert(cameras["side_sic_bo"].current and dice_pits["sic_bo"].shown == [4,4,4] and dice_pits["craps"].shown == [0,0,0])
 	live = true
 	_select(15000)
-	assert(cameras["wide"].current and dice_pit.shown == [0,0,0] and not dice_pit.shutter.visible)
+	assert(cameras["wide"].current and dice_pits["sic_bo"].shown == [0,0,0] and not dice_pits["sic_bo"].shutter.visible)
 	live = false
 	state = {}
 	deal = DealTimeline.new()
@@ -1883,7 +1907,12 @@ func _capture(spec: String) -> void:
 	_apply(game, 0)
 	if portrait >= 0 or target == "bar" or target.begins_with("service"):
 		action_line.hide()
-	if target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat"]:
+	if target.begins_with("room_"):
+		cameras[target].make_current()
+		action_line.hide()
+		score_line.text = "RAINLINE EAST CONCOURSE" if target == "room_concourse" else CasinoWings.TITLES[CasinoWings.KEYS.find(target.trim_prefix("room_"))]
+		shot_line.text = "SCENE PREVIEW   /   NO LIVE PLAY"
+	elif target in ["casino", "east", "lounge", "felt_blackjack", "felt_baccarat"]:
 		cameras[target].make_current()
 		action_line.hide()
 		score_line.text = {"casino":"RAINLINE CASINO FLOOR", "east":"TABLES & NEON ARCADE", "lounge":"RAINLINE LOUNGE", "felt_blackjack":"BLACKJACK FELT", "felt_baccarat":"BACCARAT FELT"}[target]

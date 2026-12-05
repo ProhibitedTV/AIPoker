@@ -1,6 +1,7 @@
 extends Node3D
 ## Side-room set and Orbit cabinet. Hold’em stays independent.
 
+const Wings = preload("res://casino_wings.gd")
 const Shell = preload("res://machined_shell.gd")
 const SideFelt = preload("res://side_felt.gdshader")
 const BLACKJACK := Vector3(4.85,0,0.15)
@@ -55,9 +56,18 @@ func _architecture() -> void:
 	for z in [2.45,4.70]:
 		_box(self,Vector3(6.15,0.020,z),Vector3(4.18,0.014,0.035),brass)
 	for x in [-9.15, 9.25]:
-		_box(self,Vector3(x,2.17,0.78),Vector3(0.22,4.34,9.2),wall)
+		if x < 0:
+			_box(self,Vector3(x,2.17,0.78),Vector3(0.22,4.34,9.2),wall)
+		else:
+			var gap_min := Wings.ENTRY_Z - 1.28
+			var gap_max := Wings.ENTRY_Z + 1.28
+			for span in [Vector2(-3.82,gap_min),Vector2(gap_max,5.38)]:
+				_box(self,Vector3(x,2.17,(span.x+span.y)*0.5),Vector3(0.22,4.34,span.y-span.x),wall)
+			_box(self,Vector3(x,3.65,Wings.ENTRY_Z),Vector3(0.22,1.38,2.56),wall)
 		for k in range(6):
 			var z: float = -3.05+k*1.39
+			if x > 0 and absf(z-Wings.ENTRY_Z) < 1.85:
+				continue
 			var inset: float = x-signf(x)*0.14
 			_box(self,Vector3(inset,1.48,z),Vector3(0.08,2.10,1.13),wall_insert)
 			_box(self,Vector3(inset-signf(x)*0.055,2.49,z),Vector3(0.024,0.025,0.98),wine if x>0 else teal)
