@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem with Rainline
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post credentials, identifying logs, or security vulnerabilities. See the repository's Security policy for private reports.
+  - type: dropdown
+    id: path
+    attributes:
+      label: Which path is affected?
+      options:
+        - Rainline 3D / Godot
+        - Python engine / Ollama
+        - OBS capture or audio
+        - Legacy 2D browser source / Qt
+        - Documentation or other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Revision and environment
+      placeholder: "Commit, OS, Godot, OBS, Ollama and model versions where relevant"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: What happened and how can we reproduce it?
+      description: Include the launch command with personal paths and secrets removed, expected behavior, and actual behavior.
+    validations:
+      required: true

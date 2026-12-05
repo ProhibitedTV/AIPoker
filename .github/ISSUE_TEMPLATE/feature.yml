@@ -1,0 +1,16 @@
+name: Improvement proposal
+description: Suggest an improvement to the 3D show, engine, or tools
+title: "[Idea]: "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would improve the experience?
+      description: Describe the viewer, operator, or contributor problem this would solve.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: How would we know it works?
+      description: Describe a concrete check or example, and include performance or accessibility considerations if relevant.

@@ -1,9 +1,13 @@
 # AI Poker / Rainline Room
 
+[![Python tests](https://github.com/ProhibitedTV/AIPoker/actions/workflows/python-tests.yml/badge.svg?branch=main)](https://github.com/ProhibitedTV/AIPoker/actions)
+
 Rainline is a four-seat Godot casino broadcast. Local Ollama models play
 Texas Hold’em; the Python engine owns the rules, hands, chips and decisions.
 Godot renders the room and cuts between the table, pocket, board and showdown
 views using a single camera. It only reads the local spectator feed.
+
+![Rainline’s Godot poker room with four androids around a holographic table](docs/rainline-review/after/wide.png)
 
 ## Start the 3D broadcast
 
@@ -82,3 +86,6 @@ Build new viewer features in `godot-broadcast/`. Keep game rules in
 one game engine and the legacy viewer can continue to read the same state.
 The side rooms have authored table layouts; the playable side-game
 integration is separate from the stable Hold’em path.
+
+See [contributing](CONTRIBUTING.md), [private security reporting](SECURITY.md),
+and [license and asset provenance](docs/ASSET_PROVENANCE.md).
