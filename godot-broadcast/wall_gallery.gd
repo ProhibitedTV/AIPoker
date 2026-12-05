@@ -1,7 +1,7 @@
 extends Node3D
 ## Three static translight prints; no dynamic lights, collision or runtime downloads.
 const PRINTS := [
-	["gilded-wheel","The Gilded Wheel",Vector3(8.98,1.665,16.45),-90.0,2.36,"#b58d59"],
+	["gilded-wheel","The Gilded Wheel",Vector3(8.98,1.935,17.02),-90.0,2.16,"#b58d59"],
 	["orbit-after-dark","Orbit After Dark",Vector3(-8.97,1.66,11.91),90.0,2.30,"#4e818e"],
 	["ghost-frequency","Ghost Frequency",Vector3(-7.10,1.49,15.64),0.0,1.93,"#947593"],
 ]

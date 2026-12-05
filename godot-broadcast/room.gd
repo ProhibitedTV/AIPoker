@@ -2095,7 +2095,7 @@ func _capture(spec: String) -> void:
 		_cam(target, Vector3(-2.30,2.70,22.2), Vector3(-5.3,0.75,19.2), 59)
 	elif target in ["gallery_pit","gallery_arcade","gallery_ghost"]:
 		var take: Array = {
-			"gallery_pit":[Vector3(5.6,1.91,17.54),Vector3(8.94,1.64,16.41)],
+			"gallery_pit":[Vector3(5.6,2.10,18.02),Vector3(8.94,1.93,17.02)],
 			"gallery_arcade":[Vector3(-5.03,1.89,12.59),Vector3(-8.95,1.62,11.93)],
 			"gallery_ghost":[Vector3(-5.56,1.83,18.67),Vector3(-7.10,1.49,15.67)]
 		}[target]
