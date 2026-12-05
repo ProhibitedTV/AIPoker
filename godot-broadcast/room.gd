@@ -1,6 +1,10 @@
 extends Node3D
 
 const OrbitWalk = preload("res://orbit_walk.gd")
+const RecordingTelemetry = preload("res://recording_telemetry.gd")
+var recording_telemetry: RefCounted
+var recording_shot := "wide"
+var recording_fresh := false
 const VOTE_TABLES := {"slots":"ORBIT ARCADE", "blackjack":"BLACKJACK", "baccarat":"BACCARAT",
 	"liars_dice":"LIAR’S DICE", "roulette":"ROULETTE", "craps":"CRAPS", "sic_bo":"SIC BO"}
 const VenueLightBake = preload("res://venue_light_bake.gd")
@@ -161,6 +165,13 @@ func _ready() -> void:
 		return
 	live = "--live" in args
 	if live:
+		for arg in args:
+			if arg.begins_with("--recording-telemetry="):
+				recording_telemetry = RecordingTelemetry.new()
+				if not recording_telemetry.open_log(arg.trim_prefix("--recording-telemetry="), Engine.max_fps):
+					push_error("Cannot create new recording telemetry file")
+					get_tree().quit(2)
+					return
 		print("RAINLINE RENDER CAP: ", Engine.max_fps, " fps (0 = uncapped)")
 	audit_feed = live and "--audit-feed" in args
 	if live:
@@ -243,6 +254,8 @@ func _process(delta: float) -> void:
 			cast_players[i].update_pose(i == table_actor, pose_elapsed, delta)
 		if seen_transfer >= 0 and cast_players[seen_transfer].transfer < 0:
 			seen_transfer = -1
+		if recording_telemetry != null:
+			recording_telemetry.tick(Time.get_ticks_usec(),recording_shot,recording_fresh)
 
 func _physics_process(delta: float) -> void:
 	splash.tick(delta)
@@ -762,6 +775,8 @@ func _select(now: int) -> void:
 	if not side.is_empty():
 		selected = "orbit_walk" if orbit_walk_shot else side
 	_pose_dealer(deal.motion(now) if fresh else 0.0)
+	recording_shot = selected
+	recording_fresh = fresh and not state.is_empty()
 	var cam: Camera3D = cameras[selected]
 	if not cam.current:
 		cam.make_current()
@@ -1496,6 +1511,7 @@ func _fixture() -> Dictionary:
 	return {"hand_number":1,"players":players,"next_to_act":0,"pot":150,"stage":"Pre-Flop","community_cards":[]}
 
 func _smoke() -> void:
+	RecordingTelemetry.smoke()
 	var profile := Environment.new()
 	_apply_rtx_effects(profile)
 	assert(profile.glow_enabled and profile.glow_hdr_threshold > 1.0 and profile.glow_bloom == 0.0)

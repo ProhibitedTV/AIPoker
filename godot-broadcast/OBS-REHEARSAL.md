@@ -72,3 +72,19 @@ passes, and Godot does not replay old orders on reconnect. Keep the AI lounge
 enabled. This first slice does not change seating or poker strategy rules; its
 authored drink effects are unchanged. The model endpoint for this opt-in is
 loopback only (`127.0.0.1:11434`).
+
+## Opt-in native timing evidence
+
+Create a fresh local output directory and start the private viewer with, for example:
+
+```sh
+python scripts/start_rainline.py --rtx --fps 30 --3d-side-tables --model-lounge-orders --recording-telemetry artifacts/rainline-30.jsonl
+```
+
+The directory must already exist and the log must not exist. Record locally in OBS for at least 30 minutes. The viewer flushes aggregated monotonic process-frame intervals approximately once per second, including camera coverage, frames slower than 1.5 times the target interval, and stale-feed time. There are no cards, model prompts, or player messages in the log. The last partial interval is intentionally omitted. This is not a GPU timer or a count of OBS frames. Review it with:
+
+```sh
+python scripts/summarize_rainline_telemetry.py artifacts/rainline-30.jsonl
+```
+
+The analyzer rejects malformed logs and exits nonzero if the measured duration is insufficient. Separately retain OBS rendering/encoding loss counters, actual recording resolution and duration, GPU memory/utilization (including Ollama), and feed restart observations. Do not infer a production pass from timing alone. Repeat with a new log at 60 FPS only after the 30 FPS baseline is stable.
