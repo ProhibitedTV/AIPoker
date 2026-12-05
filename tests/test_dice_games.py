@@ -92,3 +92,35 @@ def test_physics_failure_cannot_invent_a_payout():
     beats = list(sic_bo_beats(random.Random(8), "big", roller=roller))
     assert [b["note"] for b in beats] == ["pick", "roll", "no_roll", "roll", "no_roll", "roll", "no_roll", "aborted"]
     assert beats[-1]["delta"] == 0 and "dice" not in beats[-1]
+
+
+def test_native_dice_pit_checks_rules_before_showing_payout(tmp_path):
+    import os
+    from pathlib import Path
+    import shutil
+    import subprocess
+
+    godot = shutil.which("godot") or shutil.which("godot4")
+    if not godot:
+        pytest.skip("requires native Godot")
+    from itertools import product
+    import json
+    repo = Path(__file__).resolve().parents[1]
+    sic_bo = [{"game": "sic_bo", **beat}
+              for dice in product(range(1, 7), repeat=3)
+              for pick in ("small", "big", "odd", "even")
+              for beat in sic_bo_beats(Fixed(dice), pick) if "dice" in beat]
+    craps = []
+    for a, b in product(range(1, 7), repeat=2):
+        rolls = [a, b] + ([3, 4] if a + b in (4, 5, 6, 8, 9, 10) else [])
+        craps.extend({"game": "craps", **beat}
+                     for beat in craps_beats(Fixed(rolls), "pass_line") if "dice" in beat)
+    fixture = tmp_path / "dice-rules.json"
+    fixture.write_text(json.dumps(sic_bo + craps), encoding="utf-8")
+    output = subprocess.run(
+        [godot, "--headless", "--path", str(repo / "godot-broadcast"),
+         "--script", str(repo / "tests/rainline_dice_payout.gd"), "--", str(fixture)],
+        text=True, capture_output=True, timeout=15, check=True,
+        env={**os.environ, **dict.fromkeys(("XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"), str(tmp_path))},
+    )
+    assert f"DICE PAYOUT WIRE PASS: {len(sic_bo + craps)} engine outcomes matched" in output.stdout
