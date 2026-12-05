@@ -17,7 +17,7 @@ jobs:
   godot:
     name: Godot smoke and local feed rehearsal
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -54,4 +54,4 @@ jobs:
           grep -F 'ACTION SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
           grep -F 'SIDE TABLE SMOKE PASS' "$RUNNER_TEMP/rainline-smoke.log"
       - name: Rehearse rail and all seven side games
-        run: timeout 420 python scripts/godot_rainline_rehearsal.py
+        run: timeout 540 python scripts/godot_rainline_rehearsal.py --full-poker
