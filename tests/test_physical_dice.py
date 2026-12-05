@@ -20,6 +20,7 @@ def test_validate_checks_faces_against_physics_pose():
         lambda t: t["faces"].__setitem__(1, 6),
         lambda t: t.__setitem__("status", "no_roll"),
         lambda t: t.__setitem__("step_ms", 0),
+        lambda t: t.__setitem__("step_ms", float("nan")),
         lambda t: t["frames"][0][0].__setitem__(1, float("nan")),
         lambda t: t["frames"][-1][0].__setitem__(1, 1.12),
     ):

@@ -10,11 +10,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def prepare(root, model, fps, godot, *, unattended=False, casino_rehearsal=False):
+def prepare(root, model, fps, godot, *, unattended=False, casino_rehearsal=False, qwen_voice=False):
     from settings import AppSettings, default_profiles
 
     if unattended and casino_rehearsal:
         raise ValueError("Choose either the Hold’em pilot or the full-casino rehearsal")
+    if qwen_voice and not casino_rehearsal:
+        raise ValueError("Qwen speech is limited to the private casino rehearsal")
     isolated = unattended or casino_rehearsal
 
     # Keep the original profile and checkpoint intact, and never reuse
@@ -52,7 +54,8 @@ def prepare(root, model, fps, godot, *, unattended=False, casino_rehearsal=False
     telemetry.parent.mkdir(parents=True, exist_ok=True)
     return ["--config", str(config), "--godot", godot, "--rtx",
             "--fps", str(fps), *side_options,
-            "--native-audio", "--require-ollama", "--recording-telemetry",
+            "--native-audio", "--require-ollama",
+            *(["--qwen-voice"] if qwen_voice else []), "--recording-telemetry",
             str(telemetry)]
 
 
@@ -69,7 +72,10 @@ def main(argv=None):
                          help="Start isolated Hold'em with authored captions only; does not supervise or start OBS.")
     profile.add_argument("--casino-rehearsal", action="store_true",
                          help="Start an isolated full-casino session for local recording. Never starts OBS.")
+    parser.add_argument("--qwen-voice", action="store_true", help="Enable local speech in the private casino rehearsal")
     args = parser.parse_args(argv)
+    if args.qwen_voice and not args.casino_rehearsal:
+        parser.error("--qwen-voice requires --casino-rehearsal")
     os.chdir(ROOT)
     portable = Path.home() / "Downloads/Godot472/Godot_v4.7.2-stable_win64_console.exe"
     godot = shutil.which(args.godot) if args.godot else (
@@ -107,7 +113,7 @@ def main(argv=None):
             if not reply.json().get("message", {}).get("content", "").strip():
                 raise ValueError("Empty model response")
         launch_args = prepare(ROOT, args.model, args.fps, godot, unattended=args.unattended,
-                              casino_rehearsal=args.casino_rehearsal)
+                              casino_rehearsal=args.casino_rehearsal, qwen_voice=args.qwen_voice)
     except (requests.RequestException, OSError, ValueError, TypeError, AttributeError) as exc:
         print(f"Stream setup failed: {exc}", file=sys.stderr)
         return 2

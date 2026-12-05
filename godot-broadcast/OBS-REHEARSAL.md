@@ -121,3 +121,29 @@ python3 scripts/rainline_audio.py approve --listened --rights-checked
 ```
 
 Only reviewed hash-matched assets play. To regenerate a rejected take, use --take 2 and --candidates artifacts/audio-candidates/take-2 (for both generation and approval). Approval refuses existing bank directories; choose a new --bank and set RAINLINE_AUDIO_DIR to its absolute Windows path before launch. Set RAINLINE_AUDIO_DIR to the production bank when using the isolated rehearsal checkout. Missing cues stay silent. No voices are included in this pass.
+
+### Optional Qwen3-TTS rehearsal
+
+Use a separate Python environment with the official [Qwen3-TTS runtime](https://github.com/QwenLM/Qwen3-TTS)
+and an already downloaded **0.6B CustomVoice** model directory. In that environment run:
+
+```text
+python scripts/rainline_qwen_voice.py "PATH_TO_LOCAL_CUSTOMVOICE_MODEL"
+```
+
+Then, from the normal AIPoker environment with Ollama running:
+
+```text
+python scripts/stream_rainline.py --casino-rehearsal --qwen-voice
+```
+
+The worker listens on loopback only and defaults to CPU, leaving more RTX 3060 time
+for Godot, OBS, and Ollama. CUDA is an explicit worker option
+(`--device cuda:0`); measure frame times and model latency before using it. The
+four seats use distinct preset voices. Speech is generated during play from the
+authored turn captions, not from free-form model text. One cue can be in
+flight, and speech that misses its 1.7-second start deadline or no longer
+matches the turn is dropped. Captions remain visible and gameplay keeps going.
+The worker caches successful clips in memory; there are no paid API calls,
+recorded prompts, downloaded models at runtime, or audio files to clean up.
+This is an opt-in local recording rehearsal; `--unattended` cannot use it.

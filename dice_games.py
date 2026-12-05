@@ -1,4 +1,6 @@
 """Rules for the pass-line and four Sic Bo outside bets."""
+import subprocess
+
 STAKE = 10
 CRAPS_POINTS = (4, 5, 6, 8, 9, 10)
 CRAPS_PICKS = ("pass_line", "leave")
@@ -16,7 +18,13 @@ def _throw(rng, game, base, roller):
         yield {**base, "note": "roll", "settled": False}
         return roll(rng, 2 if game == "craps" else 3), None
     for attempt in range(1, MAX_INVALID_THROWS + 1):
-        result = roller(game, rng.getrandbits(62))
+        try:
+            result = roller(game, rng.getrandbits(62))
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+            # A broken physics process is not a roll. Retry without changing
+            # the point or fabricating either poses or dice.
+            yield {**base, "note": "no_roll", "settled": False, "attempt": attempt}
+            continue
         frames = result["frames"]
         step = result["step_ms"]
         motion = {"frames": frames, "step_ms": step}

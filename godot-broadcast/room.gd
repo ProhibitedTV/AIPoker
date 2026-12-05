@@ -3,6 +3,8 @@ extends Node3D
 const OrbitWalk = preload("res://orbit_walk.gd")
 const NativeCasinoAudio = preload("res://native_casino_audio.gd")
 var native_audio: Node3D
+var qwen_voice: Node
+const QwenTableVoice = preload("res://qwen_table_voice.gd")
 const RecordingTelemetry = preload("res://recording_telemetry.gd")
 var recording_telemetry: RefCounted
 var recording_shot := "wide"
@@ -185,6 +187,9 @@ func _ready() -> void:
 					push_error("Cannot create new recording telemetry file")
 					get_tree().quit(2)
 					return
+		if "--qwen-voice" in args:
+			qwen_voice = QwenTableVoice.new()
+			add_child(qwen_voice)
 		if "--native-audio" in args:
 			native_audio = NativeCasinoAudio.new()
 			add_child(native_audio)
@@ -920,6 +925,11 @@ func _select(now: int) -> void:
 	talk.step(now, captions_enabled and fresh and phase in Director.LIVE_STAGES,
 		_display_count(state.get("hand_number")), phase, talk_seat)
 	_present_caption(talk.speaker, talk.line)
+	if qwen_voice != null:
+		var voice_key := ""
+		if talk.speaker >= 0 and side.is_empty() and vote.is_empty() and talk_seat == talk.speaker:
+			voice_key = "%s:%d" % [talk.hand, talk.spoken_at]
+		qwen_voice.observe(voice_key, talk.speaker, talk.line)
 	_update_lounge_panel(now, fresh)
 	if native_audio != null:
 		native_audio.observe(state, fresh, side if not orbit_walk_shot and not orbit_control_shot else "")

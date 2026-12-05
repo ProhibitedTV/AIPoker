@@ -16,7 +16,7 @@ def validate_throw(obj, count):
         raise ValueError("Unexpected dice physics result")
     frames, step = obj.get("frames"), obj.get("step_ms")
     if (not isinstance(frames, list) or not 2 <= len(frames) <= MAX_FRAMES
-            or type(step) not in (int, float) or abs(step - 1000 / 30) > 0.01):
+            or type(step) not in (int, float) or not math.isfinite(step) or abs(step - 1000 / 30) > 0.01):
         raise ValueError("Invalid dice physics replay timing")
     for frame in frames:
         if not isinstance(frame, list) or len(frame) != count:
