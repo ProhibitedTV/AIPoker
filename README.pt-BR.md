@@ -14,8 +14,8 @@ Rainline é um cassino 3D cyberpunk para transmissões no OBS. Quatro androides 
 
 - **Transmissão padrão:** Hold’em com quatro lugares e um visualizador do Godot a 1080p. Por padrão, o inicializador limita o visualizador a 30 FPS.
 - **Intervalos opcionais:** Blackjack, bacará, caça-níquel Orbit, dados mentirosos (Liar’s Dice), roleta europeia, craps e Sic Bo. Ative-os com `--3d-side-tables`. Os modelos votam depois que a mão de Hold’em termina. É preciso uma maioria estrita dos assentos elegíveis para mudar de mesa, e o jogador escolhido ainda pode recusar. Ao fim da rodada paralela, a transmissão volta ao Hold’em.
-- **Cassino:** O clube de pôquer e o bar da Mira-7 se conectam ao The Pit, Orbit Arcade, Ghost Lounge e Grand Concourse. Atlas pode caminhar até o Orbit; a maioria das outras transições ainda usa cortes de câmera. As [salas reservadas (em inglês)](docs/rainline-floor-plan.md) fazem parte do cenário e não têm mesas jogáveis.
-- **Iluminação:** `--rtx` ativa o perfil Forward+ com [iluminação arquitetônica pré-calculada (em inglês)](docs/rainline-light-bake.md), brilho e oclusão de ambiente. Compatibility é o modo padrão. Teste Godot, OBS e Ollama juntos antes de depender de uma transmissão sem supervisão.
+- **Cassino:** O clube de pôquer e o bar da Mira-7 se conectam ao The Pit, Orbit Arcade, Ghost Lounge e Grand Concourse. Atlas pode caminhar até o Orbit; a maioria das outras transições ainda usa cortes de câmera. As [salas reservadas](docs/rainline-floor-plan.pt-BR.md) fazem parte do cenário e não têm mesas jogáveis.
+- **Iluminação:** `--rtx` ativa o perfil Forward+ com [iluminação arquitetônica pré-calculada](docs/rainline-light-bake.pt-BR.md), brilho e oclusão de ambiente. Compatibility é o modo padrão. Teste Godot, OBS e Ollama juntos antes de depender de uma transmissão sem supervisão.
 
 ## Iniciar a transmissão em 3D
 
