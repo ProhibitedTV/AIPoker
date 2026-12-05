@@ -126,9 +126,25 @@ def main(argv=None):
         print_human(wait_for_engine(engine))
         print("Capture the Godot window in OBS. This launcher does not start OBS or stream.", flush=True)
         viewer = subprocess.Popen(viewer_command(godot, args), cwd=ROOT)
-        while engine.poll() is None and viewer.poll() is None:
+        while True:
+            engine_code = engine.poll()
+            if engine_code is not None:
+                print(
+                    f"Rainline engine stopped unexpectedly (exit code {engine_code}). "
+                    "Check the engine output above before restarting the rehearsal.",
+                    file=sys.stderr,
+                )
+                return engine_code or 1
+            viewer_code = viewer.poll()
+            if viewer_code is not None:
+                if viewer_code:
+                    print(
+                        f"Rainline Godot viewer exited with code {viewer_code}. "
+                        "Check the Godot output above before restarting the rehearsal.",
+                        file=sys.stderr,
+                    )
+                return viewer_code
             time.sleep(0.25)
-        return (engine.returncode if engine.returncode is not None else viewer.returncode) or 0
     except KeyboardInterrupt:
         return 0
     except (OSError, RuntimeError) as exc:
