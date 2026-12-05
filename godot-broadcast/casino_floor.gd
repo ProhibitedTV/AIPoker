@@ -164,6 +164,11 @@ var orbit_flash_since := -10000
 var orbit_pulse := 0.0
 var orbit_lock_lamps: Array[StandardMaterial3D] = []
 var orbit_locks := 0
+var orbit_chase: Array[StandardMaterial3D] = []
+const ORBIT_IDLE := Color("#24798a")
+const ORBIT_CYAN := Color("#48dfff")
+const ORBIT_VIOLET := Color("#c45bff")
+const ORBIT_GOLD := Color("#ffc66b")
 
 func _slot_gallery() -> void:
 	var screen := _mat("#243049",0.14,0.47,0.22)
@@ -198,6 +203,7 @@ func _slot_gallery() -> void:
 				_box(cab,Vector3(side*0.302,y,0.178),Vector3(0.017,0.017,0.007),anodized,0.003)
 		if i == 0:
 			_build_orbit_crest(cab, anodized, gasket)
+			_build_orbit_lights(cab, anodized, gasket)
 		for reel in range(3):
 			var pos := -0.16+reel*0.16
 			_box(cab,Vector3(pos,1.64,0.187),Vector3(0.142,0.225,0.011),gasket,0.011)
@@ -248,6 +254,46 @@ func _build_orbit_crest(cab: Node3D, bezel: Material, dark: Material) -> void:
 		for tick in range(3):
 			_box(cab,Vector3(side*(0.25+0.018*tick),1.492,0.206),Vector3(0.009,0.017,0.007),bezel,0.002)
 
+func _build_orbit_lights(cab: Node3D, bezel: Material, dark: Material) -> void:
+	# Recessed outer rails and segmented lenses stay outside the reel and award plates.
+	for side in [-1.0, 1.0]:
+		_box(cab, Vector3(side*0.377, 1.55, 0.191), Vector3(0.061, 0.78, 0.038), bezel, 0.013)
+		_box(cab, Vector3(side*0.377, 1.55, 0.213), Vector3(0.047, 0.74, 0.019), dark, 0.009)
+	_box(cab, Vector3(0, 2.104, 0.174), Vector3(0.68, 0.092, 0.055), bezel, 0.024)
+	_box(cab, Vector3(0, 2.109, 0.197), Vector3(0.59, 0.062, 0.022), dark, 0.011)
+	for zone in range(9):
+		var lens := _mat("#384c61", 0.10, 0.34, 0.15)
+		orbit_chase.append(lens)
+		if zone < 6:
+			for side in [-1.0, 1.0]:
+				_box(cab, Vector3(side*0.377, 1.25+zone*0.12, 0.227), Vector3(0.034, 0.090, 0.014), lens, 0.006)
+		else:
+			for side in [-1.0, 1.0]:
+				_box(cab, Vector3(side*(0.244-(zone-6)*0.096), 2.109, 0.213), Vector3(0.078, 0.030, 0.011), lens, 0.006)
+
+func _paint_orbit_lights(spinning: bool, won: bool, now: int, elapsed: int) -> void:
+	# Move a broad light band up both rails and inward across the crown.
+	# No timers, per-frame allocations, or extra dynamic lights.
+	var count := orbit_chase.size()
+	var travel := fposmod(float(now) / 155.0, float(count))
+	var win_travel := clampf(float(elapsed) / 1440.0, 0.0, 1.0) * float(count - 1)
+	for zone in range(count):
+		var lens := orbit_chase[zone]
+		var color := ORBIT_IDLE
+		var energy := 0.14
+		if spinning:
+			var distance := absf(float(zone) - travel)
+			distance = minf(distance, float(count) - distance)
+			var band := (1.0 - smoothstep(0.0, 2.5, distance))
+			color = ORBIT_CYAN.lerp(ORBIT_VIOLET, band * 0.85)
+			energy = 0.32 + band * 1.23
+		elif won:
+			var band := (1.0 - smoothstep(0.0, 3.0, absf(float(zone) - win_travel)))
+			color = ORBIT_GOLD.lerp(Color("#fff2c4"), band * orbit_pulse * 0.7)
+			energy = 0.52 + orbit_pulse * (0.48 + band * 1.55)
+		lens.emission = color
+		lens.emission_energy_multiplier = energy
+
 func orbit_result(reels: Array, note: Variant, delta: Variant) -> String:
 	if reels.size() != 3 or not (delta is int or delta is float):
 		return ""
@@ -265,7 +311,8 @@ func orbit_result(reels: Array, note: Variant, delta: Variant) -> String:
 	return expected if note == expected and signi(int(delta)) == direction else ""
 
 func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := "", award := 0, verified := true) -> void:
-	var won := active and settled and not win_key.is_empty() and award > 0
+	var won := active and settled and verified and not win_key.is_empty() and award > 0
+	var spinning := active and not settled
 	if won and orbit_seen_win != win_key:
 		orbit_seen_win = win_key
 		orbit_flash_since = now
@@ -274,10 +321,11 @@ func show_orbit(active: bool, reels: Array, settled: bool, now: int, win_key := 
 	var elapsed := now - orbit_flash_since
 	# Two soft pulses, 720 ms apart. No full-screen effect or rapid strobe.
 	orbit_pulse = pow(sin(PI * float(elapsed % 720) / 720.0), 2.0) if won and elapsed >= 0 and elapsed < 1440 else 0.0
-	orbit_glow.emission = Color("#ffc272") if won else Color("#69e3eb")
-	orbit_glow.emission_energy_multiplier = (0.58 if won else 0.36) + orbit_pulse * 0.62
-	orbit_spill.light_color = Color("#ffc272") if won else Color("#95efff")
-	orbit_spill.light_energy = 0.19 + orbit_pulse * 0.45
+	_paint_orbit_lights(spinning, won, now, elapsed)
+	orbit_glow.emission = ORBIT_GOLD if won else (ORBIT_VIOLET if spinning else ORBIT_CYAN)
+	orbit_glow.emission_energy_multiplier = (0.55 if won else 0.36) + orbit_pulse * 0.82
+	orbit_spill.light_color = ORBIT_GOLD if won else (ORBIT_VIOLET if spinning else ORBIT_CYAN)
+	orbit_spill.light_energy = (0.29 if spinning else 0.19) + orbit_pulse * 0.51
 	var plate := "OR-01   •   RAINLINE"
 	if active and settled and verified:
 		plate = "BREAK EVEN" if award == 0 else "%+d CHIPS" % award
