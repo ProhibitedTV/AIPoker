@@ -218,3 +218,13 @@ def test_3d_baccarat_draw_and_result_use_only_public_cards_and_count_an_ace():
         assert beats[-1]["winning_side"] == "tie"
     finally:
         game.close()
+
+
+def test_orbit_presentation_holds_reel_stops_without_altering_round_rules():
+    from side_tables import beat_seconds
+    spin = beat_seconds("slots", {"note": "spin", "settled": False})
+    stop = beat_seconds("slots", {"note": "reel_stop", "settled": False})
+    result = beat_seconds("slots", {"note": "win", "settled": True})
+    assert spin == 1.15
+    assert stop >= 0.9
+    assert result >= 4 * stop

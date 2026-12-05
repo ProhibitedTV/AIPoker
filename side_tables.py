@@ -124,6 +124,11 @@ def slot_beats(rng):
 
 
 def beat_seconds(game_name, beat):
+    if game_name == "slots":
+        if beat["settled"]:
+            return 4.0
+        if beat["note"] == "reel_stop":
+            return 0.98
     if game_name == "baccarat":
         if beat["settled"]:
             return 4.3
