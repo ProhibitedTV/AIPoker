@@ -72,3 +72,11 @@ def test_masterplan_captures_all_reserved_rooms_and_the_spine():
     assert {a[1] for a in angles} == {f"plan_{key}" for key in
                                       ("spine", "salon", "switchyard", "vault", "house", "court")}
     assert all(name == camera and not variants for name, camera, variants in angles)
+
+
+def test_curated_gallery_shows_the_arrival_and_five_reserved_rooms():
+    plan = review.plan("collection")
+    assert {camera for _, camera, _ in plan} == {
+        "art_hall", "art_salon", "art_switchyard", "art_vault", "art_house", "art_court",
+    }
+    assert all(name == camera and not variants for name, camera, variants in plan)

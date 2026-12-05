@@ -5,10 +5,11 @@ const PRINTS := [
 	["orbit-after-dark","Orbit After Dark",Vector3(-8.97,1.66,11.91),90.0,2.30,"#4e818e"],
 	["ghost-frequency","Ghost Frequency",Vector3(-7.10,1.49,15.64),0.0,1.93,"#947593"],
 ]
+var prints: Array = PRINTS
 var panels: Array[MeshInstance3D] = []
 
 func _ready() -> void:
-	for spec in PRINTS:
+	for spec in prints:
 		_install(spec)
 
 func _load_print(stem: String) -> Texture2D:
@@ -54,7 +55,7 @@ func _install(spec: Array) -> void:
 	art.emission_enabled = true
 	art.emission = Color.BLACK
 	art.emission_texture = image
-	art.emission_energy_multiplier = 0.58
+	art.emission_energy_multiplier = float(spec[6]) if spec.size() > 6 else 0.58
 	var plane := QuadMesh.new()
 	plane.size = Vector2(width,height)
 	var panel := _model(mount, plane, Vector3(0,0,0.054), art)

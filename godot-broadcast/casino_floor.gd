@@ -57,6 +57,10 @@ func _architecture() -> void:
 	for x in [-9.15, 9.25]:
 		_box(self,Vector3(x,2.17,0.78),Vector3(0.22,4.34,9.2),wall)
 		for k in range(6):
+			# The final west reception bay has a framed focal point instead
+			# of a repeating acoustic insert and cyan strip behind the frame.
+			if x < 0 and k == 5:
+				continue
 			var z: float = -3.05+k*1.39
 			var inset: float = x-signf(x)*0.14
 			_box(self,Vector3(inset,1.48,z),Vector3(0.08,2.10,1.13),wall_insert)
