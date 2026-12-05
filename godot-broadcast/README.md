@@ -213,3 +213,16 @@ without showing options the game does not implement. The markings are drawn
 on the existing felt mesh rather than adding individual line objects.
 Preview each active angle with `--capture=side_blackjack:/absolute/file.png`
 or `--capture=side_baccarat:/absolute/file.png`.
+
+### European roulette (simulation-only)
+The side-game offer includes a single-zero wheel. One model chooses red, black,
+even, odd, a numbered pocket, or leave for one fixed ten fictional-chip round.
+The Python engine determines the outcome; the 3D rotor and ball are a timed
+visualization, not the RNG or a physical outcome simulation. The final pocket
+is not published until settlement. The scene returns to Hold'em and never
+changes poker stacks. The wheel sits in the east pit; cast travel remains
+separate work in #79.
+
+Capture `--capture=side_roulette:/absolute/file.png` for a result or add
+`--roulette-spin` for the in-motion fixture. Verify an actual frame before
+visual acceptance; the native smoke tests only scene state.
