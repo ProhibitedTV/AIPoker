@@ -6,6 +6,7 @@ from time import monotonic
 from casino_program import baccarat_value, blackjack_value, play_baccarat_round, play_blackjack_round
 from liars_dice import dice_beats
 from roulette import PICKS as ROULETTE_PICKS, STAKE as ROULETTE_STAKE, roulette_beats
+from dice_games import CRAPS_PICKS, SIC_BO_PICKS, STAKE as DICE_STAKE, craps_beats, sic_bo_beats
 
 
 def _single_action(pairs):
@@ -125,6 +126,8 @@ def slot_beats(rng):
 
 
 def beat_seconds(game_name, beat):
+    if game_name in ("craps", "sic_bo"):
+        return 3.6 if beat["settled"] else (1.25 if beat["note"] == "roll" else 1.0)
     if game_name == "roulette":
         return 4.5 if beat["settled"] else (2.7 if beat["note"] == "spin" else 1.4)
     if game_name == "slots":
@@ -170,7 +173,7 @@ def run_side_table(game, publish, wait, provider=request_choice):
     if not model or model == "auto":
         model = player.profile.model
     opponent = next((p for p in game.players if p.seat != player.seat and not p.eliminated), None)
-    tables = ("blackjack", "baccarat", "slots", "roulette") + (("liars_dice",) if opponent is not None else ())
+    tables = ("blackjack", "baccarat", "slots", "roulette", "craps", "sic_bo") + (("liars_dice",) if opponent is not None else ())
     game_name = provider(model, player.profile.persona, "choose_table", {}, ("poker_break", *tables))
     if game_name not in tables:
         return False
@@ -203,6 +206,12 @@ def run_side_table(game, publish, wait, provider=request_choice):
         if choose(player.seat, {"fictional_stake": SLOT_STAKE, "spins": 1}, ("spin", "leave")) != "spin":
             return False
         beats = slot_beats(rng)
+    elif game_name in ("craps", "sic_bo"):
+        allowed = CRAPS_PICKS if game_name == "craps" else SIC_BO_PICKS
+        pick = choose(player.seat, {"fictional_stake": DICE_STAKE}, allowed)
+        if pick not in allowed or pick == "leave":
+            return False
+        beats = (craps_beats if game_name == "craps" else sic_bo_beats)(rng, pick)
     elif game_name == "roulette":
         pick = choose(player.seat, {"fictional_stake": ROULETTE_STAKE, "wheel": "single_zero"}, ROULETTE_PICKS)
         if pick not in ROULETTE_PICKS or pick == "leave":

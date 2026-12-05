@@ -226,3 +226,15 @@ separate work in #79.
 Capture `--capture=side_roulette:/absolute/file.png` for a result or add
 `--roulette-spin` for the in-motion fixture. Verify an actual frame before
 visual acceptance; the native smoke tests only scene state.
+
+### Dice pit: craps and Sic Bo
+Craps implements a single pass-line choice, come-out and point resolution.
+At eight unresolved rolls the fictional round is voided (no chip change),
+a documented show pacing limit rather than a standard casino rule. Sic Bo
+implements big/small and odd/even; any triple loses these picks. Both allow
+leaving, use a fixed ten fictional chips independent of poker, and publish
+only the current roll. The shared dice pit uses a covered animated chamber
+and face-up pip meshes, not an outcome-generating physics simulation.
+Capture `side_craps` or `side_sic_bo`, optionally with `--dice-pit-roll`.
+The physical set, character travel and full audiovisual review remain subject
+to native visual acceptance.

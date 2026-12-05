@@ -11,13 +11,13 @@ python scripts/rainline_capture_review.py --godot godot --project godot-broadcas
 ```
 
 Install Pillow if using contact sheets (`python -m pip install Pillow`).
-Use `--suite all --extras` for all 39 existing angles and variants. The classic
+Use `--suite all --extras` for all 43 existing angles and variants. The classic
 suite remains the default for historical matched reviews. `--sheet` still
 accepts a directory with before/after subdirectories; specify the same suite
 used for both capture runs.
 
 The side-game pack contains blackjack upcard/reveal, baccarat third-card/final,
-Orbit locked reels/win, roulette spin/result, and Liar's Dice call/reveal. The all suite adds poker wide, each
+Orbit locked reels/win, roulette spin/result, craps and Sic Bo roll/result, and Liar's Dice call/reveal. The all suite adds poker wide, each
 pocket, board, showdown, every cast and hand close-up, bar/service, felt and
 casino-floor shots.
 

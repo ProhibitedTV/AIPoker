@@ -260,6 +260,7 @@ var blackjack_totals: Array[Label3D] = []
 var blackjack_showing := false
 var blackjack_cards_key := ""
 var roulette: Node3D
+var dice_pit: Node3D
 var baccarat_cards: Array[Array] = []
 var baccarat_totals: Array[Label3D] = []
 var baccarat_pick_rings: Array[MeshInstance3D] = []
@@ -285,6 +286,12 @@ func _build_side_tables() -> void:
 	roulette.position = RouletteSet.LOCATION
 	add_child(roulette)
 	_cam("side_roulette", roulette.position + Vector3(-0.10, 2.67, 1.14), roulette.position + Vector3(0, 1.0, 0), 51)
+	var DicePit = preload("res://dice_pit.gd")
+	dice_pit = DicePit.new()
+	dice_pit.position = DicePit.LOCATION
+	add_child(dice_pit)
+	for name in ["craps", "sic_bo"]:
+		_cam("side_" + name, dice_pit.position + Vector3(0,2.27,1.31), dice_pit.position + Vector3(0,0.94,0), 46)
 
 func _build_blackjack_cards(spot: Vector3) -> void:
 	for lane in range(2):
@@ -464,7 +471,7 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if shot not in ["side_slots", "side_liars_dice", "side_blackjack", "side_baccarat", "side_roulette"]:
+	if shot not in ["side_slots", "side_liars_dice", "side_blackjack", "side_baccarat", "side_roulette", "side_craps", "side_sic_bo"]:
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
@@ -509,6 +516,8 @@ func _render_dice(frame: Dictionary) -> void:
 	captions.hide()
 
 func _render_side(shot: String, now: int) -> void:
+	if shot not in ["side_craps", "side_sic_bo"] and dice_pit.active:
+		dice_pit.clear()
 	if shot != "side_roulette":
 		roulette.clear()
 	if shot != "side_blackjack":
@@ -540,6 +549,13 @@ func _render_side(shot: String, now: int) -> void:
 		captions.hide()
 		return
 	casino_floor.show_orbit(false, [], false, now)
+	if shot in ["side_craps", "side_sic_bo"]:
+		var dice_frame: Dictionary = state["side_table"]
+		score_line.text = ("CRAPS" if shot == "side_craps" else "SIC BO") + " / " + NAMES[int(dice_frame["seat"])]
+		shot_line.text = dice_pit.present(dice_frame, now)
+		action_line.hide()
+		captions.hide()
+		return
 	if shot == "side_roulette":
 		var frame: Dictionary = state["side_table"]
 		score_line.text = "ROULETTE / " + NAMES[int(frame["seat"])]
@@ -1726,6 +1742,20 @@ func _side_smoke() -> void:
 	_select(11700)
 	assert(cameras["wide"].current and not roulette.ball.visible and roulette.result.text.is_empty())
 	live = false
+	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"roll","pick":"pass_line","point":6,"dice":[3,3],"settled":false}
+	_apply(sample, 11800)
+	assert(cameras["side_craps"].current and dice_pit.shutter.visible and dice_pit.shown == [0,0,0])
+	sample["side_table"].merge({"note":"win","total":6,"delta":10,"settled":true}, true)
+	var dice_wire: Dictionary = JSON.parse_string(JSON.stringify(sample))
+	_apply(dice_wire, 12000)
+	assert(dice_pit.shown == [3,3,0] and not dice_pit.shutter.visible and shot_line.text == "6 / WIN / +10 CHIPS")
+	sample["side_table"] = {"hand":1,"seat":0,"game":"sic_bo","note":"loss","pick":"big","dice":[4,4,4],"total":12,"delta":-10,"settled":true}
+	_apply(sample, 12200)
+	assert(cameras["side_sic_bo"].current and dice_pit.shown == [4,4,4])
+	live = true
+	_select(15000)
+	assert(cameras["wide"].current and dice_pit.shown == [0,0,0] and not dice_pit.shutter.visible)
+	live = false
 	state = {}
 	deal = DealTimeline.new()
 	director = Director.new()
@@ -1869,6 +1899,18 @@ func _capture(spec: String) -> void:
 		if "--baccarat-third" in OS.get_cmdline_user_args():
 			game["side_table"].merge({"note":"left_card","settled":false}, true)
 			game["side_table"].erase("winning_side")
+			game["side_table"].erase("delta")
+	elif target in ["side_craps", "side_sic_bo"]:
+		game["stage"] = "Showdown"
+		game["next_to_act"] = null
+		var craps := target == "side_craps"
+		game["side_table"] = {"hand":game["hand_number"],"seat":0,"game":"craps" if craps else "sic_bo",
+			"note":"win","pick":"pass_line" if craps else "big","point":6 if craps else null,
+			"dice":[3,3] if craps else [4,5,3],"total":6 if craps else 12,"delta":10,"settled":true}
+		if "--dice-pit-roll" in OS.get_cmdline_user_args():
+			game["side_table"].merge({"note":"roll","settled":false}, true)
+			game["side_table"].erase("dice")
+			game["side_table"].erase("total")
 			game["side_table"].erase("delta")
 	elif target == "side_roulette":
 		game["stage"] = "Showdown"
