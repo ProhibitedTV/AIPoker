@@ -115,3 +115,14 @@ def test_casino_prompt_context_does_not_leak_other_participants_or_viewer_analys
     assert "dealer_hole" not in encoded
     assert "equity" not in encoded
     assert "viewer" not in encoded.replace("no viewer", "")
+
+
+def test_baccarat_ace_value_and_natural():
+    assert baccarat_value([(14, "spades"), (13, "hearts")]) == 1
+    assert baccarat_value([(14, "spades"), (8, "hearts")]) == 9
+    result = play_baccarat_round([player("atlas", "Atlas")], {},
+                                 deck=[(14,"spades"), (8,"hearts"), (4,"clubs"), (3,"diamonds")],
+                                 choose=lambda *_: "player")
+    assert result["player_total"] == 9 and result["banker_total"] == 7
+    assert result["winning_side"] == "player"
+    assert len(result["player_hand"]) == len(result["banker_hand"]) == 2

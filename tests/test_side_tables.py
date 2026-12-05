@@ -41,7 +41,13 @@ def test_baccarat_side_precedes_draw_and_offline_agent_does_not_play():
     result = play_baccarat_round(game.players[:1], {}, deck=deck, choose=pick)
     assert result["winning_side"] == "player"
     beats = list(beats_for(result))
-    assert beats[0] == {"left":[], "right":[], "note":"player", "source":"model", "settled":False}
+    assert beats[0] == {"left":[], "right":[], "note":"player", "source":"model", "settled":False,
+                        "pick":"player", "player_total":None, "banker_total":None}
+    assert all(beat["pick"] == "player" for beat in beats)
+    assert all("winning_side" not in beat and "delta" not in beat for beat in beats[:-1])
+    assert [beat["player_total"] for beat in beats] == [None, 2, 5, 5, 5, 9, 9]
+    assert [beat["banker_total"] for beat in beats] == [None, None, None, 4, 6, 6, 6]
+    assert beats[-1]["winning_side"] == "player"
     assert beats[-1]["delta"] == 100
     assert play_baccarat_round(game.players[:1], {}, deck=deck, choose=lambda *_:None) is None
     game.close()

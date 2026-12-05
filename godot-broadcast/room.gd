@@ -72,7 +72,10 @@ var lounge_stats: Label
 var lounge_audit := false
 var lounge_zone: Node3D
 var casino_floor: Node3D
-var side_labels := {}
+var baccarat_cards: Array[Array] = []
+var baccarat_totals: Array[Label3D] = []
+var baccarat_showing := false
+var baccarat_cards_key := ""
 var state := {}
 var feed_ms := -10000
 var live := false
@@ -269,26 +272,76 @@ func _build_side_tables() -> void:
 	_cam("side_liars_dice", booth_at + Vector3(0, 0.99, 0.85), booth_at + Vector3(0, 0.54, 0.048), 39)
 	var orbit := Vector3(CasinoFloor.SLOT_X[0], 0, CasinoFloor.SLOT_Z)
 	_cam("side_slots", orbit + Vector3(-0.23,1.74,1.96), orbit + Vector3(0,1.49,0.17), 38)
-	for game_name in ["blackjack", "baccarat"]:
-		var spot: Vector3 = CasinoFloor.BLACKJACK if game_name == "blackjack" else CasinoFloor.BACCARAT
-		if game_name == "blackjack":
-			_cam("side_blackjack", spot + Vector3(-0.19, 2.33, 1.05), spot + Vector3(0, 0.82, 0.02), 42)
-			_build_blackjack_cards(spot)
-			continue
-		_cam("side_" + game_name, spot + Vector3(-0.19,2.23,1.74), spot + Vector3(0,0.82,0), 43)
-		var rows: Array[Label3D] = []
-		for i in range(2):
-			var row := Label3D.new()
-			row.font_size = 64
-			row.pixel_size = 0.00164
-			row.outline_size = 9
-			row.modulate = Color("#fff4e7")
-			row.position = spot + Vector3(0.15,0.881,CasinoFloor.PLAYER_ROW_Z if i == 0 else CasinoFloor.HOUSE_ROW_Z)
-			row.rotation_degrees.x = -90.0
-			row.hide()
-			add_child(row)
-			rows.append(row)
-		side_labels["side_" + game_name] = rows
+	var blackjack_spot := CasinoFloor.BLACKJACK
+	_cam("side_blackjack", blackjack_spot + Vector3(-0.19, 2.33, 1.05), blackjack_spot + Vector3(0, 0.82, 0.02), 42)
+	_build_blackjack_cards(blackjack_spot)
+	var baccarat_spot := CasinoFloor.BACCARAT
+	_cam("side_baccarat", baccarat_spot + Vector3(-0.19,2.23,1.55), baccarat_spot + Vector3(0,0.82,0), 40)
+	_build_baccarat_cards(baccarat_spot)
+
+func _build_baccarat_cards(spot: Vector3) -> void:
+	for lane in range(2):
+		var z := CasinoFloor.PLAYER_ROW_Z if lane == 0 else CasinoFloor.HOUSE_ROW_Z
+		var cards: Array[Label3D] = []
+		for i in range(3):
+			var face := _card(spot + Vector3(0.05 + i * 0.19, 0.876, z))
+			face.get_parent().scale = Vector3.ONE * 0.63
+			cards.append(face)
+		baccarat_cards.append(cards)
+		var total := _glyph(self, "BaccaratTotal%d" % lane, spot + Vector3(-0.23, 0.887, z), 0.00103)
+		total.font_size = 75
+		total.hide()
+		baccarat_totals.append(total)
+
+func _baccarat_clear() -> void:
+	if not baccarat_showing:
+		return
+	for lane in baccarat_cards:
+		for face: Label3D in lane:
+			_write_card(face, null)
+			_present_card(face, false, false)
+	for total in baccarat_totals:
+		total.text = ""
+		total.hide()
+	baccarat_showing = false
+	baccarat_cards_key = ""
+
+func _render_baccarat(frame: Dictionary) -> void:
+	baccarat_showing = true
+	var settled: bool = frame.get("settled") == true
+	var winner := str(frame.get("winning_side", "")) if settled else ""
+	var pick := str(frame.get("pick", ""))
+	var key := str([frame.get("left"), frame.get("right")])
+	var update_cards := key != baccarat_cards_key
+	baccarat_cards_key = key
+	for lane in range(2):
+		var side := "player" if lane == 0 else "banker"
+		var source: Variant = frame.get("left" if lane == 0 else "right")
+		var shown: Array = source.slice(0, 3) if source is Array else []
+		if update_cards:
+			for i in range(3):
+				var face: Label3D = baccarat_cards[lane][i]
+				_write_card(face, shown[i] if i < shown.size() else null)
+				_present_card(face, i < shown.size(), true)
+		var total := baccarat_totals[lane]
+		var count := _display_count(frame.get(side + "_total"))
+		total.text = count if not shown.is_empty() and count.is_valid_int() and count.to_int() <= 9 else "—"
+		total.modulate = Color("#ffe1a1") if winner == side or winner == "tie" else Color("#a8f6ff") if lane == 0 else Color("#ffd1f0")
+		total.show()
+	var note := str(frame.get("note", ""))
+	var word: String = {"player":"PICKS PLAYER", "banker":"PICKS BANKER", "tie":"PICKS TIE",
+		"left_card":"PLAYER CARD", "right_card":"BANKER CARD", "win":"WIN", "loss":"LOSS",
+		"tie_hit":"TIE PICK WINS", "tie_push":"TIE / PUSH"}.get(note, "ROUND")
+	if settled and winner in ["player", "banker", "tie"]:
+		word = ("TIE" if winner == "tie" else winner.to_upper() + " WINS") + " / " + word
+	if pick in ["player", "banker", "tie"] and note not in ["player", "banker", "tie"]:
+		word = "PICK " + pick.to_upper() + " / " + word
+	if settled and (frame.get("delta") is int or frame.get("delta") is float):
+		word += " / %+d CHIPS" % clampi(int(frame["delta"]), -800, 800)
+	score_line.text = "BACCARAT   /   " + NAMES[int(frame["seat"])]
+	shot_line.text = word
+	action_line.hide()
+	captions.hide()
 
 func _build_blackjack_cards(spot: Vector3) -> void:
 	for lane in range(2):
@@ -383,23 +436,13 @@ func _side_shot(fresh: bool) -> String:
 	if not frame is Dictionary or frame.get("hand") != state.get("hand_number"):
 		return ""
 	var shot := "side_" + str(frame.get("game",""))
-	if shot not in ["side_slots", "side_liars_dice", "side_blackjack"] and not side_labels.has(shot):
+	if shot not in ["side_slots", "side_liars_dice", "side_blackjack", "side_baccarat"]:
 		return ""
 	var raw: Variant = frame.get("seat")
 	var latest := _display_count(raw)
 	if not latest.is_valid_int() or latest.to_int() >= NAMES.size():
 		return ""
 	return shot
-
-func _side_cards(value: Variant) -> String:
-	if not value is Array:
-		return ""
-	var parts := PackedStringArray()
-	for card in value.slice(0,12):
-		var display := _card_text(card)
-		if not display.is_empty():
-			parts.append(display)
-	return "  ".join(parts)
 
 func _dice_name(variant: Variant) -> String:
 	var seat := _display_count(variant)
@@ -442,9 +485,8 @@ func _render_side(shot: String, now: int) -> void:
 		_blackjack_clear()
 	if shot != "side_liars_dice":
 		dice_booth.clear_presentation()
-	for key in side_labels:
-		for row: Label3D in side_labels[key]:
-			row.visible = key == shot
+	if shot != "side_baccarat":
+		_baccarat_clear()
 	if shot == "side_slots":
 		var frame: Dictionary = state["side_table"]
 		var raw: Variant = frame.get("reels")
@@ -470,30 +512,8 @@ func _render_side(shot: String, now: int) -> void:
 	if shot == "side_blackjack":
 		_render_blackjack(state["side_table"])
 		return
-	if shot.is_empty():
-		return
-	var f: Dictionary = state["side_table"]
-	var rows: Array[Label3D] = side_labels[shot]
-	for i in range(rows.size()):
-		rows[i].text = _side_cards(f.get("left" if i == 0 else "right"))
-		rows[i].pixel_size = minf(0.00164, 0.0234 / maxf(1.0, rows[i].text.length()))
-	var word: String = {
-		"left_card":"CARD DEALT", "right_card":"CARD REVEALED",
-		"hit":"HIT", "stand":"STAND", "player":"PICKS PLAYER", "banker":"PICKS BANKER",
-		"tie":"PICKS TIE", "win":"WIN", "loss":"LOSS", "push":"PUSH",
-		"blackjack":"BLACKJACK", "tie_hit":"TIE PICK WINS", "tie_push":"TIE / PUSH",
-		"bust":"BUST", "dealer_bust":"DEALER BUST", "dealer_blackjack":"DEALER BLACKJACK",
-	}.get(f.get("note"), "ROUND")
-	if f.get("source") == "offline_fallback":
-		word += " / MODEL OFFLINE"
-	score_line.text = "BACCARAT   /   " + NAMES[int(f["seat"])]
-	var suffix := " / TWO HANDS"
-	if f.get("settled") == true and (f.get("delta") is int or f.get("delta") is float):
-		var delta := clampi(int(f["delta"]),-800,800)
-		suffix = " / %+d CHIPS" % delta
-	shot_line.text = word + suffix
-	action_line.hide()
-	captions.hide()
+	if shot == "side_baccarat":
+		_render_baccarat(state["side_table"])
 
 func _select(now: int) -> void:
 	var fresh := not live or now - feed_ms < 2500
@@ -1499,11 +1519,31 @@ func _side_smoke() -> void:
 	_apply(sample, 400)
 	assert(blackjack_cards[1][1].visible and blackjack_cards[1][1].text == "A")
 	assert(blackjack_totals[1].text == "SOFT 17" and shot_line.text == "DEALER REVEALS")
-	sample["side_table"]["game"] = "baccarat"
-	sample["side_table"]["note"] = "banker"
+	sample["side_table"] = {"hand":1, "seat":0, "game":"baccarat", "note":"banker",
+		"pick":"banker", "left":[], "right":[], "player_total":null, "banker_total":null}
 	_apply(sample, 700)
-	assert(cameras["side_baccarat"].current and shot_line.text.begins_with("PICKS BANKER"))
+	assert(cameras["side_baccarat"].current and shot_line.text == "PICKS BANKER")
 	assert(not blackjack_cards[1][1].get_parent().visible and not blackjack_totals[1].visible)
+	assert(baccarat_totals[0].text == "—" and not baccarat_cards[0][0].get_parent().visible)
+	sample["side_table"].merge({"note":"left_card","left":[{"rank":14,"suit":"hearts"},{"rank":13,"suit":"clubs"},{"rank":5,"suit":"spades"}],
+		"player_total":6,"winning_side":"banker"}, true)
+	_apply(sample, 720)
+	assert(baccarat_cards[0][0].text == "A" and baccarat_cards[0][2].visible)
+	assert(baccarat_totals[0].text == "6" and baccarat_totals[0].modulate != Color("#ffe1a1"))
+	assert(not baccarat_cards[1][0].get_parent().visible and shot_line.text == "PICK BANKER / PLAYER CARD")
+	sample["side_table"].merge({"note":"win","right":[{"rank":7,"suit":"diamonds"},{"rank":11,"suit":"spades"}],
+		"banker_total":7,"settled":true,"delta":100}, true)
+	_apply(sample, 740)
+	assert(baccarat_cards[1][1].visible and not baccarat_cards[1][2].get_parent().visible)
+	assert(baccarat_totals[1].text == "7" and baccarat_totals[1].modulate == Color("#ffe1a1"))
+	assert(shot_line.text == "PICK BANKER / BANKER WINS / WIN / +100 CHIPS")
+	live = true
+	_select(3300)
+	assert(cameras["wide"].current and not baccarat_totals[1].visible)
+	assert(baccarat_cards[0][0].text.is_empty() and not baccarat_cards[0][0].get_parent().visible)
+	live = false
+	_apply(sample, 760)
+	assert(baccarat_cards[1][1].visible)
 	sample["side_table"] = {"hand":1, "seat":0, "game":"slots", "note":"spin", "reels":[]}
 	_apply(sample, 900)
 	assert(cameras["side_slots"].current and shot_line.text == "AI CHOSE TO SPIN")
@@ -1537,7 +1577,7 @@ func _side_smoke() -> void:
 	assert(not casino_floor.orbit_award.text.begins_with("+"))
 	live = true
 	_select(5200)
-	assert(cameras["wide"].current and not side_labels["side_baccarat"][0].visible)
+	assert(cameras["wide"].current and not baccarat_totals[0].visible and not baccarat_cards[0][0].get_parent().visible)
 	assert(casino_floor.orbit_status.text == "STANDBY" and casino_floor.orbit_reels[0].text == "◇")
 	assert(casino_floor.orbit_pulse == 0.0 and casino_floor.orbit_spill.light_energy < 0.2)
 	live = false
@@ -1689,6 +1729,8 @@ func _capture(spec: String) -> void:
 			"left":[{"rank":7,"suit":"hearts"},{"rank":11,"suit":"clubs"}],
 			"right":[{"rank":4,"suit":"spades"},{"rank":5,"suit":"diamonds"}] if baccarat
 				else [{"rank":10,"suit":"spades"}]}
+		if baccarat:
+			game["side_table"].merge({"pick":"banker","player_total":7,"banker_total":9,"winning_side":"banker"}, true)
 		if not baccarat:
 			game["side_table"].merge({"player_total":{"value":17,"soft":false},"dealer_hole_hidden":true,
 				"dealer_up_total":{"value":10,"soft":false}}, true)

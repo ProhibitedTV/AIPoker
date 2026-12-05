@@ -155,6 +155,14 @@ the reveal, then shows the running dealer total. Hit, stand, reveal and the
 settled result have separate readable beats. Capture the upcard view with
 `--capture=side_blackjack:/absolute/file.png`, or add `--blackjack-reveal`
 for the matched dealer reveal.
+Baccarat now uses six pooled holographic card meshes in two fixed three-card lanes.
+Only published cards appear; the Python feed supplies the running modulo-ten
+scores and chosen side, with the winning side published only on settlement.
+The result emphasizes the winning lane (both for a tie). Cards, scores and
+cached ranks clear when the shot ends or the feed becomes stale. The
+`--capture=side_baccarat:/absolute/file.png` fixture shows a settled banker win.
+No game rules are duplicated in Godot.
+
 At Orbit the AI chooses one spin or leaves. Three reels stop in sequence and
 the result uses a fixed 10 fictional chips per round, with no persistent slot
 balance, viewer input, or real-money functionality. The other three cabinets

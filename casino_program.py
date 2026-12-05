@@ -121,8 +121,13 @@ def blackjack_value(cards):
     return total
 
 
+def _baccarat_rank_value(rank):
+    # The shared deck encodes ace as 14, not 1. Test ace before face cards.
+    return 1 if rank == 14 else 0 if rank >= 10 else int(rank)
+
+
 def baccarat_value(cards):
-    return sum(0 if rank >= 10 else 1 if rank == 14 else int(rank) for rank, _ in cards) % 10
+    return sum(_baccarat_rank_value(rank) for rank, _ in cards) % 10
 
 
 def _deal(deck):
@@ -324,7 +329,7 @@ def _baccarat_side_for(player_id, round_id):
 def _banker_draws(banker_total, player_third):
     if player_third is None:
         return banker_total <= 5
-    third_value = 0 if player_third[0] >= 10 else 1 if player_third[0] == 14 else int(player_third[0])
+    third_value = _baccarat_rank_value(player_third[0])
     if banker_total <= 2:
         return True
     if banker_total == 3:

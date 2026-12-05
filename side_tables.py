@@ -3,7 +3,7 @@ import json
 import random
 from time import monotonic
 
-from casino_program import blackjack_value, play_baccarat_round, play_blackjack_round
+from casino_program import baccarat_value, blackjack_value, play_baccarat_round, play_blackjack_round
 from liars_dice import dice_beats
 
 
@@ -68,10 +68,18 @@ def _blackjack_public(cards):
             "dealer_up_total": total(right[:1]), "dealer_hole_hidden": len(right) == 1}
 
 
+def _baccarat_public(cards, pick):
+    def total(visible):
+        return baccarat_value([(card["rank"], card["suit"]) for card in visible]) if visible else None
+
+    return {"pick": pick, "player_total": total(cards["left"]), "banker_total": total(cards["right"])}
+
+
 def beats_for(result):
     """Produce bounded public snapshots, not the final result ahead of its reveal."""
     cards = {"left": [], "right": []}
     is_blackjack = result.get("game") == "blackjack"
+    pick = None
     for event in result["events"]:
         if event["type"] == "casino_card":
             lane = "left" if event["role"] in ("participant", "player") else "right"
@@ -79,16 +87,19 @@ def beats_for(result):
             note = lane + "_card"
         elif event["type"] == "casino_decision":
             note = event["decision"]
+            if not is_blackjack and note in ("player", "banker", "tie"):
+                pick = note
         else:
             continue
         yield {"note": note, "source": event.get("source", ""), "settled": False,
                **{lane: list(visible) for lane, visible in cards.items()},
-               **(_blackjack_public(cards) if is_blackjack else {})}
+               **(_blackjack_public(cards) if is_blackjack else _baccarat_public(cards, pick))}
     participant = result["participants"][0]
     yield {"note": participant["outcome"], "source": "rules", "settled": True,
            "delta": participant["delta"],
            **{lane: list(visible) for lane, visible in cards.items()},
-           **(_blackjack_public(cards) if is_blackjack else {})}
+           **(_blackjack_public(cards) if is_blackjack else {**_baccarat_public(cards, pick),
+                                                            "winning_side": result["winning_side"]})}
 
 
 SLOT_SYMBOLS = ("diamond", "circuit", "star", "prism")
