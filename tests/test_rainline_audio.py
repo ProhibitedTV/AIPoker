@@ -47,3 +47,16 @@ def test_plan_has_every_runtime_cue(capsys):
     audio.main(["plan"])
     assert set(audio.CUES) == {"bed","air","motor","card","dice","machine","step_left","step_right","chips","check","fold","music"}
     assert "chips" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("row", ["512, 51.50", "512.25, 51.50", "0, 48"])
+def test_gpu_idle_accepts_fractional_wsl_telemetry(monkeypatch,row):
+    monkeypatch.setattr(audio.subprocess,"check_output",lambda *a,**kw: row+"\n")
+    audio.gpu_idle(1800)
+
+
+@pytest.mark.parametrize("row", ["1801, 51.50", "512, 80.00", "NaN, 51", "512, N/A", "-1, 51", "512, 0"])
+def test_gpu_idle_rejects_unsafe_or_unavailable_telemetry(monkeypatch,row):
+    monkeypatch.setattr(audio.subprocess,"check_output",lambda *a,**kw: row+"\n")
+    with pytest.raises(RuntimeError):
+        audio.gpu_idle(1800)

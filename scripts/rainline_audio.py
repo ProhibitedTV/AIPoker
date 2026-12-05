@@ -120,7 +120,13 @@ def gpu_idle(max_used):
     row=subprocess.check_output(["nvidia-smi","--query-gpu=memory.used,temperature.gpu","--format=csv,noheader,nounits"],text=True).strip().splitlines()
     if len(row)!=1:
         raise RuntimeError("Expected one monitored GPU")
-    used,temp=map(int,row[0].split(","))
+    try:
+        used,temp=map(float,row[0].split(","))
+    except ValueError as exc:
+        raise RuntimeError("GPU telemetry is not numeric; refusing to generate") from exc
+    if not (math.isfinite(used) and math.isfinite(temp) and 0<=used and 0<temp):
+        raise RuntimeError("GPU telemetry is invalid; refusing to generate")
+    print(f"GPU: {used:.1f} MiB used, {temp:.2f} C",flush=True)
     if used>max_used or temp>=80:
         raise RuntimeError(f"GPU not idle/safe: {used} MiB, {temp} C; stop game, models and other render jobs first")
 
