@@ -155,6 +155,12 @@ the reveal, then shows the running dealer total. Hit, stand, reveal and the
 settled result have separate readable beats. Capture the upcard view with
 `--capture=side_blackjack:/absolute/file.png`, or add `--blackjack-reveal`
 for the matched dealer reveal.
+Baccarat separates the selected side (mint ring) from the outcome (winning
+total in gold). Each visible card updates the running total; the third-card
+draw has a separate beat, and the winner only appears at settlement. The 3D
+baccarat round counts aces as one; legacy replay scoring is unchanged.
+Use `--capture=side_baccarat:/absolute/file.png` for the final-result fixture,
+or add `--baccarat-third` for the matched third-card beat.
 At Orbit the AI chooses one spin or leaves. Three reels stop in sequence and
 the result uses a fixed 10 fictional chips per round, with no persistent slot
 balance, viewer input, or real-money functionality. The other three cabinets

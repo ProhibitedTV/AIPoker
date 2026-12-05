@@ -41,7 +41,8 @@ def test_baccarat_side_precedes_draw_and_offline_agent_does_not_play():
     result = play_baccarat_round(game.players[:1], {}, deck=deck, choose=pick)
     assert result["winning_side"] == "player"
     beats = list(beats_for(result))
-    assert beats[0] == {"left":[], "right":[], "note":"player", "source":"model", "settled":False}
+    assert beats[0] == {"left":[], "right":[], "note":"player", "source":"model", "settled":False,
+                        "pick":"player", "player_total":None, "banker_total":None}
     assert beats[-1]["delta"] == 100
     assert play_baccarat_round(game.players[:1], {}, deck=deck, choose=lambda *_:None) is None
     game.close()
@@ -187,5 +188,33 @@ def test_blackjack_visible_totals_never_include_the_hole_card():
         assert not beats[6]["dealer_hole_hidden"]
         assert beats[6]["right"][1] == {"rank": 10, "suit": "hearts"}
         assert beats[6]["dealer_total"] == {"value": 17, "soft": False}
+    finally:
+        game.close()
+
+
+def test_3d_baccarat_draw_and_result_use_only_public_cards_and_count_an_ace():
+    game = cast()
+    try:
+        deck = [(14, "hearts"), (7, "clubs"), (4, "spades"), (3, "clubs"), (2, "hearts")]
+        result = play_baccarat_round(game.players[:1], {}, deck=deck, standard_aces=True,
+                                     choose=lambda *_: "banker")
+        beats = list(beats_for(result))
+        assert len(beats) == 6      # an 8 makes this a natural; no third cards
+        assert beats[1]["player_total"] == 1 and beats[2]["player_total"] == 8
+        assert beats[0]["pick"] == "banker" and not beats[0]["left"]
+        assert all("winning_side" not in beat and "delta" not in beat for beat in beats[:-1])
+        assert beats[-1]["pick"] == "banker" and beats[-1]["winning_side"] == "player"
+        assert beats[-1]["delta"] == -100
+
+        legacy = play_baccarat_round(game.players[:1], {}, deck=deck, choose=lambda *_: "banker")
+        assert legacy["player_total"] == 7 and legacy["winning_side"] == "tie"
+
+        third = [(2, "hearts"), (3, "clubs"), (4, "spades"), (2, "clubs"), (14, "diamonds")]
+        beats = list(beats_for(play_baccarat_round(
+            game.players[:1], {}, deck=third, choose=lambda *_: "tie", standard_aces=True)))
+        assert beats[-3]["player_total"] == 5
+        assert len(beats[-2]["left"]) == 3 and beats[-2]["player_total"] == 6
+        assert beats[-2]["banker_total"] == 6 and "winning_side" not in beats[-2]
+        assert beats[-1]["winning_side"] == "tie"
     finally:
         game.close()
