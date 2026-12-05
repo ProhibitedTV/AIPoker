@@ -166,3 +166,6 @@ config.json
 data/
 ui-preview.png
 artifacts/
+
+# Local streaming profile
+config.stream.json
