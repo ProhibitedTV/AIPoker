@@ -27,9 +27,9 @@ def fake_capture(monkeypatch, payload, stderr="", returncode=0):
 
 def test_side_games_suite_covers_every_game_and_reveal_variant():
     shots = review.plan("side-games")
-    assert {s[1] for s in shots} == {"side_blackjack", "side_baccarat", "side_slots", "side_liars_dice", "side_roulette"}
+    assert {s[1] for s in shots} == {"side_blackjack", "side_baccarat", "side_slots", "side_liars_dice", "side_roulette", "side_craps", "side_sic_bo"}
     assert {flag for _, _, flags in shots for flag in flags} == {
-        "--blackjack-reveal", "--baccarat-third", "--dice-call", "--orbit-lock", "--orbit-spin", "--roulette-spin"}
+        "--blackjack-reveal", "--baccarat-third", "--dice-call", "--orbit-lock", "--orbit-spin", "--roulette-spin", "--dice-pit-roll"}
     names = [s[0] for s in review.plan("all", extras=True)]
     assert len(names) == len(set(names))
     assert {"wide", "board", "showdown", "pocket3", "servicewide", "casino", "dice-call"} <= set(names)
