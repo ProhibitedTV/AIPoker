@@ -93,7 +93,7 @@ def default_variety_segments():
 def normalize_variety_segments(segments=None, fallback_interval=24, base_small=10, base_big=20, base_stack=2000):
     """Normalize user-provided rotation blocks without trusting their shape."""
 
-    raw_segments = list(segments or default_variety_segments())
+    raw_segments = list(segments) if isinstance(segments, (list, tuple)) and segments else default_variety_segments()
     if not raw_segments:
         raw_segments = default_variety_segments()
     normalized = []
@@ -125,7 +125,7 @@ def normalize_variety_segments(segments=None, fallback_interval=24, base_small=1
                 "strategy_hint": str(raw.get("strategy_hint") or "Play legal no-limit hold'em with the current stacks, blinds, and public action.")[:260],
                 "small_blind": small,
                 "big_blind": big,
-                "ante": max(0, int(raw.get("ante", 0) or 0)),
+                "ante": _nonnegative_int(raw.get("ante", 0), 0),
                 "starting_chips": _positive_int(raw.get("starting_chips", base_stack), base_stack),
                 "hands_per_level": _positive_int(raw.get("hands_per_level", 8), 8),
                 "levels": raw.get("tournament_levels") or raw.get("levels"),
@@ -177,9 +177,16 @@ def segment_public_snapshot(segment, enabled=True, index=0, offset=0, hands_rema
 def _positive_int(value, fallback):
     try:
         value = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         value = int(fallback)
     return max(1, value)
+
+
+def _nonnegative_int(value, fallback):
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError, OverflowError):
+        return max(0, int(fallback))
 
 
 def _slug(value):
