@@ -4,6 +4,7 @@ extends Node3D
 const Chassis = preload("res://android_chassis.gd")
 const Machined = preload("res://machined_shell.gd")
 const Finish = preload("res://surface_finish.gd")
+const FootstepClock = preload("res://footstep_clock.gd")
 const SHELLS := ["#433233", "#283c43", "#412940", "#2d364e"]
 const INLAYS := ["#946147", "#52757a", "#874d76", "#52678c"]
 const SIGNALS := ["#ff9b53", "#67f2dd", "#fc81d2", "#7eb9ff"]
@@ -122,7 +123,7 @@ func apply_pose(elapsed: float) -> void:
 func pose_orbit_stride(distance: float, stand: float, moving: float) -> void:
 	traveling = true
 	cancel_transfer()
-	var cycle := distance / 1.15
+	var cycle := distance / FootstepClock.STRIDE_METRES
 	var bounce := (1.0-cos(cycle*TAU*2.0))*0.012*moving
 	torso.position.y = lerpf(0.64,0.91,stand) + bounce
 	pelvis.position.y = torso.position.y-0.07
@@ -152,6 +153,10 @@ func pose_orbit_stride(distance: float, stand: float, moving: float) -> void:
 		_set_segment(arm["upper"],arm["shoulder"],elbow)
 		_set_segment(arm["lower"],Vector3.ZERO,hand.position)
 		arm["elbow_ball"].position = elbow
+
+func boot_world_position(side: int) -> Vector3:
+	var boot: Node3D = legs[side]["foot"]
+	return boot.global_position
 
 func _set_segment(node: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var axis := b-a

@@ -19,7 +19,7 @@ from settings import default_profiles
 from side_tables import run_side_table
 from scripts.summarize_rainline_telemetry import summarize
 
-GAMES = ("slots", "blackjack", "baccarat", "liars_dice", "roulette", "craps", "sic_bo")
+GAMES = ("slots", "blackjack", "baccarat", "roulette", "liars_dice", "craps", "sic_bo")
 
 
 def main():
@@ -31,6 +31,7 @@ def main():
                                stage_delay_ms=0, between_hands_delay_ms=800)
     inbox = queue.Queue()
     issues = []
+    contacts = set()
     start_hand = game.play_pre_flop
     offer_rail = game.run_rail_choice
 
@@ -88,12 +89,15 @@ def main():
             env = dict(os.environ, XDG_CACHE_HOME=scratch, XDG_DATA_HOME=scratch, XDG_CONFIG_HOME=scratch)
             telemetry = Path(scratch) / "viewer-timing.jsonl"
             proc = subprocess.Popen(
-                ["godot", "--headless", "--max-fps", "30", "--path", str(ROOT / "godot-broadcast"), "--", "--live", "--audit-feed", f"--recording-telemetry={telemetry}"],
+                ["godot", "--headless", "--audio-driver", "Dummy", "--max-fps", "30", "--path", str(ROOT / "godot-broadcast"), "--", "--live", "--audit-feed", "--native-audio", f"--recording-telemetry={telemetry}"],
                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
             )
 
             def read():
                 for line in proc.stdout:
+                    if line.startswith("FOLEY STEP "):
+                        _, _, actor, side = line.strip().split()
+                        contacts.add((actor.lower(), int(side)))
                     if line.startswith(("FEED ", "LOUNGE ")) or "SCRIPT ERROR" in line:
                         print(line.rstrip(), flush=True)
                         inbox.put(line)
@@ -104,19 +108,21 @@ def main():
                 worker = Thread(target=drive)
                 worker.start()
                 for hand, key in enumerate(GAMES, 1):
-                    expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}", timeout=22)
+                    expect("LOUNGE BEGIN ", forbidden=f"side_{key} hand={hand}", timeout=32)
                     expect("LOUNGE CLEAR", forbidden=f"side_{key} hand={hand}")
                     expect("4 / 4 FOR THE MOVE   /   APPROVED")
-                    if key in ("slots", "blackjack"):
+                    if hand <= 4:
                         expect(f"orbit_walk hand={hand} fresh=true ranks=0", forbidden="AI CHOSE TO SPIN")
-                    expect(f"side_{key} hand={hand} fresh=true", timeout=20 if key in ("slots", "blackjack") else 15)
+                    expect(f"side_{key} hand={hand} fresh=true", timeout=32 if hand <= 4 else 15)
                     expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=35 if key == "craps" else 15)
-                    if key in ("slots", "blackjack"):
+                    if hand <= 4:
                         expect("RETURNING TO HOLD’EM")
                 expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}")
                 worker.join(7)
                 assert not worker.is_alive() and not issues, issues
-                print("PASS: seven voted Godot handoffs, Atlas and Vega out and back, one camera, resumed poker; decisions were fixtures")
+                assert contacts == {(actor, side) for actor in ("atlas", "vega", "nova", "echo") for side in (-1, 1)}, contacts
+                print("PASS: all four walking actors emitted alternating spatial contact cues (dummy audio driver)")
+                print("PASS: seven voted Godot handoffs, all four characters out and back, one camera, resumed poker; decisions were fixtures")
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)

@@ -1,6 +1,11 @@
 extends Node3D
 ## Original, synthesized spatial sound; no model prompts, external media or music.
 const RATE := 22050
+const FootstepClock = preload("res://footstep_clock.gd")
+var step_clock := FootstepClock.new()
+var step_player: AudioStreamPlayer3D
+var step_samples: Array[AudioStreamWAV] = []
+var audit_steps := false
 const GAMES := ["blackjack","baccarat","slots","roulette","craps","sic_bo","liars_dice"]
 const STREETS := ["pre-flop","flop","turn","river"]
 var sources: Array[AudioStreamPlayer3D] = []
@@ -21,7 +26,7 @@ static func synth(kind: String) -> AudioStreamWAV:
 	var pcm := PackedByteArray()
 	pcm.resize(count*2)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 92741
+	rng.seed = 92742 if kind == "step_right" else 92741
 	for i in range(count):
 		var t := float(i)/RATE
 		var value := 0.0
@@ -36,6 +41,11 @@ static func synth(kind: String) -> AudioStreamWAV:
 			if kind == "dice":
 				var pulse := 0.55+0.45*cos(TAU*19.0*t)
 				value = (noise*0.16+sin(TAU*420.0*t)*0.05)*envelope*pulse
+			elif kind in ["step_left","step_right"]:
+				var heel := sin(TAU*85.0*t)*0.18*exp(-t*38.0)
+				var sole := noise*0.12*exp(-t*65.0)
+				var casing := sin(TAU*510.0*t)*0.024*exp(-t*75.0)
+				value = attack*(heel+sole+casing)*maxf(0.0,1.0-t/seconds)
 			elif kind == "machine":
 				value = (sin(TAU*660.0*t)+0.45*sin(TAU*990.0*t))*0.09*envelope
 			else:
@@ -53,6 +63,7 @@ static func synth(kind: String) -> AudioStreamWAV:
 	return sample
 
 func setup(game_anchors: Dictionary) -> void:
+	audit_steps = "--audit-feed" in OS.get_cmdline_user_args()
 	anchors = game_anchors.duplicate()
 	var air := synth("air")
 	var motor := synth("motor")
@@ -75,6 +86,29 @@ func setup(game_anchors: Dictionary) -> void:
 	cue.volume_db = -10.0
 	cue.max_db = -8.0
 	add_child(cue)
+	step_samples = [synth("step_left"),synth("step_right")]
+	step_player = AudioStreamPlayer3D.new()
+	step_player.unit_size = 2.0
+	step_player.max_distance = 8.0
+	step_player.volume_db = -13.0
+	step_player.max_db = -10.0
+	add_child(step_player)
+
+func walk_idle() -> void:
+	step_clock.disarm()
+	if step_player != null and step_player.playing:
+		step_player.stop()
+
+func walk_step(key: String, distance: float, moving: float, walker: Node3D, now: int) -> void:
+	var side := step_clock.contact(key,distance,moving,now)
+	if side == 0 or step_player == null:
+		return
+	var contact_position: Vector3 = walker.call("boot_world_position",side)
+	step_player.position = to_local(contact_position)
+	step_player.stream = step_samples[0 if side < 0 else 1]
+	step_player.play()
+	if audit_steps:
+		print("FOLEY STEP %s %d" % [walker.name,side])
 
 func reset() -> void:
 	primed = false
@@ -154,6 +188,9 @@ func observe(snapshot: Dictionary, fresh: bool, side: String) -> void:
 	cue.play()
 
 static func smoke() -> void:
+	FootstepClock.smoke()
+	assert(synth("step_left").data.size() == roundi(0.14*RATE)*2)
+	assert(synth("step_left").data != synth("step_right").data)
 	var unit = load("res://native_casino_audio.gd").new()
 	var sample := {"spectator_session":"fixture","hand_number":1,"stage":"Pre-Flop","next_to_act":0}
 	assert(unit.transition(sample,true,"").is_empty())
