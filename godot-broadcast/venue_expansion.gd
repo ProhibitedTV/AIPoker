@@ -15,6 +15,8 @@ const WALKER_RADIUS := 0.30
 var walls: Array[Rect2] = []
 var fixtures: Array[OmniLight3D] = []
 var keys: Array[SpotLight3D] = []
+var finish_batches: Array[MultiMeshInstance3D] = []
+var finish_footprints: Array[Rect2] = []
 var acoustic: StandardMaterial3D
 var graphite: StandardMaterial3D
 var bronze: StandardMaterial3D
@@ -155,6 +157,116 @@ func _ready() -> void:
 	for table in [CasinoFloor.BLACKJACK, CasinoFloor.BACCARAT, RouletteSet.LOCATION, DicePit.LOCATION]:
 		_table_key(table, "#fff0df", 0.89)
 	_table_key(GHOST_TABLE, "#edf4ff", 0.55)
+	_finish_rooms(lounge)
+
+# Static, instanced architectural finish. Each material uses one mesh batch;
+# no extra light sources, animated shaders, transparent geometry or shadow passes.
+func _detail(parts: Array[Transform3D], at: Vector3, size: Vector3) -> void:
+	parts.append(Transform3D(Basis.from_scale(size),at))
+
+func _batch(parts: Array[Transform3D], mat: Material, title: String) -> void:
+	assert(not parts.is_empty())
+	var unit := BoxMesh.new()
+	unit.size = Vector3.ONE
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = unit
+	mm.instance_count = parts.size()
+	for i in range(parts.size()):
+		mm.set_instance_transform(i,parts[i])
+	var batch := MultiMeshInstance3D.new()
+	batch.name = title
+	batch.multimesh = mm
+	batch.material_override = mat
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(batch)
+	finish_batches.append(batch)
+
+func _finish_rooms(upholstery: Material) -> void:
+	var panel := Finish.apply(_mat("#45505e",0.22),"metal")
+	var dark := _mat("#202b3a",0.26)
+	var ceiling := _mat("#303745",0.14)
+	var warm := _mat("#bb9a79",0.30,0.22)
+	var strips: Array[Transform3D] = []
+	var panels: Array[Transform3D] = []
+	var recesses: Array[Transform3D] = []
+	var overhead: Array[Transform3D] = []
+	var markers: Array[Transform3D] = []
+	var bronze_parts: Array[Transform3D] = []
+	var cyan_parts: Array[Transform3D] = []
+	var violet_parts: Array[Transform3D] = []
+	# Wall cladding stays within 6 cm of the existing outer surfaces.
+	# Broad lower panels, horizontal reveals and upper vertical ribs give
+	# the walls a deliberate module rather than an uninterrupted flat plane.
+	for side in [-1.0,1.0]:
+		for i in range(12):
+			var z := 9.18+float(i)*1.15
+			var x: float = side*8.985
+			_detail(panels,Vector3(x,0.65,z),Vector3(0.045,0.88,1.04))
+			_detail(recesses,Vector3(x,2.65,z),Vector3(0.045,0.76,1.03))
+			_detail(bronze_parts,Vector3(x-side*0.018,1.15,z),Vector3(0.028,0.025,1.04))
+			_detail(strips,Vector3(x-side*0.022,2.65,z-0.47),Vector3(0.035,0.76,0.04))
+	# Concourse wall panels stop well short of all three portals.
+	for side in [-1.0,1.0]:
+		var spans := [Vector2(8.72,11.84),Vector2(14.56,22.84)] if side>0 else [Vector2(8.72,11.14),Vector2(13.86,17.64),Vector2(20.36,22.84)]
+		for span: Vector2 in spans:
+			var count := maxi(1,floori((span.y-span.x)/0.92))
+			var pitch := (span.y-span.x)/float(count)
+			for i in range(count):
+				var z := span.x+(float(i)+0.5)*pitch
+				var x: float = side*1.387
+				_detail(panels,Vector3(x,0.72,z),Vector3(0.05,1.05,pitch-0.08))
+				_detail(recesses,Vector3(x,2.22,z),Vector3(0.045,1.45,pitch-0.08))
+				_detail(strips,Vector3(x-side*0.026,1.32,z),Vector3(0.028,0.045,pitch-0.08))
+	# Continuous ceiling above existing sconces and keys, with recessed
+	# acoustic tiles. Cameras are below the new soffit.
+	for key in ROOM_BOUNDS:
+		var rect: Rect2 = ROOM_BOUNDS[key]
+		var c := rect.get_center()
+		_detail(overhead,Vector3(c.x,3.69,c.y),Vector3(rect.size.x,0.16,rect.size.y))
+		var count := floori(rect.size.y/1.1)
+		for i in range(count):
+			var z := rect.position.y+(float(i)+0.5)*rect.size.y/float(count)
+			_detail(recesses,Vector3(c.x,3.58,z),Vector3(rect.size.x-0.46,0.055,0.045))
+	_detail(overhead,Vector3(0,3.69,15.7),Vector3(2.82,0.16,14.35))
+	for z in [9.25,11.45,13.65,15.85,18.05,20.25,22.45]:
+		for x in [-1.17,1.17]:
+			_detail(cyan_parts,Vector3(x,3.57,z),Vector3(0.036,0.035,1.22))
+	# Floor inlays identify each zone without raised trip edges.
+	for x in [3.10,8.45]:
+		_detail(bronze_parts,Vector3(x,0.032,15.8),Vector3(0.028,0.008,12.9))
+	for z in [9.1,14.9]:
+		_detail(cyan_parts,Vector3(-5.35,0.032,z),Vector3(6.5,0.008,0.028))
+	for z in [17.15,21.4]:
+		_detail(violet_parts,Vector3(-5.3,0.032,z),Vector3(4.6,0.008,0.028))
+	for x in [-1.0,0.0,1.0]:
+		_detail(markers,Vector3(x,0.025,8.95),Vector3(0.29,0.008,0.055))
+	# Ghost Lounge: a fitted banquette and wall console, positioned outside
+	# the actual game approach. Record the complete furniture footprint.
+	var bench := Vector3(-8.35,0,19.0)
+	finish_footprints.append(Rect2(-8.77,17.45,0.84,3.10))
+	_detail(recesses,bench+Vector3(0,0.23,0),Vector3(0.84,0.46,3.10))
+	_detail(bronze_parts,bench+Vector3(0.37,0.14,0),Vector3(0.045,0.055,3.02))
+	for i in range(4):
+		var z := (float(i)-1.5)*0.74
+		_box(bench+Vector3(0.06,0.49,z),Vector3(0.69,0.12,0.70),upholstery)
+		_box(bench+Vector3(-0.28,0.87,z),Vector3(0.16,0.63,0.70),upholstery)
+	var console := Vector3(-6.45,0,22.51)
+	finish_footprints.append(Rect2(-8.05,22.20,3.20,0.62))
+	_detail(recesses,console+Vector3(0,0.53,0),Vector3(3.20,1.06,0.62))
+	_detail(bronze_parts,console+Vector3(0,1.08,0),Vector3(3.20,0.05,0.65))
+	for x in [-1.06,0.0,1.06]:
+		_detail(panels,console+Vector3(x,0.60,-0.32),Vector3(0.96,0.66,0.025))
+		_detail(violet_parts,console+Vector3(x,0.82,-0.345),Vector3(0.17,0.025,0.02))
+	_sign("GHOST / PRIVATE SALON",Vector3(-6.45,1.72,22.86),180,Color("#e4caff"),0.0030)
+	_batch(panels,panel,"Cladding")
+	_batch(recesses,dark,"Reveals")
+	_batch(strips,graphite,"PanelRibs")
+	_batch(overhead,ceiling,"Ceilings")
+	_batch(markers,warm,"ThresholdInlays")
+	_batch(bronze_parts,bronze,"BronzeInlays")
+	_batch(cyan_parts,cyan,"ArcadeInlays")
+	_batch(violet_parts,violet,"LoungeInlays")
 
 func _sconce(at: Vector3, accent: Material) -> void:
 	var inset := -signf(at.x)
@@ -185,6 +297,13 @@ func route(room: String) -> PackedVector3Array:
 
 func smoke() -> void:
 	assert(ROOM_BOUNDS.size() == 3 and fixtures.size() == 8 and keys.size() == 5)
+	assert(finish_batches.size() == 8 and finish_footprints.size() == 2)
+	var instances := 0
+	for batch in finish_batches:
+		assert(batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		instances += batch.multimesh.instance_count
+	assert(instances > 100 and instances < 300)
+	print("VENUE FINISH: %d static detail instances / 8 batches / no added lights" % instances)
 	for key in ROOM_BOUNDS:
 		var points := route(key)
 		var bounds: Rect2 = ROOM_BOUNDS[key]
@@ -227,6 +346,7 @@ func verify_game_routes(table_solids: Array[Rect2]) -> void:
 	var obstacles: Array[Rect2] = []
 	obstacles.append_array(walls)
 	obstacles.append_array(table_solids)
+	obstacles.append_array(finish_footprints)
 	# Physical footprint of the wheel, dice pit, and new lounge furniture.
 	obstacles.append(Rect2(6.20,17.20,1.60,1.60))
 	obstacles.append(Rect2(3.925,20.325,2.15,1.15))

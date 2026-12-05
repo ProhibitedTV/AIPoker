@@ -41,3 +41,6 @@ complete. The hash verifies artifact identity, not image quality.
   No streaming, model service, or real stakes are required for this review.
 
 Use `--suite venue` for the four architectural previews: concourse, Pit, Orbit Arcade, Ghost Lounge. The main casino wide camera remains inside the original poker club. Check threshold widths, game and furniture occlusion, local light falloff and signage from the actual images.
+
+### Architectural finish pass
+Review the matched `venue` and `lighting` suites after the room finish changes. Inspect the new cladding, ceiling/cove framing, carpet-edge inlays and Ghost Lounge banquette and console. Compare with the pre-change native artifact from run 47478357885; retain the same cameras and verify the seven route approaches. The detail geometry is static and grouped into eight instanced mesh batches, with no additional light nodes or shadow passes. Native software captures do not qualify RTX 3060 frame rate.
