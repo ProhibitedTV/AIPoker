@@ -1178,15 +1178,34 @@ func _confirmed_showdown() -> String:
 				seat = i
 		if seat < 0 or seats.has(seat):
 			return ""
-		seats[seat] = true
+		var player: Dictionary = players[seat]
+		seats[seat] = _seat_award(player.get("action"))
 	var names := PackedStringArray()
+	var paid := PackedStringArray()
+	var sum := 0
 	for seat in range(NAMES.size()):
 		if seats.has(seat):
 			names.append(NAMES[seat])
+			var award: int = seats[seat]
+			if award > 0:
+				paid.append("%s %d" % [NAMES[seat], award])
+				sum += award
 	if names.size() == 1:
 		return "%s WINS   /   %s CHIPS" % [names[0], amount]
-	# Multiple recipients can mean side pots, not just a tied main pot.
+	# Use the per-seat receipt only when every amount is present and their
+	# sum matches the confirmed award. Keep the wide-layout fallback.
+	if names.size() == 2 and paid.size() == 2 and sum == amount.to_int():
+		return "%s CHIPS" % "   /   ".join(paid)
 	return "%s   /   %s TOTAL PAID" % [" + ".join(names), amount]
+
+func _seat_award(action: Variant) -> int:
+	if not action is String or not action.begins_with("Won "):
+		return 0
+	var count: String = action.trim_prefix("Won ")
+	if count.length() > 6 or not count.is_valid_int():
+		return 0
+	var award := count.to_int()
+	return award if award > 0 and str(award) == count else 0
 
 func _display_count(raw: Variant) -> String:
 	# Match the JSON integer representation without truncating bad/negative input.
@@ -1726,6 +1745,16 @@ func _smoke() -> void:
 	assert(shot_line.text == "VEGA WINS   /   450 CHIPS")
 	game["presentation"]["recap"]["winners"].append({"id":"fixture-2"})
 	_apply(game, 7630)
+	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
+	game["players"][1]["action"] = "Won 300"
+	game["players"][2]["action"] = "Won 150"
+	_apply(game, 7631)
+	assert(shot_line.text == "VEGA 300   /   NOVA 150 CHIPS")
+	game["players"][2]["action"] = "Won 300"
+	_apply(game, 7632)
+	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
+	game["players"][2]["action"] = "Won +150"
+	_apply(game, 7633)
 	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
 	game["presentation"]["recap"]["winners"].append({"id":"fixture-2"})
 	_apply(game, 7640)
