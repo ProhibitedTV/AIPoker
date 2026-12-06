@@ -314,6 +314,8 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
             frame = {"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat}
             if "motion" in beat:
                 frame["roll_started_ms"] = time_ns() // 1_000_000
+            if game_name == "roulette" and beat["note"] == "spin":
+                frame["spin_started_ms"] = time_ns() // 1_000_000
             if seats is not None:
                 frame["opponent"] = seats[1]
             if travel:

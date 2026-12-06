@@ -329,6 +329,7 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		deal.observe(snapshot, now)
 	if snapshot.get("spectator_session") != state.get("spectator_session"):
 		rail_service.reset()
+		roulette.clear()
 	lounge.observe(snapshot, now)
 	state = snapshot
 	feed_ms = now
@@ -2076,9 +2077,17 @@ func _side_smoke() -> void:
 	assert(roulette.landed == -1 and shot_line.text == "BALL SETTLING")
 	_select(10350)
 	assert(roulette.landed == 32 and roulette.ball.visible and shot_line.text == "32 / RED / WIN / +10 CHIPS")
+	# A replacement backend can have the same hand and seat IDs. If it
+	# first reports a settled roll, the previous spin must not reject it.
+	var replacement := wire.duplicate(true)
+	replacement["spectator_session"] = "replacement-wheel"
+	replacement["side_table"].merge({"number":0,"color":"green","note":"loss","delta":-10}, true)
+	_apply(replacement, 10400)
+	assert(roulette.landed == 0 and roulette.ball.visible and shot_line.text == "0 / GREEN / LOSS / -10 CHIPS",
+		"replacement backend inherited the old roulette capture")
 	preload("res://roulette_ball_motion.gd").smoke()
 	live = true
-	_select(11700)
+	_select(feed_ms + 2600)
 	assert(cameras["wide"].current and not roulette.ball.visible and roulette.result.text.is_empty())
 	live = false
 	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"roll","pick":"pass_line","point":6,"dice":[3,3],"settled":false}
