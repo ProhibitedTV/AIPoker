@@ -458,3 +458,55 @@ def test_atlas_activation_aborts_before_reels_if_context_changes():
         assert frames[-1] is None
     finally:
         game.close()
+
+
+def test_blackjack_dealer_natural_reveals_without_an_ai_turn():
+    game = cast()
+    try:
+        for up, hole in ((14, 13), (10, 14)):
+            deck = [(5, "hearts"), (6, "clubs"), (up, "spades"), (hole, "clubs")]
+            def must_not_act(*_):
+                raise AssertionError("Dealer blackjack ends player action")
+            beats = list(beats_for(play_blackjack_round(
+                game.players[:1], {}, deck=deck, choose=must_not_act)))
+            assert [b["note"] for b in beats] == [
+                "left_card", "left_card", "right_card", "right_card", "dealer_blackjack"]
+            assert beats[2]["dealer_hole_hidden"] and beats[2]["dealer_total"] is None
+            assert len(beats[2]["right"]) == 1
+            assert beats[3]["right"][-1]["rank"] == hole
+            assert beats[-1]["delta"] == -100
+    finally:
+        game.close()
+
+
+def test_blackjack_no_extra_dealer_draw_for_natural_or_bust():
+    game = cast()
+    try:
+        natural = [(14, "hearts"), (13, "clubs"), (6, "spades"), (7, "clubs")]
+        bust = [(10, "hearts"), (7, "diamonds"), (6, "spades"), (7, "clubs"), (8, "hearts")]
+        for deck, outcome, delta in ((natural, "blackjack", 150), (bust, "bust", -100)):
+            beats = list(beats_for(play_blackjack_round(
+                game.players[:1], {}, deck=deck, choose=lambda *_: "hit")))
+            # The deck has no cards left; an unnecessary dealer hit would exhaust it.
+            assert len(beats[-1]["right"]) == 2
+            assert (beats[-1]["note"], beats[-1]["delta"]) == (outcome, delta)
+    finally:
+        game.close()
+
+
+def test_blackjack_stands_on_soft_17_and_matching_naturals_push():
+    game = cast()
+    try:
+        player_18 = [(10, "hearts"), (8, "clubs"), (14, "spades"), (6, "clubs")]
+        both_natural = [(10, "hearts"), (14, "clubs"), (14, "spades"), (13, "clubs")]
+        for deck, outcome, delta in ((player_18, "win", 100), (both_natural, "push", 0)):
+            result = play_blackjack_round(game.players[:1], {}, deck=deck, choose=lambda *_: "stand")
+            beats = list(beats_for(result))
+            assert len(beats[-1]["right"]) == 2
+            assert (beats[-1]["note"], beats[-1]["delta"]) == (outcome, delta)
+            if outcome == "push":
+                assert "push" in result["outcome"]["headline"]
+            else:
+                assert beats[-1]["dealer_total"] == {"value": 17, "soft": True}
+    finally:
+        game.close()

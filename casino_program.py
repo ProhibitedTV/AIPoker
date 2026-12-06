@@ -198,6 +198,9 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
         participant["hand"] = [_deal(deck), _deal(deck)]
     dealer["hand"] = [_deal(deck), _deal(deck)]
     dealer["visible"] = [dealer["hand"][0]]
+    # Peek under an ace or a ten-value upcard. The result is only public when
+    # the hole card is actually exposed in the replay.
+    dealer_blackjack = blackjack_value(dealer["hand"]) == 21
     events = []
     for participant in participants:
         for card in participant["hand"]:
@@ -216,7 +219,7 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
     for participant in participants:
         hand = participant["hand"]
         decisions = []
-        while blackjack_value(hand) < 21:
+        while not dealer_blackjack and blackjack_value(hand) < 21:
             if choose is None:
                 decision = _blackjack_decision(hand, dealer["visible"][0])
                 source = "legacy_policy"
@@ -244,7 +247,7 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
             hand.append(_deal(deck))
             events.append({"type": "casino_card", "game": "blackjack", "role": "participant",
                            "participant_id": participant["id"], "card": _card_dict(hand[-1])})
-        if not decisions:
+        if not decisions and not dealer_blackjack:
             decisions.append("stand")
             events.append(
                 {
@@ -262,7 +265,13 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
         participant["cards"] = [_card_dict(card) for card in hand]
     events.append({"type": "casino_card", "game": "blackjack", "role": "dealer",
                    "card": _card_dict(dealer["hand"][1])})
-    while blackjack_value(dealer["hand"]) < 17:
+    # Stand on soft 17. Don't draw if all hands were busted or already paid
+    # as two-card naturals; no live hand remains to compare.
+    unresolved = any(
+        p["total"] <= 21 and not (len(p["hand"]) == 2 and p["total"] == 21)
+        for p in participants
+    )
+    while unresolved and blackjack_value(dealer["hand"]) < 17:
         dealer["hand"].append(_deal(deck))
         events.append(
             {
@@ -273,7 +282,6 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
             }
         )
     dealer["total"] = blackjack_value(dealer["hand"])
-    dealer_blackjack = len(dealer["hand"]) == 2 and dealer["total"] == 21
     deltas = {}
     for participant in participants:
         player_blackjack = len(participant["hand"]) == 2 and participant["total"] == 21
@@ -297,6 +305,8 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
         headline = f"{', '.join(item['name'] for item in winners[:2])} beat the dealer"
         if len(winners) > 2:
             headline += f" +{len(winners) - 2}"
+    elif participants and all(item["outcome"] == "push" for item in participants):
+        headline = "Blackjack round pushes"
     else:
         headline = "Dealer holds the blackjack room"
     return {
