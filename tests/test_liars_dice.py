@@ -85,3 +85,53 @@ def test_broadcast_challenge_precedes_and_lingers_less_than_reveal():
     assert 2 <= challenge < reveal
     assert reveal >= 4
     assert beat_seconds("slots", {"note": "spin", "settled": False}) == 1.15
+
+
+def test_dice_model_budget_excludes_broadcast_pauses(monkeypatch):
+    import side_tables
+
+    clock = [0.0]
+    monkeypatch.setattr(side_tables, "monotonic", lambda: clock[0])
+    game = PokerGame(4, auto_restore=False, rng_seed=15)
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        actions = iter(["bid_1_1", "bid_1_2", "bid_1_3", "bid_1_4", "bid_1_5", "bid_1_6", "call"])
+        frames = []
+        def choose(_model, _persona, phase, _context, allowed):
+            if phase == "dice":
+                clock[0] += 2
+                answer = next(actions)
+                assert answer in allowed
+                return answer
+            return {"choose_table": "liars_dice", "table_vote": "move", "dice_invite": "join"}[phase]
+        def wait(seconds):
+            clock[0] += seconds
+        assert run_side_table(game, frames.append, wait, choose)
+        assert sum(bool(f) and f.get("note") == "bid" for f in frames) == MAX_BIDS
+        assert frames[-2]["note"] == "reveal"
+        assert "rolls" in frames[-2]
+    finally:
+        game.close()
+
+
+def test_dice_model_budget_still_rejects_late_answer_and_keeps_cups_hidden(monkeypatch):
+    import side_tables
+
+    clock = [0.0]
+    monkeypatch.setattr(side_tables, "monotonic", lambda: clock[0])
+    game = PokerGame(4, auto_restore=False, rng_seed=15)
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        actions = iter(["bid_1_1", "bid_1_2", "call"])
+        frames = []
+        def choose(_model, _persona, phase, _context, _allowed):
+            if phase == "dice":
+                clock[0] += 6
+                return next(actions)
+            return {"choose_table": "liars_dice", "table_vote": "move", "dice_invite": "join"}[phase]
+        assert run_side_table(game, frames.append, lambda _: None, choose)
+        assert frames[-2]["note"] == "forfeit"
+        assert frames[-2]["source"] == "offline_fallback"
+        assert all("rolls" not in f for f in frames if f)
+    finally:
+        game.close()
