@@ -277,7 +277,7 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
     elif game_name == "blackjack":
         beats = beats_for(play_blackjack_round([player], {}, rng=rng, unit=100, choose=choose))
     else:
-        result = play_baccarat_round([player], {}, rng=rng, unit=100, choose=choose, standard_aces=True)
+        result = play_baccarat_round([player], {}, rng=rng, unit=100, choose=choose, punto_banco=True)
         if not result:
             return False
         beats = beats_for(result)
