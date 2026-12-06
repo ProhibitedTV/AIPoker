@@ -510,3 +510,50 @@ def test_blackjack_stands_on_soft_17_and_matching_naturals_push():
                 assert beats[-1]["dealer_total"] == {"value": 17, "soft": True}
     finally:
         game.close()
+
+
+def test_bust_out_seats_neither_propose_nor_vote(monkeypatch):
+    import side_tables
+
+    game = cast()
+    try:
+        game.hand_number, game.stage = 1, "Showdown"
+        game.players[0].eliminated = True
+        frames, requests = [], []
+        # Use the fixture seat as a recognizable model identifier.
+        monkeypatch.setattr(side_tables, "_player_model", lambda player: player.seat)
+        def decide(seat, _persona, phase, _context, _allowed):
+            requests.append((phase, seat))
+            return {"choose_table": "slots", "table_vote": "move", "slots": "spin"}[phase]
+        assert run_side_table(game, frames.append, lambda _: None, decide)
+        assert requests == [("choose_table", 1), ("table_vote", 1),
+                            ("table_vote", 2), ("table_vote", 3), ("slots", 1)]
+        assert frames[0]["eligible"] == frames[0]["move"] == 3
+        assert all(frame["seat"] == 1 for frame in frames[2:-1])
+    finally:
+        game.close()
+
+
+def test_offer_rotates_remaining_seats_and_stays_quiet_if_none_remain(monkeypatch):
+    import side_tables
+
+    game = cast()
+    try:
+        game.stage = "Showdown"
+        game.players[0].eliminated = game.players[2].eliminated = True
+        presenters = []
+        monkeypatch.setattr(side_tables, "_player_model", lambda player: player.seat)
+        def decline(seat, _persona, phase, _context, _allowed):
+            assert phase == "choose_table"
+            presenters.append(seat)
+            return "poker_break"
+        for n in range(1, 5):
+            game.hand_number = n
+            assert not run_side_table(game, lambda _: None, lambda _: None, decline)
+        assert presenters == [1, 3, 1, 3]
+        game.players[1].eliminated = game.players[3].eliminated = True
+        game.hand_number += 1
+        assert not run_side_table(game, lambda _: None, lambda _: None, decline)
+        assert presenters == [1, 3, 1, 3]
+    finally:
+        game.close()

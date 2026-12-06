@@ -190,11 +190,12 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
     if game.side_table_attempted_hand == hand:
         return False
     game.side_table_attempted_hand = hand
-    if not game.players:
+    # Rotate the offer among the surviving cast. A busted seat cannot
+    # propose a game, but it should not consume the others' intermission.
+    eligible = [player for player in game.players if not player.eliminated]
+    if not eligible:
         return False
-    player = game.players[(hand - 1) % len(game.players)]
-    if player.eliminated:
-        return False
+    player = eligible[(hand - 1) % len(eligible)]
 
     def still_settled():
         return (not game.hand_in_progress and game.hand_number == hand
