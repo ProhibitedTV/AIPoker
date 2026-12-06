@@ -168,6 +168,59 @@ func clear() -> void:
 	status.text = ""
 	cue.text = ""
 
+static func _consistent_settlement(frame: Dictionary, note: String, expected: String) -> bool:
+	if note != expected:
+		return false
+	var paying := expected in ["win","loss"]
+	var settled: Variant = frame.get("settled")
+	if not settled is bool or settled != paying:
+		return false
+	if not paying:
+		return not frame.has("delta")
+	var net: Variant = frame.get("delta")
+	return (net is int or net is float) and net == (10 if expected == "win" else -10)
+
+static func valid_result(frame: Dictionary, total: int, faces: Array[int]) -> bool:
+	var note := str(frame.get("note", ""))
+	var pick := str(frame.get("pick", ""))
+	var expect := ""
+	if frame.get("game") == "craps":
+		if pick != "pass_line" or total < 2 or total > 12:
+			return false
+		var point: Variant = frame.get("point")
+		if point == null:
+			if total in [7,11]:
+				expect = "win"
+			elif total in [2,3,12]:
+				expect = "loss"
+			else:
+				return false  # A point-making frame must contain the new point.
+		elif not ((point is int or point is float) and is_finite(float(point)) and floor(float(point)) == point and int(point) in [4,5,6,8,9,10]):
+			return false
+		elif note == "point":
+			if total != point:
+				return false
+			expect = "point"
+		elif total == point:
+			expect = "win"
+		elif total == 7:
+			expect = "loss"
+		else:
+			expect = "continue"
+	elif frame.get("game") == "sic_bo":
+		if pick not in ["small","big","even","odd"] or faces.size() != 3 or total < 3 or total > 18:
+			return false
+		var triple := faces[0] == faces[1] and faces[1] == faces[2]
+		if frame.has("triple") and (not frame["triple"] is bool or frame["triple"] != triple):
+			return false
+		var wins := not triple and ((pick == "small" and total >= 4 and total <= 10)
+			or (pick == "big" and total >= 11 and total <= 17)
+			or pick == ("even" if total % 2 == 0 else "odd"))
+		expect = "win" if wins else "loss"
+	else:
+		return false
+	return _consistent_settlement(frame, note, expect)
+
 func present(frame: Dictionary, now: int) -> String:
 	active = true
 	var is_craps: bool = frame.get("game") == "craps"
@@ -215,7 +268,7 @@ func present(frame: Dictionary, now: int) -> String:
 	for face in shown:
 		total += face
 	var wire_total: Variant = frame.get("total")
-	if not valid or not (wire_total is int or wire_total is float) or wire_total != total:
+	if not valid or not (wire_total is int or wire_total is float) or wire_total != total or not valid_result(frame,total,shown):
 		_faces(null, count)
 		status.text = "RESULT UNAVAILABLE"
 		return status.text
@@ -232,12 +285,8 @@ func present(frame: Dictionary, now: int) -> String:
 				return status.text
 	status.text = "%d" % total
 	if frame.get("settled") == true:
-		var delta: Variant = frame.get("delta")
-		if not (delta is int or delta is float) or not is_finite(float(delta)) or floor(float(delta)) != delta or int(delta) not in [-10,0,10] or note not in ["win","loss","void"]:
-			_faces(null, count)
-			status.text = "RESULT UNAVAILABLE"
-			return status.text
-		var word: String = {"win":"WIN","loss":"LOSS","void":"ROUND VOID"}[note]
+		var delta: Variant = frame["delta"]
+		var word := "WIN" if note == "win" else "LOSS"
 		status.text += " / " + word
 		return status.text + " / %+d CHIPS" % int(delta)
 	return status.text + " / " + cue.text

@@ -117,6 +117,39 @@ func _ready() -> void:
 				dots.append(pip)
 			pips.append(dots)
 
+static func _whole(value: Variant, lower: int, upper: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value >= lower and value <= upper and floor(float(value)) == value
+
+static func valid_reveal(frame: Dictionary) -> bool:
+	if frame.get("settled") != true or frame.get("note") != "reveal":
+		return false
+	var seat: Variant = frame.get("seat")
+	var opponent: Variant = frame.get("opponent")
+	var caller: Variant = frame.get("actor")
+	var bidder: Variant = frame.get("bidder")
+	if not _whole(seat, 0, 3) or not _whole(opponent, 0, 3) or seat == opponent:
+		return false
+	if not _whole(caller, 0, 3) or not _whole(bidder, 0, 3) or caller not in [seat,opponent] or bidder not in [seat,opponent] or caller == bidder:
+		return false
+	var bid: Variant = frame.get("bid")
+	var rolls: Variant = frame.get("rolls")
+	if not bid is Array or bid.size() != 2 or not _whole(bid[0], 1, 6) or not _whole(bid[1], 1, 6):
+		return false
+	if not rolls is Array or rolls.size() != 2:
+		return false
+	var hits := 0
+	for hand in rolls:
+		if not hand is Array or hand.size() != 3:
+			return false
+		for face in hand:
+			if not _whole(face, 1, 6):
+				return false
+			hits += int(face == bid[1])
+	var found: Variant = frame.get("found")
+	var winner: Variant = frame.get("winner")
+	return _whole(found, 0, 6) and _whole(winner, 0, 3) and found == hits and winner == (bidder if hits >= bid[0] else caller)
+
+
 func show_rolls(raw: Variant) -> void:
 	var visible_rolls: bool = raw is Array and raw.size() == 2
 	for i in range(dice.size()):

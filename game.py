@@ -1215,6 +1215,9 @@ class PokerGame:
 
             payouts = {player.id: 0 for player in self.players}
             winner_ids = []
+            outright_pot_wins = {}
+            any_split = False
+            award_groups = set()
             winning_hand = "Uncontested"
             winning_detail = "Uncontested"
             for pot in self.pots or [{"index": 0, "kind": "main", "amount": self.pot, "eligible": [active[0].id]}]:
@@ -1230,6 +1233,11 @@ class PokerGame:
                         winning_hand = self.describe_hand_value(best[0])
                         winning_detail = self.describe_evaluation(best[0], best[1])
                 share, odd = divmod(pot["amount"], len(winners))
+                any_split |= len(winners) > 1
+                award_groups.add(frozenset(player.id for player in winners))
+                if len(winners) == 1:
+                    seat_id = winners[0].id
+                    outright_pot_wins[seat_id] = max(outright_pot_wins.get(seat_id, 0), pot["amount"])
                 ordered = sorted(
                     winners,
                     key=lambda player: (player.seat - self.dealer_position - 1) % self.num_players,
@@ -1252,16 +1260,19 @@ class PokerGame:
             winner_players = [player for player in self.players if player.id in winner_ids]
             for player in winner_players:
                 player.last_action = f"Won {payouts[player.id]}"
-                if len(winner_players) == 1:
+                if player.id in outright_pot_wins:
                     player.wins += 1
+                    if player.went_to_showdown:
+                        player.won_at_showdown = True
                 else:
                     player.ties += 1
-                if player.went_to_showdown:
-                    player.won_at_showdown = True
             winner_names = [player.name for player in winner_players]
             total_awarded = sum(payouts.values())
             if len(winner_players) == 1:
                 message = f"{winner_players[0].name} wins {total_awarded} with {winning_detail}."
+            elif len(award_groups) > 1:
+                awards = ", ".join(f"{player.name} +{payouts[player.id]}" for player in winner_players)
+                message = f"Main and side pots awarded: {awards}."
             else:
                 message = f"{' and '.join(winner_names)} share the pots with {winning_detail}."
             self._update_tournament_status(winner_ids)
@@ -1273,10 +1284,12 @@ class PokerGame:
                 hand=winning_hand,
                 hand_detail=winning_detail,
                 amount=total_awarded,
-                split=len(winner_players) > 1,
+                split=any_split,
+                separate_pot_awards=len(award_groups) > 1,
+                outright_pot_wins=outright_pot_wins,
                 payouts=payouts,
             )
-            self._finish_hand(winner_names, payouts)
+            self._finish_hand(winner_names, payouts, outright_pot_wins=outright_pot_wins)
             return winner_players[0], winning_hand
 
     def _update_tournament_status(self, winner_ids=None):
@@ -1312,7 +1325,7 @@ class PokerGame:
             if self.metrics_store:
                 self.metrics_store.record_tournament(winner, self.eliminations, self.tournament_number)
 
-    def _finish_hand(self, winner_names, payouts=None):
+    def _finish_hand(self, winner_names, payouts=None, *, outright_pot_wins=None):
         self.hand_in_progress = False
         if self.casino_program:
             self.casino_program.advance(self.hand_number, emit=self._emit)
@@ -1325,6 +1338,7 @@ class PokerGame:
             "big_blind": self.big_blind,
             "pot": sum((payouts or {}).values()),
             "payouts": payouts or {},
+            "outright_pot_wins": outright_pot_wins or {},
             "showdown": len([player for player in participants if player.went_to_showdown]) > 1,
             "burned_cards": [self.card_to_dict(card) for card in self.deck.burned],
             "rng_seed": self.rng_seed,
@@ -1679,8 +1693,14 @@ class PokerGame:
                 stage=self.stage,
                 variety=variety,
             )
+            settlement = None
+            if self.stage == "Showdown" and not self.hand_in_progress:
+                settlement = next(
+                    (event for event in reversed(self._hand_events) if event["type"] == "winner"), None,
+                )
             presentation = build_presentation_snapshot(
                 players=players,
+                separate_pot_awards=bool(settlement and settlement.get("separate_pot_awards")),
                 stage=self.stage,
                 pot=self.pot,
                 blinds={"small": self.small_blind, "big": self.big_blind, "ante": self.ante},

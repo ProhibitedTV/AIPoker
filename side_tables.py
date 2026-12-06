@@ -226,7 +226,8 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
         publish(None)
     if not totals["passed"] or not still_settled():
         return False
-    deadline = monotonic() + 18.0
+    model_seconds = 18.0
+    deadline = monotonic() + model_seconds
 
     def choose(_player_id, context, actions):
         if monotonic() >= deadline:
@@ -243,21 +244,26 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
         def opponent_available():
             return not opponent.eliminated and any(p is opponent for p in game.players)
 
-        if (not opponent_available() or guarded_provider(rival_model, opponent.profile.persona,
-                "dice_invite", {}, ("join", "pass"), deadline=deadline) != "join"
-                or not opponent_available()):
+        def dice_request(model, persona, phase, context, allowed):
+            # This generator alternates requests with staged broadcast holds.
+            # Charge time only while waiting on a model, not while showing a bid.
+            nonlocal model_seconds
+            if model_seconds <= 0 or not opponent_available():
+                return None
+            started = monotonic()
+            reply = guarded_provider(model, persona, phase, context, allowed,
+                                     deadline=started + model_seconds)
+            model_seconds -= monotonic() - started
+            return reply if model_seconds > 0 and opponent_available() else None
+
+        if dice_request(rival_model, opponent.profile.persona, "dice_invite", {}, ("join", "pass")) != "join":
             return False
         seats = (player.seat, opponent.seat)
 
         def choose_dice(seat, context, actions):
-            if monotonic() >= deadline:
-                return None
             ready_model, persona = ((model, player.profile.persona) if seat == player.seat
                                     else (rival_model, opponent.profile.persona))
-            if not opponent_available():
-                return None
-            reply = guarded_provider(ready_model, persona, "dice", context, actions, deadline=deadline)
-            return reply if opponent_available() else None
+            return dice_request(ready_model, persona, "dice", context, actions)
 
         beats = dice_beats(rng, seats, choose_dice)
     elif game_name == "slots":
@@ -278,7 +284,7 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
     elif game_name == "blackjack":
         beats = beats_for(play_blackjack_round([player], {}, rng=rng, unit=100, choose=choose))
     else:
-        result = play_baccarat_round([player], {}, rng=rng, unit=100, choose=choose, standard_aces=True)
+        result = play_baccarat_round([player], {}, rng=rng, unit=100, choose=choose, punto_banco=True)
         if not result:
             return False
         beats = beats_for(result)
@@ -315,6 +321,8 @@ def run_side_table(game, publish, wait, provider=request_choice, *, dice_roller=
             frame = {"hand": hand, "seq": seq, "game": game_name, "seat": player.seat, **beat}
             if "motion" in beat:
                 frame["roll_started_ms"] = time_ns() // 1_000_000
+            if game_name == "roulette" and beat["note"] == "spin":
+                frame["spin_started_ms"] = time_ns() // 1_000_000
             if seats is not None:
                 frame["opponent"] = seats[1]
             if travel:

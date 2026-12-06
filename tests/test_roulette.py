@@ -55,9 +55,32 @@ def test_side_offer_respects_model_and_poker_stacks(choice):
         if played:
             assert [f["seq"] for f in frames[2:-1]] == [1, 2, 3]
             assert frames[-1] is None and frames[-2]["settled"]
+            spin = frames[3]
+            assert spin["note"] == "spin" and type(spin["spin_started_ms"]) is int
+            assert spin["spin_started_ms"] > 0 and "number" not in spin and "delta" not in spin
+            assert all("spin_started_ms" not in b for b in frames[2:-1] if b is not spin)
         else:
             assert [f["game"] if f else None for f in frames] == ["vote", None]
         assert not run_side_table(game, frames.append, lambda _: None, provider)
         assert [p.chips for p in game.players] == before
     finally:
         game.close()
+
+
+def test_native_roulette_resumes_motion_from_engine_start(tmp_path):
+    import os
+    from pathlib import Path
+    import shutil
+    import subprocess
+
+    godot = shutil.which("godot") or shutil.which("godot4")
+    if not godot:
+        pytest.skip("requires native Godot")
+    repo = Path(__file__).resolve().parents[1]
+    output = subprocess.run(
+        [godot, "--headless", "--path", str(repo / "godot-broadcast"),
+         "--script", str(repo / "tests/rainline_roulette_clock.gd")],
+        text=True, capture_output=True, timeout=15, check=True,
+        env={**os.environ, **dict.fromkeys(("XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"), str(tmp_path))},
+    )
+    assert "ROULETTE CLOCK PASS" in output.stdout

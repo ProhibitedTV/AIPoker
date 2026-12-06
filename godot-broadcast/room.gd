@@ -329,6 +329,7 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 		deal.observe(snapshot, now)
 	if snapshot.get("spectator_session") != state.get("spectator_session"):
 		rail_service.reset()
+		roulette.clear()
 	lounge.observe(snapshot, now)
 	state = snapshot
 	feed_ms = now
@@ -345,6 +346,7 @@ func _apply(snapshot: Dictionary, now: int) -> void:
 			_write_card(pockets[i][j], cards[j] if cards is Array and j < cards.size() else null)
 	_select(now)
 
+const DiceBooth = preload("res://dice_booth.gd")
 var dice_booth: Node3D
 var blackjack_cards: Array[Array] = []
 var blackjack_totals: Array[Label3D] = []
@@ -361,7 +363,7 @@ var baccarat_cards_key := ""
 
 func _build_side_tables() -> void:
 	var booth_at: Vector3 = venue.GHOST_TABLE
-	dice_booth = preload("res://dice_booth.gd").new()
+	dice_booth = DiceBooth.new()
 	dice_booth.position = booth_at
 	add_child(dice_booth)
 	_cam("side_liars_dice", booth_at + Vector3(0, 0.99, 0.85), booth_at + Vector3(0, 0.54, 0.048), 39)
@@ -753,7 +755,7 @@ func _dice_name(variant: Variant) -> String:
 
 func _render_dice(frame: Dictionary) -> void:
 	var settled: bool = frame.get("settled") == true
-	var revealed: bool = settled and frame.get("note") == "reveal"
+	var revealed: bool = DiceBooth.valid_reveal(frame)
 	var seats: Array[String] = [_dice_name(frame.get("seat")), _dice_name(frame.get("opponent"))]
 	score_line.text = "LIAR’S DICE / %s & %s" % seats
 	var bid: Variant = frame.get("bid")
@@ -766,17 +768,20 @@ func _render_dice(frame: Dictionary) -> void:
 	var actor := _dice_name(frame.get("actor"))
 	var winner := _dice_name(frame.get("winner"))
 	var active_side := seats.find(actor) if not settled else -1
-	var winner_side := seats.find(winner) if settled else -1
+	var winner_side := seats.find(winner) if revealed or (settled and frame.get("note") == "forfeit") else -1
 	dice_booth.present(frame.get("rolls") if revealed else null, face_copy.to_int() if revealed else 0,
 		seats, active_side, winner_side)
 	match frame.get("note"):
 		"bid": shot_line.text = "%s BIDS %s" % [actor, bid_copy]
 		"called": shot_line.text = "%s CALLS / %s" % [actor, bid_copy]
 		"reveal":
-			var found := _display_count(frame.get("found"))
-			var holds: bool = frame.get("winner") == frame.get("bidder")
-			var outcome := "BID HOLDS" if holds else "BLUFF CAUGHT"
-			shot_line.text = "%s WINS / %s / %s FOUND" % [winner, outcome, found]
+			if revealed:
+				var found := _display_count(frame.get("found"))
+				var holds: bool = frame.get("winner") == frame.get("bidder")
+				var outcome := "BID HOLDS" if holds else "BLUFF CAUGHT"
+				shot_line.text = "%s WINS / %s / %s FOUND" % [winner, outcome, found]
+			else:
+				shot_line.text = "RESULT UNAVAILABLE"
 		"forfeit": shot_line.text = "%s WINS / MODEL UNAVAILABLE" % _dice_name(frame.get("winner"))
 		"pass": shot_line.text = "NO BID / MODEL UNAVAILABLE"
 		_: shot_line.text = "%s TO ACT%s" % [actor, "" if bid_copy.is_empty() else " / BID " + bid_copy]
@@ -1173,15 +1178,34 @@ func _confirmed_showdown() -> String:
 				seat = i
 		if seat < 0 or seats.has(seat):
 			return ""
-		seats[seat] = true
+		var player: Dictionary = players[seat]
+		seats[seat] = _seat_award(player.get("action"))
 	var names := PackedStringArray()
+	var paid := PackedStringArray()
+	var sum := 0
 	for seat in range(NAMES.size()):
 		if seats.has(seat):
 			names.append(NAMES[seat])
+			var award: int = seats[seat]
+			if award > 0:
+				paid.append("%s %d" % [NAMES[seat], award])
+				sum += award
 	if names.size() == 1:
 		return "%s WINS   /   %s CHIPS" % [names[0], amount]
-	# Multiple recipients can mean side pots, not just a tied main pot.
+	# Use the per-seat receipt only when every amount is present and their
+	# sum matches the confirmed award. Keep the wide-layout fallback.
+	if names.size() == 2 and paid.size() == 2 and sum == amount.to_int():
+		return "%s CHIPS" % "   /   ".join(paid)
 	return "%s   /   %s TOTAL PAID" % [" + ".join(names), amount]
+
+func _seat_award(action: Variant) -> int:
+	if not action is String or not action.begins_with("Won "):
+		return 0
+	var count: String = action.trim_prefix("Won ")
+	if count.length() > 6 or not count.is_valid_int():
+		return 0
+	var award := count.to_int()
+	return award if award > 0 and str(award) == count else 0
 
 func _display_count(raw: Variant) -> String:
 	# Match the JSON integer representation without truncating bad/negative input.
@@ -1722,6 +1746,16 @@ func _smoke() -> void:
 	game["presentation"]["recap"]["winners"].append({"id":"fixture-2"})
 	_apply(game, 7630)
 	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
+	game["players"][1]["action"] = "Won 300"
+	game["players"][2]["action"] = "Won 150"
+	_apply(game, 7631)
+	assert(shot_line.text == "VEGA 300   /   NOVA 150 CHIPS")
+	game["players"][2]["action"] = "Won 300"
+	_apply(game, 7632)
+	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
+	game["players"][2]["action"] = "Won +150"
+	_apply(game, 7633)
+	assert(shot_line.text == "VEGA + NOVA   /   450 TOTAL PAID")
 	game["presentation"]["recap"]["winners"].append({"id":"fixture-2"})
 	_apply(game, 7640)
 	assert(shot_line.text == "SHOWDOWN CAM")
@@ -2058,6 +2092,12 @@ func _side_smoke() -> void:
 	assert(dice_booth.dice[0].visible and dice_booth.shown[1] == 5 and dice_booth.pips[1][3].visible)
 	assert(dice_booth.matches[1].visible and dice_booth.matches[3].visible and not dice_booth.matches[0].visible)
 	assert(dice_booth.placards[0].text == "ATLAS" and dice_booth.placards[1].text == "VEGA")
+	sample["side_table"]["found"] = 3
+	_apply(sample, 5750)
+	assert(shot_line.text == "RESULT UNAVAILABLE" and not dice_booth.dice[0].visible and not dice_booth.matches[1].visible)
+	sample["side_table"].merge({"bid":[3,5],"found":2,"winner":1}, true)
+	_apply(sample, 5800)
+	assert(shot_line.text == "VEGA WINS / BLUFF CAUGHT / 2 FOUND" and dice_booth.dice[0].visible)
 	live = true
 	_select(8500)
 	assert(cameras["wide"].current and not dice_booth.dice[0].visible and not dice_booth.matches[1].visible)
@@ -2076,9 +2116,17 @@ func _side_smoke() -> void:
 	assert(roulette.landed == -1 and shot_line.text == "BALL SETTLING")
 	_select(10350)
 	assert(roulette.landed == 32 and roulette.ball.visible and shot_line.text == "32 / RED / WIN / +10 CHIPS")
+	# A replacement backend can have the same hand and seat IDs. If it
+	# first reports a settled roll, the previous spin must not reject it.
+	var replacement := wire.duplicate(true)
+	replacement["spectator_session"] = "replacement-wheel"
+	replacement["side_table"].merge({"number":0,"color":"green","note":"loss","delta":-10}, true)
+	_apply(replacement, 10400)
+	assert(roulette.landed == 0 and roulette.ball.visible and shot_line.text == "0 / GREEN / LOSS / -10 CHIPS",
+		"replacement backend inherited the old roulette capture")
 	preload("res://roulette_ball_motion.gd").smoke()
 	live = true
-	_select(11700)
+	_select(feed_ms + 2600)
 	assert(cameras["wide"].current and not roulette.ball.visible and roulette.result.text.is_empty())
 	live = false
 	sample["side_table"] = {"hand":1,"seat":0,"game":"craps","note":"roll","pick":"pass_line","point":6,"dice":[3,3],"settled":false}

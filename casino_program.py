@@ -198,6 +198,9 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
         participant["hand"] = [_deal(deck), _deal(deck)]
     dealer["hand"] = [_deal(deck), _deal(deck)]
     dealer["visible"] = [dealer["hand"][0]]
+    # Peek under an ace or a ten-value upcard. The result is only public when
+    # the hole card is actually exposed in the replay.
+    dealer_blackjack = blackjack_value(dealer["hand"]) == 21
     events = []
     for participant in participants:
         for card in participant["hand"]:
@@ -216,7 +219,7 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
     for participant in participants:
         hand = participant["hand"]
         decisions = []
-        while blackjack_value(hand) < 21:
+        while not dealer_blackjack and blackjack_value(hand) < 21:
             if choose is None:
                 decision = _blackjack_decision(hand, dealer["visible"][0])
                 source = "legacy_policy"
@@ -244,7 +247,7 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
             hand.append(_deal(deck))
             events.append({"type": "casino_card", "game": "blackjack", "role": "participant",
                            "participant_id": participant["id"], "card": _card_dict(hand[-1])})
-        if not decisions:
+        if not decisions and not dealer_blackjack:
             decisions.append("stand")
             events.append(
                 {
@@ -262,7 +265,13 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
         participant["cards"] = [_card_dict(card) for card in hand]
     events.append({"type": "casino_card", "game": "blackjack", "role": "dealer",
                    "card": _card_dict(dealer["hand"][1])})
-    while blackjack_value(dealer["hand"]) < 17:
+    # Stand on soft 17. Don't draw if all hands were busted or already paid
+    # as two-card naturals; no live hand remains to compare.
+    unresolved = any(
+        p["total"] <= 21 and not (len(p["hand"]) == 2 and p["total"] == 21)
+        for p in participants
+    )
+    while unresolved and blackjack_value(dealer["hand"]) < 17:
         dealer["hand"].append(_deal(deck))
         events.append(
             {
@@ -273,7 +282,6 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
             }
         )
     dealer["total"] = blackjack_value(dealer["hand"])
-    dealer_blackjack = len(dealer["hand"]) == 2 and dealer["total"] == 21
     deltas = {}
     for participant in participants:
         player_blackjack = len(participant["hand"]) == 2 and participant["total"] == 21
@@ -297,6 +305,8 @@ def play_blackjack_round(players, bankrolls, *, rng=None, deck=None, unit=100, c
         headline = f"{', '.join(item['name'] for item in winners[:2])} beat the dealer"
         if len(winners) > 2:
             headline += f" +{len(winners) - 2}"
+    elif participants and all(item["outcome"] == "push" for item in participants):
+        headline = "Blackjack round pushes"
     else:
         headline = "Dealer holds the blackjack room"
     return {
@@ -340,8 +350,11 @@ def _banker_draws(banker_total, player_third, *, standard_aces=False):
     return False
 
 
-def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None, standard_aces=False):
+def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, round_id=1, choose=None, standard_aces=False, punto_banco=False):
     """Play one deterministic, AI-only baccarat round and return replay data."""
+    if punto_banco and (type(unit) is not int or unit <= 0 or unit % 20):
+        raise ValueError("Punto banco stakes must be positive multiples of 20")
+    standard_aces = standard_aces or punto_banco
     rng = rng or random.Random()
     deck = list(deck) if deck is not None else _fresh_deck(rng)
     participants = [_participant(player, bankrolls.get(str(_profile_id(player)), 0)) for player in players]
@@ -359,12 +372,14 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
     def score(cards):
         return baccarat_value(cards, standard_aces=standard_aces)
 
-    player_hand = [_deal(deck), _deal(deck)]
-    banker_hand = [_deal(deck), _deal(deck)]
-    events = [
-        *({"type": "casino_card", "game": "baccarat", "role": "player", "card": _card_dict(card)} for card in player_hand),
-        *({"type": "casino_card", "game": "baccarat", "role": "banker", "card": _card_dict(card)} for card in banker_hand),
-    ]
+    player_hand, banker_hand = [], []
+    events = []
+    lanes = ((player_hand, "player"), (banker_hand, "banker"))
+    opening_order = lanes * 2 if punto_banco else (lanes[0], lanes[0], lanes[1], lanes[1])
+    for hand, role in opening_order:
+        card = _deal(deck)
+        hand.append(card)
+        events.append({"type": "casino_card", "game": "baccarat", "role": role, "card": _card_dict(card)})
     natural = score(player_hand) >= 8 or score(banker_hand) >= 8
     player_third = None
     if not natural and score(player_hand) <= 5:
@@ -401,7 +416,7 @@ def play_baccarat_round(players, bankrolls, *, rng=None, deck=None, unit=100, ro
             delta = unit * 8 if side == "tie" else 0
             outcome = "tie_hit" if side == "tie" else "tie_push"
         elif side == winning_side:
-            delta = unit
+            delta = unit - unit // 20 if punto_banco and side == "banker" else unit
             outcome = "win"
         else:
             delta = -unit

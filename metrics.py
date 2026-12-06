@@ -115,6 +115,7 @@ class MetricsStore:
             if isinstance(winner_names, str):
                 winner_names = [winner_names]
             winners = set(winner_names or [])
+            outright_pot_wins = summary.get("outright_pot_wins")
             split_pot = len(winners) > 1
             self._data["hands_played"] += 1
             hand_number = self._data["hands_played"]
@@ -128,11 +129,14 @@ class MetricsStore:
                 stats = self._stats_for(player)
                 delta = player.chips - opening_chips.get(player.name, player.chips)
                 stats["hands_played"] += 1
-                if player.name in winners and not split_pot:
+                outright = (player.id in outright_pot_wins if isinstance(outright_pot_wins, dict)
+                             else player.name in winners and not split_pot)
+                if outright:
                     stats["hands_won"] += 1
                     stats["current_streak"] = max(1, stats["current_streak"] + 1)
                     stats["longest_winning_streak"] = max(stats["longest_winning_streak"], stats["current_streak"])
-                    stats["biggest_pot_won"] = max(stats["biggest_pot_won"], pot_size)
+                    awarded_pot = (outright_pot_wins[player.id] if isinstance(outright_pot_wins, dict) else pot_size)
+                    stats["biggest_pot_won"] = max(stats["biggest_pot_won"], awarded_pot)
                 elif player.name in winners:
                     stats["hands_tied"] += 1
                     stats["current_streak"] = 0
