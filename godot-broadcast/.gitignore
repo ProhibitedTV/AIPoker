@@ -5,3 +5,5 @@
 
 # Locally generated and reviewed audio (not source-controlled)
 /audio-local/
+
+/voice-local/
