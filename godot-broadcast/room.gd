@@ -84,7 +84,7 @@ var dealer_arm: Node3D
 var deals_enabled := true
 var board: Array[Label3D] = []
 var pockets := []
-var stacks: Array[Node3D] = []
+var stacks: Array[MultiMesh] = []
 var cool_face: ShaderMaterial
 var hot_face: ShaderMaterial
 var back_material: ShaderMaterial
@@ -1258,13 +1258,9 @@ func _box(pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 # Symbolic stacks use bounded bands; the game engine still owns chip totals.
 func _apply_stack(seat: int, chips: Variant) -> void:
 	var count := clampi(ceili(float(chips) / 175.0), 0, 8) if chips is int or chips is float else 0
-	for i in range(8):
-		stacks[seat].get_child(i).visible = i < count
+	stacks[seat].visible_instance_count = count
 
 func _build_stack(pos: Vector3, tone: Color) -> void:
-	var root := Node3D.new()
-	add_child(root)
-	root.position = pos
 	var token := CylinderMesh.new()
 	token.top_radius = 0.043
 	token.bottom_radius = 0.043
@@ -1273,15 +1269,20 @@ func _build_stack(pos: Vector3, tone: Color) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://stack_chip.gdshader")
 	material.set_shader_parameter("clay", tone.darkened(0.31))
-	for i in range(8):
-		var chip := MeshInstance3D.new()
-		chip.mesh = token
-		chip.material_override = material
-		chip.rotation.y = i * 0.31
-		root.add_child(chip)
-		chip.position.y = 0.005 + i * 0.01
-		chip.visible = false
-	stacks.append(root)
+	token.material = material
+	var stack := MultiMesh.new()
+	stack.transform_format = MultiMesh.TRANSFORM_3D
+	stack.mesh = token
+	stack.instance_count = 8
+	for i in range(stack.instance_count):
+		var rotation := Basis(Vector3.UP, i * 0.31)
+		stack.set_instance_transform(i, Transform3D(rotation, Vector3.UP * (0.005 + i * 0.01)))
+	stack.visible_instance_count = 0
+	var holder := MultiMeshInstance3D.new()
+	holder.multimesh = stack
+	holder.position = pos
+	add_child(holder)
+	stacks.append(stack)
 
 func _card_material(edge: Color, panel: Color, sealed: bool = false) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -1713,10 +1714,10 @@ func _smoke() -> void:
 	assert(table_actor == 0 and table_surface.get_shader_parameter("acting_seat") == 0)
 	assert(score_line.text == "HAND 1   /   PRE-FLOP" and shot_line.text == "TABLE CAM   /   POT 150")
 	assert(pockets[0][0].get_parent().material_override == back_material)
-	assert(stacks[0].get_child(5).visible and not stacks[0].get_child(6).visible)
+	assert(stacks[0].visible_instance_count == 6)
 	game["players"][0]["chips"] = 0
 	_apply(game,50)
-	assert(not stacks[0].get_child(0).visible)
+	assert(stacks[0].visible_instance_count == 0)
 	_select(2500)
 	assert(cameras["pocket0"].current and pockets[0][0].text == "A")
 	assert(shot_line.text == "POCKET CAM   /   ATLAS   /   POT 150")
