@@ -1261,7 +1261,7 @@ func _apply_stack(seat: int, chips: Variant) -> void:
 	for i in range(8):
 		stacks[seat].get_child(i).visible = i < count
 
-func _build_stack(pos: Vector3, material: Material) -> void:
+func _build_stack(pos: Vector3, tone: Color) -> void:
 	var root := Node3D.new()
 	add_child(root)
 	root.position = pos
@@ -1270,11 +1270,14 @@ func _build_stack(pos: Vector3, material: Material) -> void:
 	token.bottom_radius = 0.043
 	token.height = 0.009
 	token.radial_segments = 16
-	var rim_material := _mat(Color("#ddd2bd"))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://stack_chip.gdshader")
+	material.set_shader_parameter("clay", tone.darkened(0.31))
 	for i in range(8):
 		var chip := MeshInstance3D.new()
 		chip.mesh = token
-		chip.material_override = rim_material if i % 3 == 2 else material
+		chip.material_override = material
+		chip.rotation.y = i * 0.31
 		root.add_child(chip)
 		chip.position.y = 0.005 + i * 0.01
 		chip.visible = false
@@ -1459,7 +1462,6 @@ func _build_room() -> void:
 		actor.look_at(Vector3.ZERO)
 		actor.build(i)
 		cast_players.append(actor)
-		var suit := _mat(COLORS[i])
 		var spot := seat*0.48
 		var side := signf(seat.x * seat.z)
 		var start := actor.to_global(Vector3(side*0.235,0.937,-0.564))
@@ -1467,7 +1469,7 @@ func _build_room() -> void:
 		if ellipse.length() > 0.94:
 			start.x *= 0.94/ellipse.length()
 			start.z *= 0.94/ellipse.length()
-		_build_stack(start,suit)
+		_build_stack(start,COLORS[i])
 		chip_positions.append(start - actor.basis.z * 0.092 + Vector3(0,0.001,0))
 		pockets.append([_card(spot+Vector3(-0.12,0.945,0)),_card(spot+Vector3(0.12,0.945,0))])
 
