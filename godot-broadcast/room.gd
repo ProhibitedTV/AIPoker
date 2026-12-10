@@ -1415,9 +1415,14 @@ func _build_room() -> void:
 		light.light_color = Color("#8cdddf") if x < 0 else Color("#df94ae")
 		light.omni_range = 9
 	var rim := CylinderMesh.new()
-	rim.height = 0.21
+	rim.height = 0.16
 	rim.radial_segments = 96
-	_mesh(rim,Vector3(0,0.79,0),_mat(Color("#242a30"))).scale = Vector3(5.6,1,3.04)
+	_mesh(rim,Vector3(0,0.765,0),_mat(Color("#242a30"))).scale = Vector3(5.6,1,3.04)
+	var upholstery := preload("res://surface_finish.gd").apply(_mat(Color.WHITE), "rubber")
+	upholstery.vertex_color_use_as_albedo = true
+	upholstery.vertex_color_is_srgb = true
+	upholstery.roughness = 0.62
+	_mesh(preload("res://table_armrest.gd").build(), Vector3.ZERO, upholstery)
 	var rim_strip := CylinderMesh.new()
 	rim_strip.height = 0.047
 	rim_strip.radial_segments = 96
