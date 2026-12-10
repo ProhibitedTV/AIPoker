@@ -84,7 +84,7 @@ var dealer_arm: Node3D
 var deals_enabled := true
 var board: Array[Label3D] = []
 var pockets := []
-var stacks: Array[Node3D] = []
+var stacks: Array[MultiMesh] = []
 var cool_face: ShaderMaterial
 var hot_face: ShaderMaterial
 var back_material: ShaderMaterial
@@ -1258,27 +1258,31 @@ func _box(pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 # Symbolic stacks use bounded bands; the game engine still owns chip totals.
 func _apply_stack(seat: int, chips: Variant) -> void:
 	var count := clampi(ceili(float(chips) / 175.0), 0, 8) if chips is int or chips is float else 0
-	for i in range(8):
-		stacks[seat].get_child(i).visible = i < count
+	stacks[seat].visible_instance_count = count
 
-func _build_stack(pos: Vector3, material: Material) -> void:
-	var root := Node3D.new()
-	add_child(root)
-	root.position = pos
+func _build_stack(pos: Vector3, tone: Color) -> void:
 	var token := CylinderMesh.new()
 	token.top_radius = 0.043
 	token.bottom_radius = 0.043
 	token.height = 0.009
 	token.radial_segments = 16
-	var rim_material := _mat(Color("#ddd2bd"))
-	for i in range(8):
-		var chip := MeshInstance3D.new()
-		chip.mesh = token
-		chip.material_override = rim_material if i % 3 == 2 else material
-		root.add_child(chip)
-		chip.position.y = 0.005 + i * 0.01
-		chip.visible = false
-	stacks.append(root)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://stack_chip.gdshader")
+	material.set_shader_parameter("clay", tone.darkened(0.31))
+	token.material = material
+	var stack := MultiMesh.new()
+	stack.transform_format = MultiMesh.TRANSFORM_3D
+	stack.mesh = token
+	stack.instance_count = 8
+	for i in range(stack.instance_count):
+		var rotation := Basis(Vector3.UP, i * 0.31)
+		stack.set_instance_transform(i, Transform3D(rotation, Vector3.UP * (0.005 + i * 0.01)))
+	stack.visible_instance_count = 0
+	var holder := MultiMeshInstance3D.new()
+	holder.multimesh = stack
+	holder.position = pos
+	add_child(holder)
+	stacks.append(stack)
 
 func _card_material(edge: Color, panel: Color, sealed: bool = false) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -1415,9 +1419,14 @@ func _build_room() -> void:
 		light.light_color = Color("#8cdddf") if x < 0 else Color("#df94ae")
 		light.omni_range = 9
 	var rim := CylinderMesh.new()
-	rim.height = 0.21
+	rim.height = 0.16
 	rim.radial_segments = 96
-	_mesh(rim,Vector3(0,0.79,0),_mat(Color("#242a30"))).scale = Vector3(5.6,1,3.04)
+	_mesh(rim,Vector3(0,0.765,0),_mat(Color("#242a30"))).scale = Vector3(5.6,1,3.04)
+	var upholstery := preload("res://surface_finish.gd").apply(_mat(Color.WHITE), "rubber")
+	upholstery.vertex_color_use_as_albedo = true
+	upholstery.vertex_color_is_srgb = true
+	upholstery.roughness = 0.62
+	_mesh(preload("res://table_armrest.gd").build(), Vector3.ZERO, upholstery)
 	var rim_strip := CylinderMesh.new()
 	rim_strip.height = 0.047
 	rim_strip.radial_segments = 96
@@ -1454,7 +1463,6 @@ func _build_room() -> void:
 		actor.look_at(Vector3.ZERO)
 		actor.build(i)
 		cast_players.append(actor)
-		var suit := _mat(COLORS[i])
 		var spot := seat*0.48
 		var side := signf(seat.x * seat.z)
 		var start := actor.to_global(Vector3(side*0.235,0.937,-0.564))
@@ -1462,7 +1470,7 @@ func _build_room() -> void:
 		if ellipse.length() > 0.94:
 			start.x *= 0.94/ellipse.length()
 			start.z *= 0.94/ellipse.length()
-		_build_stack(start,suit)
+		_build_stack(start,COLORS[i])
 		chip_positions.append(start - actor.basis.z * 0.092 + Vector3(0,0.001,0))
 		pockets.append([_card(spot+Vector3(-0.12,0.945,0)),_card(spot+Vector3(0.12,0.945,0))])
 
@@ -1706,10 +1714,10 @@ func _smoke() -> void:
 	assert(table_actor == 0 and table_surface.get_shader_parameter("acting_seat") == 0)
 	assert(score_line.text == "HAND 1   /   PRE-FLOP" and shot_line.text == "TABLE CAM   /   POT 150")
 	assert(pockets[0][0].get_parent().material_override == back_material)
-	assert(stacks[0].get_child(5).visible and not stacks[0].get_child(6).visible)
+	assert(stacks[0].visible_instance_count == 6)
 	game["players"][0]["chips"] = 0
 	_apply(game,50)
-	assert(not stacks[0].get_child(0).visible)
+	assert(stacks[0].visible_instance_count == 0)
 	_select(2500)
 	assert(cameras["pocket0"].current and pockets[0][0].text == "A")
 	assert(shot_line.text == "POCKET CAM   /   ATLAS   /   POT 150")
