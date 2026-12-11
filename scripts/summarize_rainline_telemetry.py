@@ -12,8 +12,10 @@ def _count(row, key):
     return v
 
 
-def summarize(path, min_seconds=1800):
+def summarize(path, min_seconds=1800, *, warmup_seconds=0, max_frame_ms=None):
     elapsed = frames = slow = max_frame = stale = stale_us = intervals = 0
+    skipped = 0
+    stalls = []
     shots = Counter()
     with Path(path).open(encoding="utf-8") as stream:
         header = json.loads(next(stream, "{}"))
@@ -33,6 +35,14 @@ def summarize(path, min_seconds=1800):
                     or not isinstance(by_shot, dict) or not all(type(v) is int and v > 0 for v in by_shot.values())
                     or sum(by_shot.values()) != n):
                 raise ValueError("Inconsistent telemetry sample")
+            # A sample cannot be split without inventing per-frame timings.
+            if skipped < warmup_seconds * 1_000_000:
+                skipped += e
+                continue
+            if max_frame_ms is not None and m > max_frame_ms * 1000:
+                stalls.append({"sample_start_s": (skipped + elapsed) / 1e6,
+                               "sample_end_s": (skipped + elapsed + e) / 1e6,
+                               "worst_frame_ms": m / 1000, "shots": sorted(by_shot)})
             elapsed += e
             frames += n
             slow += s
@@ -43,6 +53,8 @@ def summarize(path, min_seconds=1800):
             shots.update(by_shot)
     seconds = elapsed / 1e6
     return {"seconds": round(seconds, 3), "samples": intervals, "target_fps": target,
+            "renderer": header.get("renderer"), "excluded_seconds": skipped / 1e6,
+            "max_frame_limit_ms": max_frame_ms, "over_limit_samples": stalls,
             "process_fps": round(frames / seconds, 3) if seconds else None,
             "slow_frame_percent": round(100 * slow / frames, 3) if frames else None,
             "worst_frame_ms": round(max_frame / 1000, 3),
@@ -56,15 +68,22 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("log", type=Path)
     p.add_argument("--min-seconds", type=int, default=1800)
+    p.add_argument("--warmup-seconds", type=int, default=0,
+                   help="Exclude complete startup samples before measuring duration and pacing")
+    p.add_argument("--max-frame-ms", type=int,
+                   help="Exit 1 if any measured Godot frame interval exceeds this limit")
     args = p.parse_args(argv)
     if args.min_seconds <= 0:
         p.error("--min-seconds must be positive")
     try:
-        report = summarize(args.log, args.min_seconds)
+        if args.warmup_seconds < 0 or (args.max_frame_ms is not None and args.max_frame_ms <= 0):
+            p.error("Warmup must be nonnegative and frame limit must be positive")
+        report = summarize(args.log, args.min_seconds, warmup_seconds=args.warmup_seconds,
+                           max_frame_ms=args.max_frame_ms)
     except (OSError, ValueError) as exc:
         p.exit(2, f"Invalid telemetry: {exc}\n")
     print(json.dumps(report, indent=2))
-    return 0 if report["duration_sufficient"] else 1
+    return 0 if report["duration_sufficient"] and not report["over_limit_samples"] else 1
 
 
 if __name__ == "__main__":

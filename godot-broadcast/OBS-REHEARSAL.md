@@ -45,6 +45,22 @@ A pass here checks the first camera handoff and return only, not the full
 tour, OBS, or live models. The script prints the telemetry filename and, if
 a cue times out, the latest observed feed events for that wait.
 
+For a short comparison, use each printed log path in turn. This example
+requires a minute of measured play and flags any interval over half a second.
+
+```powershell
+python scripts/summarize_rainline_telemetry.py artifacts/rainline-tour-EXAMPLE.jsonl --warmup-seconds 5 --min-seconds 60 --max-frame-ms 500
+```
+
+The analyzer validates every sample and excludes whole startup samples until
+the requested warmup has elapsed. Check `excluded_seconds` for the actual
+cutoff. Exit code 1 means the remaining run was too short or a frame exceeded
+the selected limit. Each entry in `over_limit_samples` lists the full sample
+window relative to viewer telemetry start and all shots in that window.
+The exact frame and its camera cannot be recovered from aggregate samples.
+The recording has its own time origin. Review startup and the saved video
+separately, even when the viewer passes.
+
 ## Check the saved video
 
 After stopping the local recording, run this from the repository root with
