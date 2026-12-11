@@ -6,7 +6,7 @@ const Finish = preload("res://surface_finish.gd")
 
 var arm: Node3D
 var head: Node3D
-var glass: StandardMaterial3D
+var glass: ShaderMaterial
 
 func _ready() -> void:
 	var slate := Finish.apply(_material("#30283a", 0.58),"metal")
@@ -14,10 +14,6 @@ func _ready() -> void:
 	var peach := Finish.apply(_material("#9c806b", 0.70),"metal")
 	var amber := _material("#ffb977", 0.40, 0.25)
 	var lavender := _material("#ca9be3", 0.36, 0.22)
-	glass = _material("#507b87", 0.25, 0.18)
-	glass.roughness = 0.18
-	glass.clearcoat_enabled = true
-	glass.clearcoat = 0.8
 	_block(self, Vector3(0,0.51,0.22), Vector3(2.25,1.02,0.57), slate)
 	_block(self, Vector3(0,1.06,0.21), Vector3(2.40,0.12,0.69), stone)
 	_block(self, Vector3(0,0.91,0.516), Vector3(2.13,0.013,0.018), lavender)
@@ -69,8 +65,8 @@ func _ready() -> void:
 	_block(arm,Vector3(0.08,-0.13,0.108),Vector3(0.093,0.36,0.11),slate).rotation.x = OPT_ARM_ANGLE
 	_block(arm,Vector3(0.10,-0.26,0.23),Vector3(0.092,0.103,0.22),peach,0.021)
 	_block(arm,Vector3(0.10,-0.23,0.36),Vector3(0.064,0.13,0.077),amber)
-	_vessel(self,Vector3(0.67,1.184,0.31),0.052,0.045,0.12,glass)
-	_vessel(self,Vector3(0.67,1.246,0.31),0.053,0.053,0.006,peach)
+	var tumbler := preload("res://service_ware.gd").glass(self, Vector3(0.67,1.1285,0.31))
+	glass = tumbler.material_override
 	# Counter edge and inset work mat are subdued, non-emissive contact surfaces.
 	_block(self,Vector3(0.40,1.124,0.29),Vector3(0.91,0.009,0.34),stone,0.003)
 	_block(self,Vector3(0,1.09,0.558),Vector3(2.28,0.014,0.012),peach,0.003)
@@ -92,8 +88,8 @@ func pose(age: float, tint: Color) -> void:
 	arm.rotation.x = 0.44 * serve
 	arm.rotation.z = -0.12 * serve
 	head.rotation.x = 0.14 * serve
-	glass.emission = tint if age >= 0.0 else Color("#88ebfc")
-	glass.emission_energy_multiplier = 0.10 + 0.18 * serve
+	glass.set_shader_parameter("tint", tint if age >= 0.0 else Color("#88ebfc"))
+	glass.set_shader_parameter("glow", 0.10 + 0.18 * serve)
 
 func _vessel(parent: Node3D, at: Vector3, top: float, bottom: float, height: float, mat: Material) -> void:
 	var shape := CylinderMesh.new()
