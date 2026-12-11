@@ -189,7 +189,7 @@ def main(argv=None):
                 telemetry = target / f"rainline-tour-{uuid.uuid4().hex}.jsonl"
                 print(f"Telemetry: {telemetry}", flush=True)
             renderer = args.renderer or "forward_plus"
-            print(f"Viewer profile: {renderer if args.visible else 'headless'}; no OBS", flush=True)
+            print(f"Viewer profile: {renderer if args.visible else 'headless'}; OBS managed separately", flush=True)
             proc = subprocess.Popen(
                 viewer_args(godot, args.visible, telemetry, renderer),
                 text=True, encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,

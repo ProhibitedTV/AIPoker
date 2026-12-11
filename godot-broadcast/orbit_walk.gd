@@ -35,3 +35,13 @@ func point(distance: float) -> Vector3:
 func heading(distance: float, returning: bool) -> Vector3:
 	var tangent := point(distance+0.60)-point(distance-0.60)
 	return tangent.normalized() * (-1.0 if returning else 1.0)
+
+func camera_position(distance: float) -> Vector3:
+	# Stay on the poker side in both directions. A tangent extended behind
+	# the returning player starts inside the cabinet and cuts across walls.
+	const OFFSET := 2.05
+	var anchor := point(distance-OFFSET)
+	if distance < OFFSET:
+		anchor -= heading(0.0,false)*(OFFSET-distance)
+	var sight := (point(distance)-anchor).normalized()
+	return anchor + sight.cross(Vector3.UP)*0.16 + Vector3.UP*2.08
