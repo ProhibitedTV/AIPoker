@@ -3,6 +3,7 @@ extends Node3D
 
 const Machined = preload("res://machined_shell.gd")
 const Finish = preload("res://surface_finish.gd")
+const Ware = preload("res://service_ware.gd")
 const DOCK := Vector3(-3.34, 1.32, -2.44)
 const START_ANGLE := -2.42
 const DELIVERY_ANGLES := [2.46, 0.68, -2.46, -0.68]
@@ -38,17 +39,20 @@ func _ready() -> void:
 		vane.rotation.y = -tilt + PI*0.5
 		vane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tray.add_child(vane)
-	var cup_mat := _material("#718aa7", 0.18)
-	cup_mat.roughness = 0.21
-	cup_mat.clearcoat_enabled = true
-	cup_mat.clearcoat = 0.8
-	cup_token = _cylinder(tray, Vector3(0,0.061,0), 0.048, 0.087, cup_mat)
+	cup_token = Ware.glass(tray, Vector3(0,0.027,0))
+	var pedestal := Ware.stand()
+	var finish := Finish.apply(_material("#ffffff"), "metal")
+	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = true
+	pedestal.surface_set_material(0, finish)
 	for i in range(4):
 		var destination := serving_point(i)
-		_cylinder(self, Vector3(destination.x,0.36,destination.z), 0.042, 0.72, graphite)
-		_cylinder(self, Vector3(destination.x,0.758,destination.z), 0.13, 0.036, graphite)
-		_cylinder(self, Vector3(destination.x,0.783,destination.z), 0.104, 0.012, pin)
-		var display := _cylinder(self, Vector3(destination.x,0.832,destination.z), 0.048, 0.087, cup_mat.duplicate())
+		var stand := MeshInstance3D.new()
+		stand.mesh = pedestal
+		stand.position = Vector3(destination.x,0,destination.z)
+		stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(stand)
+		var display := Ware.glass(stand, Vector3(0,0.789,0))
 		display.hide()
 		seat_cups.append(display)
 	tray.hide()
@@ -96,9 +100,8 @@ func _aisle(angle: float) -> Vector3:
 	return Vector3(cos(angle)*RADIUS.x, DOCK.y, sin(angle)*RADIUS.y)
 
 func _color_cup(mesh: MeshInstance3D, color: Color) -> void:
-	var mat: StandardMaterial3D = mesh.material_override
-	mat.albedo_color = color.darkened(0.25)
-	mat.emission = color
+	var mat: ShaderMaterial = mesh.material_override
+	mat.set_shader_parameter("tint", color)
 
 func _material(tone: String, glow := 0.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
