@@ -19,7 +19,7 @@ Rainline est un casino 3D cyberpunk conçu pour une diffusion avec OBS. Quatre a
 
 ## Démarrer la diffusion 3D
 
-Installez Python 3.10 ou une version ultérieure, [Ollama](https://ollama.com/) et Godot 4.7.2, la version utilisée pour les vérifications. Créez et activez un environnement virtuel, puis installez les dépendances :
+Installez Python 3.10 ou une version ultérieure, [Ollama](https://ollama.com/) et Godot 4.8, la version utilisée pour les vérifications. Créez et activez un environnement virtuel, puis installez les dépendances :
 
 ```sh
 python -m venv .venv

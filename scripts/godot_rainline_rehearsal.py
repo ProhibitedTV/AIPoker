@@ -1,7 +1,6 @@
 """Verify rail delivery, side game and return to poker through real HTTP/Godot."""
 import argparse
 import os
-import shutil
 import socket
 import uuid
 import queue
@@ -22,6 +21,7 @@ from overlay_server import OverlayServer
 from physical_dice import GodotDiceRoller
 from settings import default_profiles
 from side_tables import run_side_table
+from scripts.rainline_godot import resolve_godot
 from scripts.summarize_rainline_telemetry import summarize
 
 GAMES = ("slots", "blackjack", "baccarat", "roulette", "liars_dice", "craps", "sic_bo")
@@ -55,9 +55,7 @@ def fixture_decision(context, full_poker):
 def main(argv=None):
     args = parse_args(argv)
     full_poker = args.full_poker or args.visible
-    portable = Path.home() / "Downloads/Godot472/Godot_v4.7.2-stable_win64_console.exe"
-    godot = shutil.which(args.godot) if args.godot else (
-        str(portable) if args.visible and portable.is_file() else shutil.which("godot") or shutil.which("godot4"))
+    godot = resolve_godot(args.godot, prefer_windows_install=args.visible)
     if not godot:
         raise SystemExit("Godot not found. Supply --godot with the full executable path.")
     with socket.socket() as probe:

@@ -20,7 +20,7 @@ lighting; native CI demands that the bundle load successfully.
 
 1. Copy `scripts/rainline_bake_workshop` to a temporary directory outside
    the checkout. Never open the template in-place.
-2. Generate the bake-only scene and layout fingerprint with Godot 4.7.2:
+2. Generate the bake-only scene and layout fingerprint with Godot 4.8:
    `godot --headless --path godot-broadcast -- --stage-light-bake=/absolute/workshop/venue.tscn`.
 3. Run the editor workshop using Vulkan:
    `godot --editor --disable-render-loop --rendering-method mobile --language en --path /absolute/workshop venue.tscn`.

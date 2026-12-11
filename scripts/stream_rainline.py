@@ -6,6 +6,11 @@ import socket
 import sys
 import uuid
 
+if __package__:
+    from .rainline_godot import resolve_godot
+else:
+    from rainline_godot import resolve_godot
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -57,7 +62,6 @@ def prepare(root, model, fps, godot, *, unattended=False, casino_rehearsal=False
 
 
 def main(argv=None):
-    import shutil
     import requests
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -71,9 +75,7 @@ def main(argv=None):
                          help="Start an isolated full-casino session for local recording. Never starts OBS.")
     args = parser.parse_args(argv)
     os.chdir(ROOT)
-    portable = Path.home() / "Downloads/Godot472/Godot_v4.7.2-stable_win64_console.exe"
-    godot = shutil.which(args.godot) if args.godot else (
-        str(portable) if portable.is_file() else shutil.which("godot") or shutil.which("godot4"))
+    godot = resolve_godot(args.godot)
     if not godot:
         print("Godot not found; supply --godot.", file=sys.stderr)
         return 2

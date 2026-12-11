@@ -19,7 +19,7 @@ Rainline is a 3D cyberpunk casino broadcast for OBS. Four androids play Texas Ho
 
 ## Start the 3D broadcast
 
-Install Python 3.10+, [Ollama](https://ollama.com/) and the Godot 4.7.2
+Install Python 3.10+, [Ollama](https://ollama.com/) and the Godot 4.8
 version used for verification. Create a virtual environment, activate it and
 install the runtime dependencies:
 
