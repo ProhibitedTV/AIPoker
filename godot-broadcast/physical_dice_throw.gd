@@ -47,7 +47,10 @@ func _die(i: int, n: int, craps: bool, release: RandomNumberGenerator, far: Stat
 	body.contact_monitor = true
 	var start_x := -0.76 if craps else (-0.24 if i < 2 else 0.21)
 	var start_z := (i-(n-1)*0.5)*0.235 if craps else [-0.17,0.17,0.0][i] as float
-	body.position = Vector3(start_x, 1.25 + release.randf_range(0.0, 0.038),
+	# A lower, shallower Sic Bo release gives the dice time to tumble
+	# instead of immediately losing spin against the compact shaker lid.
+	var release_y := 1.25 if craps else 1.20
+	body.position = Vector3(start_x, release_y + release.randf_range(0.0, 0.038),
 		start_z + release.randf_range(-0.018, 0.018))
 	# Uniform random orientation, not a target face or a linear interpolation.
 	var u := release.randf()
@@ -62,14 +65,13 @@ func _die(i: int, n: int, craps: bool, release: RandomNumberGenerator, far: Stat
 	root.add_child(body)
 	body.body_entered.connect(_far_contact.bind(far, body.get_instance_id()))
 	body.linear_velocity = Vector3(release.randf_range(4.35, 4.95) if craps else release.randf_range(1.10, 2.45) * (1 if i < 2 else -1),
-		release.randf_range(0.57,0.86) if craps else release.randf_range(1.2,1.75),
+		release.randf_range(0.57,0.86) if craps else release.randf_range(0.75,1.05),
 		release.randf_range(-0.37,0.37))
 	var axis := Vector3(release.randf_range(-1,1),release.randf_range(-1,1),release.randf_range(-1,1))
 	if axis.length_squared() < 0.001:
 		axis = Vector3.FORWARD
-	# Keep the full-table craps throw unchanged; the compact Sic Bo
-	# shaker needs more launch spin with Godot 4.8's Jolt behavior.
-	var spin := release.randf_range(19,36) if craps else release.randf_range(24,39)
+	# Keep the full-table craps throw unchanged.
+	var spin := release.randf_range(19,36) if craps else release.randf_range(34,47)
 	body.angular_velocity = axis.normalized() * spin
 	bodies.append(body)
 
