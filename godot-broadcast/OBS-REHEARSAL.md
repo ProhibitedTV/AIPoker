@@ -29,6 +29,43 @@ AI player or banter model.
    not an OBS Browser Source. Turn off microphones and desktop audio unless
    audio is the feature under review.
 
+## Isolate the first camera handoff
+
+Before opening OBS, compare the same scripted first Slots visit on the native
+Vulkan/Forward+ profile and on OpenGL Compatibility. Run these one at a time
+with the casino feed stopped; these commands do not record or broadcast:
+
+```powershell
+python scripts/godot_rainline_rehearsal.py --visible --first-handoff-only --godot "path\to\Godot_console.exe"
+python scripts/godot_rainline_rehearsal.py --visible --first-handoff-only --renderer compatibility --godot "path\to\Godot_console.exe"
+```
+
+The comparison changes both the renderer and the RTX-only effects flag.
+A pass here checks the first camera handoff and return only, not the full
+tour, OBS, or live models. The script prints the telemetry filename and, if
+a cue times out, the latest observed feed events for that wait.
+
+## Check the saved video
+
+After stopping the local recording, run this from the repository root with
+FFmpeg and ffprobe on your PATH. If an older bundled copy takes priority,
+prepend the directory containing a current FFmpeg build just for this shell.
+Use the actual MKV path.
+
+```sh
+python scripts/check_rainline_recording.py "artifacts/first hand.mkv"
+```
+
+The check decodes the video and reports timestamps for black sections lasting
+at least half a second and nearly static sections lasting at least two seconds.
+Review those points in the player, including any long intentional holds. The
+defaults expect 1920×1080, 30 FPS and at least 60 seconds. Use `--fps 60` for
+a 60 FPS recording or `--min-seconds 1800` for a half-hour run.
+
+Exit code 1 flags footage for review. Exit code 2 means the scan could not
+complete. A clean scan still needs the camera, audio and OBS counter checks
+below. A video with duplicated frames can report 30 FPS during a stall.
+
 ## Acceptance checks
 
 - Check the action graphic: the thinking seat, executed fold/check, and chip

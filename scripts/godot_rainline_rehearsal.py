@@ -1,5 +1,6 @@
 """Verify rail delivery, side game and return to poker through real HTTP/Godot."""
 import argparse
+from collections import deque
 import os
 import shutil
 import socket
@@ -31,16 +32,41 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--visible", action="store_true", help="Show the actual 1080p Forward+ window with real audio")
     parser.add_argument("--godot", help="Godot executable, preferably the Windows console variant")
+    parser.add_argument("--renderer", choices=("forward_plus", "compatibility"),
+                        help="Compare visible Vulkan/Forward+ with OpenGL Compatibility, without OBS")
+    parser.add_argument("--first-handoff-only", action="store_true",
+                        help="Stop after the first Slots visit and return to Hold’em")
     parser.add_argument("--full-poker", action="store_true", help="Play every betting street in the first hand")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.renderer and not args.visible:
+        parser.error("--renderer requires --visible")
+    return args
 
 
-def viewer_args(godot, visible, telemetry):
-    profile = ["--resolution", "1920x1080", "--rendering-method", "forward_plus",
-               "--rendering-driver", "vulkan"] if visible else ["--headless", "--audio-driver", "Dummy"]
+def viewer_args(godot, visible, telemetry, renderer="forward_plus"):
+    profile = ["--headless", "--audio-driver", "Dummy"]
+    effects = []
+    if visible:
+        method, driver = ("gl_compatibility", "opengl3") if renderer == "compatibility" else ("forward_plus", "vulkan")
+        profile = ["--resolution", "1920x1080", "--rendering-method", method, "--rendering-driver", driver]
+        effects = ["--capture-1080p"]
+        if renderer == "forward_plus":
+            effects.append("--rtx-effects")
     return [godot, *profile, "--max-fps", "30", "--path", str(ROOT / "godot-broadcast"),
             "--", "--live", "--audit-feed", "--native-audio",
-            f"--recording-telemetry={telemetry}", *(["--rtx-effects", "--capture-1080p"] if visible else [])]
+            f"--recording-telemetry={telemetry}", *effects]
+
+
+def audit_text(value):
+    """Match both typography in the HUD and plain ASCII in assertions."""
+    return value.replace("\u2019", "'").replace("\u2018", "'")
+
+
+def wait_summary(pending, recent, backend_errors, stale_count, elapsed):
+    details = " | ".join(recent) if recent else "no feed events"
+    backend = repr(backend_errors[-1]) if backend_errors else "none reported"
+    return (f"Did not see {sorted(pending)} after {elapsed:.1f}s; "
+            f"stale feed events: {stale_count}; backend error: {backend}; recent: {details}")
 
 
 def fixture_decision(context, full_poker):
@@ -55,6 +81,7 @@ def fixture_decision(context, full_poker):
 def main(argv=None):
     args = parse_args(argv)
     full_poker = args.full_poker or args.visible
+    games = GAMES[:1] if args.first_handoff_only else GAMES
     portable = Path.home() / "Downloads/Godot472/Godot_v4.7.2-stable_win64_console.exe"
     godot = shutil.which(args.godot) if args.godot else (
         str(portable) if args.visible and portable.is_file() else shutil.which("godot") or shutil.which("godot4"))
@@ -86,19 +113,19 @@ def main(argv=None):
     offer_rail = game.run_rail_choice
 
     def bounded_hand():
-        if stop.is_set() or game.hand_number == len(GAMES) + 1:
+        if stop.is_set() or game.hand_number == len(games) + 1:
             raise KeyboardInterrupt
         start_hand()
 
     def rail():
-        if game.hand_number > len(GAMES):
+        if game.hand_number > len(games):
             return False
         return offer_rail(lambda *_: '{"action":"order_drink"}')
 
     def side(game, publish, wait, *, dice_roller=None):
-        if game.hand_number > len(GAMES):
+        if game.hand_number > len(games):
             return False
-        key = GAMES[game.hand_number - 1]
+        key = games[game.hand_number - 1]
         opt = {"slots": "spin", "blackjack": "stand", "baccarat": "player", "roulette": "red", "craps": "pass_line", "sic_bo": "big"}
         def decision(_model, _persona, phase, context, _allowed):
             if phase == "choose_table":
@@ -125,8 +152,12 @@ def main(argv=None):
             issues.append(exc)
 
     def expect(term, *, forbidden="", timeout=15):
-        pending = {term} if isinstance(term, str) else set(term)
-        deadline = monotonic() + timeout
+        pending = {audit_text(item) for item in ((term,) if isinstance(term, str) else term)}
+        forbidden = audit_text(forbidden)
+        started = monotonic()
+        deadline = started + timeout
+        recent = deque(maxlen=6)
+        stale_count = 0
         while monotonic() < deadline:
             try:
                 line = inbox.get(timeout=min(0.5,max(0.01, deadline-monotonic())))
@@ -135,13 +166,17 @@ def main(argv=None):
                     raise RuntimeError(f"Godot closed during rehearsal (exit {proc.returncode})")
                 continue
             assert "SCRIPT ERROR" not in line, line
+            if line.startswith(("FEED ", "LOUNGE ")):
+                recent.append(line.strip())
             if line.startswith("FEED "):
                 assert "cameras=1" in line, line
-            assert not forbidden or forbidden not in line, line
-            pending = {item for item in pending if item not in line}
+                stale_count += "fresh=false" in line
+            comparable = audit_text(line)
+            assert not forbidden or forbidden not in comparable, line
+            pending = {item for item in pending if item not in comparable}
             if not pending:
                 return
-        raise AssertionError(f"Did not see {sorted(pending)}")
+        raise AssertionError(wait_summary(pending, recent, issues, stale_count, monotonic() - started))
 
     try:
         server.start()
@@ -153,8 +188,10 @@ def main(argv=None):
                 target.mkdir(exist_ok=True)
                 telemetry = target / f"rainline-tour-{uuid.uuid4().hex}.jsonl"
                 print(f"Telemetry: {telemetry}", flush=True)
+            renderer = args.renderer or "forward_plus"
+            print(f"Viewer profile: {renderer if args.visible else 'headless'}; no OBS", flush=True)
             proc = subprocess.Popen(
-                viewer_args(godot,args.visible,telemetry),
+                viewer_args(godot, args.visible, telemetry, renderer),
                 text=True, encoding="utf-8", errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
             )
 
@@ -163,7 +200,7 @@ def main(argv=None):
                     if line.startswith("FOLEY STEP "):
                         _, _, actor, side = line.strip().split()
                         contacts.add((actor.lower(), int(side)))
-                    if line.startswith(("RAINLINE AUDIO:", "FOLEY ACTION ", "Vulkan ", "RAINLINE BAKE", "RAINLINE RENDER")):
+                    if line.startswith(("RAINLINE AUDIO:", "FOLEY ACTION ", "Vulkan ", "OpenGL ", "RAINLINE BAKE", "RAINLINE RENDER")):
                         print(line.rstrip(), flush=True)
                     if line.startswith(("FEED ", "LOUNGE ")) or "SCRIPT ERROR" in line:
                         print(line.rstrip(), flush=True)
@@ -178,7 +215,7 @@ def main(argv=None):
                 if full_poker:
                     for street in ("PRE-FLOP", "FLOP", "TURN", "RIVER"):
                         expect("hud=[HAND 1   /   " + street + " / ", timeout=45)
-                for hand, key in enumerate(GAMES, 1):
+                for hand, key in enumerate(games, 1):
                     if full_poker and hand == 1:
                         # Both may arrive in either order during the same poll.
                         expect({"hud=[HAND 1   /   SHOWDOWN / ", "LOUNGE BEGIN "}, forbidden=f"side_{key} hand={hand}", timeout=50)
@@ -198,12 +235,14 @@ def main(argv=None):
                     expect(" WINS / " if key == "liars_dice" else " CHIPS]", timeout=65 if key == "craps" else 15)
                     if hand <= 4:
                         expect("RETURNING TO HOLD’EM")
-                expect(f"hand={len(GAMES) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(GAMES) + 1}", timeout=30 if full_poker else 15)
+                expect(f"hand={len(games) + 1} fresh=true", forbidden=f"side_liars_dice hand={len(games) + 1}", timeout=30 if full_poker else 15)
                 worker.join(7)
                 assert not worker.is_alive() and not issues, issues
-                assert contacts == {(actor, side) for actor in ("atlas", "vega", "nova", "echo") for side in (-1, 1)}, contacts
-                print("PASS: all four walking actors emitted alternating spatial contact cues" + (" (real audio output requested)" if args.visible else " (dummy audio driver)"))
-                print("PASS: seven voted Godot handoffs, all four characters out and back, one camera, resumed poker; decisions were fixtures")
+                actors = ("atlas",) if args.first_handoff_only else ("atlas", "vega", "nova", "echo")
+                assert contacts == {(actor, side) for actor in actors for side in (-1, 1)}, contacts
+                print(f"PASS: {', '.join(actors)} emitted alternating spatial contact cues"
+                      + (" (real audio output requested)" if args.visible else " (dummy audio driver)"))
+                print(f"PASS: {len(games)} voted Godot handoff(s), one camera, resumed poker; decisions were fixtures")
             finally:
                 stop.set()
                 if proc.poll() is None:
@@ -215,8 +254,8 @@ def main(argv=None):
             assert report["duration_sufficient"] and report["target_fps"] == 30, report
             assert report["camera_frames"].get("orbit_walk", 0) > 0, report
             assert report["camera_frames"].get("orbit_control", 0) > 0, report
-            assert all(report["camera_frames"].get(f"side_{key}", 0) > 0 for key in GAMES), report
-            print("PASS: actual live telemetry file parsed; all seven game cameras observed", flush=True)
+            assert all(report["camera_frames"].get(f"side_{key}", 0) > 0 for key in games), report
+            print(f"PASS: actual live telemetry file parsed; {len(games)} side-game camera(s) observed", flush=True)
     finally:
         server.close()
         game.close()
