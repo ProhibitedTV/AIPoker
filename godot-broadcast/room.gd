@@ -707,12 +707,9 @@ func _orbit_travel(side: String, now: int) -> bool:
 	orbit_contact.rotation.y = walker.rotation.y
 	orbit_contact.visible = stand > 0.42
 	if walking:
-		# Follow travel direction (not the turn in place at either end).
-		var forward: Vector3 = road.heading(distance,returning)
-		var shoulder := forward.cross(Vector3.UP)
 		var cam: Camera3D = cameras["orbit_walk"]
-		cam.position = walker.position-forward*2.05+shoulder*0.43+Vector3.UP*2.08
-		cam.look_at(walker.position+forward*0.16+Vector3.UP*1.02)
+		cam.position = road.camera_position(distance)
+		cam.look_at(walker.position+Vector3.UP*1.02)
 	return walking
 
 func _orbit_press(walker: TablePlayer, raw: Dictionary, now: int) -> void:
@@ -2210,6 +2207,18 @@ func _orbit_walk_smoke() -> void:
 	sample["next_to_act"] = null
 	var atlas := cast_players[0]
 	var chair := atlas.chair.global_transform
+	for path: RefCounted in travel_paths:
+		for step in range(201):
+			var d: float = path.length*step/200.0
+			var eye: Vector3 = path.camera_position(d)
+			var target: Vector3 = path.point(d)
+			for ray_step in range(21):
+				var ray := eye.lerp(target,ray_step/20.0)
+				var xz := Vector2(ray.x,ray.z)
+				for wall: Rect2 in venue.walls:
+					assert(not wall.grow(0.05).has_point(xz), "Walk camera crosses wall at %s" % xz)
+				for solid: Rect2 in casino_floor.solids:
+					assert(not solid.grow(0.05).has_point(xz), "Walk camera crosses furniture at %s" % xz)
 	for i in range(1, orbit_walk.road.size()):
 		for j in range(41):
 			var p := orbit_walk.road[i-1].lerp(orbit_walk.road[i],float(j)/40.0)

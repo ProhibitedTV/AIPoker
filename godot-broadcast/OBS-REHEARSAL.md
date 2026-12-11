@@ -19,8 +19,10 @@ AI player or banter model.
    to leave Godot running when you stop and restart the engine.
 2. In OBS, create a fresh scene collection. Check the Godot startup line reports a 1920×1080 client
    and confirm the captured source itself is 1920×1080 before fitting it to the
-   canvas. A 1080p canvas does not prove the window was captured at 1080p. On Windows try **Game Capture →
-   Capture specific window** and target Rainline Room. If that is blank, try
+   canvas. A 1080p canvas does not prove the window was captured at 1080p. On Windows start with **Game Capture →
+   Capture specific window** and target Rainline Room. For Forward+, check
+   the OBS log for `vulkan shared texture capture successful` and verify
+   the picture moves during a deal. If that is blank, try
    **Window Capture** for that window. Do not select an entire desktop that
    could expose unrelated windows. See [OBS Game Capture](https://obsproject.com/kb/game-capture-source).
 3. If OBS opens the Auto-Configuration Wizard, close it before starting the
@@ -28,6 +30,89 @@ AI player or banter model.
    capture source: the Godot director handles all camera cuts. The 3D view is
    not an OBS Browser Source. Turn off microphones and desktop audio unless
    audio is the feature under review.
+
+## Compare capture methods
+
+On the RTX 3060 rehearsal machine, use Forward+ at 1080p30 and Game Capture
+as the starting point. The local recording comparison used OBS 33.0.3,
+NVENC H.264 CQP 23, preset P5 and Above Normal OBS process priority.
+These are local recording settings. CQP does not set a network bitrate.
+
+Keep the encoder fixed when comparing capture methods. Record the same
+first handoff through the return walk, stop recording, and check the MKV
+with its OBS log. In a short comparison, Window Capture missed 46 renders
+and skipped 46 encoded frames. Game Capture reported zero of each.
+Window Capture with x264 veryfast still missed 47 renders despite zero
+encoding skips. Repeat on the intended machine before relying on the result.
+
+## Isolate the first camera handoff
+
+Before opening OBS, compare the same scripted first Slots visit on the native
+Vulkan/Forward+ profile and on OpenGL Compatibility. Run these one at a time
+with the casino feed stopped; these commands do not record or broadcast:
+
+```powershell
+python scripts/godot_rainline_rehearsal.py --visible --first-handoff-only --godot "path\to\Godot_console.exe"
+python scripts/godot_rainline_rehearsal.py --visible --first-handoff-only --renderer compatibility --godot "path\to\Godot_console.exe"
+```
+
+The comparison changes both the renderer and the RTX-only effects flag.
+A pass here checks the first camera handoff and return only, not the full
+tour, OBS, or live models. The script prints the telemetry filename and, if
+a cue times out, the latest observed feed events for that wait.
+
+For a short comparison, use each printed log path in turn. This example
+requires a minute of measured play and flags any interval over half a second.
+
+```powershell
+python scripts/summarize_rainline_telemetry.py artifacts/rainline-tour-EXAMPLE.jsonl --warmup-seconds 5 --min-seconds 60 --max-frame-ms 500
+```
+
+The analyzer validates every sample and excludes whole startup samples until
+the requested warmup has elapsed. Check `excluded_seconds` for the actual
+cutoff. Exit code 1 means the remaining run was too short or a frame exceeded
+the selected limit. Each entry in `over_limit_samples` lists the full sample
+window relative to viewer telemetry start and all shots in that window.
+The exact frame and its camera cannot be recovered from aggregate samples.
+The recording has its own time origin. Review startup and the saved video
+separately, even when the viewer passes.
+
+## Check the saved video
+
+After stopping the local recording, run this from the repository root with
+FFmpeg and ffprobe on your PATH. If an older bundled copy takes priority,
+prepend the directory containing a current FFmpeg build just for this shell.
+Use the actual MKV path.
+
+```sh
+python scripts/check_rainline_recording.py "artifacts/first hand.mkv"
+```
+
+For a local OBS Studio recording, include the matching session log before
+moving or renaming the file. Use the original MKV and the OBS text log for
+that run, which may contain multiple recordings.
+
+```sh
+python scripts/check_rainline_recording.py "artifacts/first hand.mkv" --obs-log "artifacts/obs-session.txt"
+```
+
+This option reads the English OBS Studio FFmpeg muxer summary for one
+completed, unsplit recording at the exact path. It flags any render misses
+or encoding skips, even when the decoded video contains 30 frames per second.
+Keep these counts separate because one stall can affect both. A missing,
+ambiguous or incomplete match exits with code 2. Without a log, the JSON
+`obs` field is null. Keep raw logs local because they can include private
+paths and other source names.
+
+The check decodes the video and reports timestamps for black sections lasting
+at least half a second and nearly static sections lasting at least two seconds.
+Review those points in the player, including any long intentional holds. The
+defaults expect 1920×1080, 30 FPS and at least 60 seconds. Use `--fps 60` for
+a 60 FPS recording or `--min-seconds 1800` for a half-hour run.
+
+Exit code 1 flags footage for review. Exit code 2 means the scan could not
+complete. A clean scan still needs the camera, audio and OBS counter checks
+below. A video with duplicated frames can report 30 FPS during a stall.
 
 ## Acceptance checks
 
