@@ -102,7 +102,7 @@ After closing the previous engine, run `git pull --ff-only origin main`, install
 
 ### Visible complete-flow rehearsal (not autonomous play)
 
-Stop the normal show first. `python scripts/godot_rainline_rehearsal.py --visible` launches a 1080p30 Forward+ test window with actual native audio, first-hand complete Hold'em streets, drink service, all seven side games in a deterministic order, four walks and returns, and final poker resumption. The fixture decisions are deliberately scripted; this is not a real Ollama broadcast. It has no history/checkpoint path, does not write the production checkpoint, refuses a competing feed, and saves a unique telemetry file in artifacts. Windows portable Godot472 is discovered or use `--godot` explicitly. Normal streaming is `python scripts/stream_rainline.py`.
+Stop the normal show first. `python scripts/godot_rainline_rehearsal.py --visible` launches a 1080p30 Forward+ test window with actual native audio, first-hand complete Hold'em streets, drink service, all seven side games in a deterministic order, four walks and returns, and final poker resumption. The fixture decisions are deliberately scripted; this is not a real Ollama broadcast. It has no history/checkpoint path, does not write the production checkpoint, refuses a competing feed, and saves a unique telemetry file in artifacts. On Windows, the per-user Godot 4.8 installation is preferred, then the Godot48 portable folder in Downloads, then PATH. Use `--godot` to select an exact executable. Normal streaming is `python scripts/stream_rainline.py`.
 
 ### Offline WSL audio production
 

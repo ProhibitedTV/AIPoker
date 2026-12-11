@@ -19,7 +19,7 @@ Rainline é um cassino 3D cyberpunk para transmissões no OBS. Quatro androides 
 
 ## Iniciar a transmissão em 3D
 
-Instale o Python 3.10 ou mais recente, o [Ollama](https://ollama.com/) e o Godot 4.7.2, a versão usada nas verificações. Crie e ative um ambiente virtual e instale as dependências de execução:
+Instale o Python 3.10 ou mais recente, o [Ollama](https://ollama.com/) e o Godot 4.8, a versão usada nas verificações. Crie e ative um ambiente virtual e instale as dependências de execução:
 
 ```sh
 python -m venv .venv

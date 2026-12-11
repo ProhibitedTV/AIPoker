@@ -9,7 +9,7 @@ El motor Compatibility no cambia. Usa `--rtx --no-baked-venue` para comparar con
 ## Regenerar fuera de una emisión en directo
 
 1. Copia `scripts/rainline_bake_workshop` a un directorio temporal fuera del repositorio local. No abras la plantilla en su ubicación original.
-2. Genera la escena que se usa únicamente para el precálculo y la huella del plano con Godot 4.7.2: `godot --headless --path godot-broadcast -- --stage-light-bake=/absolute/workshop/venue.tscn`.
+2. Genera la escena que se usa únicamente para el precálculo y la huella del plano con Godot 4.8: `godot --headless --path godot-broadcast -- --stage-light-bake=/absolute/workshop/venue.tscn`.
 3. Abre el entorno de precálculo en el editor con Vulkan: `godot --editor --disable-render-loop --rendering-method mobile --language en --path /absolute/workshop venue.tscn`. El entorno activa la herramienta **Bake Lightmaps** de Godot. Si funciona, se muestra `LIGHTMAP_BUNDLE: 0` y `venue.res` contiene todos los datos necesarios.
 4. Coloca `venue.res` y `venue.sha256` en `godot-broadcast/local-bake/` (directorio excluido de Git). Para previsualizarlos, añade `--preview-light-bake=res://local-bake/venue.res` después de `--` en la orden de Godot.
 5. Compara Grand Concourse, The Pit y las salas con arte usando las mismas cámaras. Revisa la exposición del suelo, las uniones, los umbrales de las salas oscuras, la legibilidad de las mesas y que los letreros animados no hayan cambiado. Una vez aceptados, copia esos mismos archivos como `godot-broadcast/lighting/rainline.res` y `godot-broadcast/lighting/rainline.sha256`.

@@ -67,7 +67,10 @@ func _die(i: int, n: int, craps: bool, release: RandomNumberGenerator, far: Stat
 	var axis := Vector3(release.randf_range(-1,1),release.randf_range(-1,1),release.randf_range(-1,1))
 	if axis.length_squared() < 0.001:
 		axis = Vector3.FORWARD
-	body.angular_velocity = axis.normalized() * release.randf_range(19,36)
+	# Keep the full-table craps throw unchanged; the compact Sic Bo
+	# shaker needs more launch spin with Godot 4.8's Jolt behavior.
+	var spin := release.randf_range(19,36) if craps else release.randf_range(24,39)
+	body.angular_velocity = axis.normalized() * spin
 	bodies.append(body)
 
 func _sample() -> Array:

@@ -3,7 +3,6 @@
 import argparse
 import os
 from pathlib import Path
-import shutil
 import signal
 import socket
 import subprocess
@@ -12,8 +11,10 @@ import tempfile
 import time
 
 if __package__:
+    from .rainline_godot import resolve_godot
     from .production_preflight import check_rainline_feed, print_human
 else:
+    from rainline_godot import resolve_godot
     from production_preflight import check_rainline_feed, print_human
 
 
@@ -124,7 +125,7 @@ def stop_child(child, *, engine=False):
 
 def main(argv=None):
     args = parse_args(argv)
-    godot = shutil.which(args.godot) if args.godot else (shutil.which("godot") or shutil.which("godot4"))
+    godot = resolve_godot(args.godot)
     if not godot:
         print("Godot 4 not found. Put it on PATH or pass --godot with its full path.", file=sys.stderr)
         return 2

@@ -118,7 +118,7 @@ def test_launcher_reports_only_unexpected_exits(
     probe.__exit__ = Mock(return_value=False)
     probe.connect_ex.return_value = 1  # No competing loopback feed.
     monkeypatch.setattr(start_rainline.socket, "socket", lambda: probe)
-    monkeypatch.setattr(start_rainline.shutil, "which", lambda _: "godot")
+    monkeypatch.setattr(start_rainline, "resolve_godot", lambda _: "godot")
     launch = Mock(side_effect=[engine, viewer])
     monkeypatch.setattr(start_rainline.subprocess, "Popen", launch)
     monkeypatch.setattr(start_rainline, "wait_for_engine", Mock(return_value=[]))
